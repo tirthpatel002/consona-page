@@ -94,6 +94,10 @@
       "types": "./dist/library/types/package/compact.d.ts",
       "import": "./dist/library/compact.js"
     },
+    "./ops": {
+      "types": "./dist/library/types/package/ops.d.ts",
+      "import": "./dist/library/ops.js"
+    },
     "./blocks": {
       "types": "./dist/library/types/blocks/index.d.ts",
       "import": "./dist/library/blocks.js"

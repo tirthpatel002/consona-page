@@ -92,7 +92,13 @@ describe('AI review controller', () => {
   it('refuses provider steps outside selected scope and dangerous operations', async () => {
     const provider = {
       ...createMockAiProvider(),
-      propose: vi.fn().mockResolvedValue({ summary: 'bad', steps: [{ op: 'delete', id: 'b1' }] }),
+      propose: vi.fn().mockResolvedValue({
+        summary: 'bad',
+        steps: [
+          { op: 'delete', id: 'outside-selection' },
+          { op: 'setProps', id: 'b1', props: { level: 2 } },
+        ],
+      }),
     }
     const { controller, engine } = setup(provider)
     await controller.generate('uppercase', [target], 'r1')

@@ -133,9 +133,17 @@ export function createAiReviewController({
         if (
           result.steps.length === 0 ||
           result.steps.length > 200 ||
-          result.steps.some(
-            (step) => !allowed.has(step.id) || (step.op !== 'replaceMarkdown' && step.op !== 'insertMarkdownAfter'),
-          )
+          result.steps.some((step) => {
+            if (!allowed.has(step.id)) return true
+            return (
+              step.op !== 'replaceMarkdown' &&
+              step.op !== 'insertMarkdownAfter' &&
+              step.op !== 'updateEmbed' &&
+              step.op !== 'insertEmbedAfter' &&
+              step.op !== 'delete' &&
+              step.op !== 'moveAfter'
+            )
+          })
         ) {
           throw new Error('The proposed changes exceed the selected scope. Nothing was changed.')
         }

@@ -21,8 +21,9 @@ remain refused. Failures never trigger an overwrite. Select again / re-run captu
 An injected provider receives selected compact content and targets. The host must obtain appropriate
 consent and disclose the destination before connecting a remote provider. A saved apply preference is only
 review consent, not permission to transmit data, spend, bypass validation or widen the selected scope.
-The controller permits only `replaceMarkdown` and `insertMarkdownAfter` on selected block IDs. The current
-mock preserves partial-selection boundaries. A real provider needs its own partial-range proof/validation.
+The controller permits Markdown replace/insert plus embed update/insert, delete and move on selected block
+IDs. Prefer the short agent dialect in `page/ops` (`toEngine`) at the host boundary. The current mock
+preserves partial-selection boundaries. A real provider needs its own partial-range proof/validation.
 
 `AiTools`, `PageSettingsModal` and their bounded modal are app components. The host supplies an attached
 `PagesEngine` and settings store. The plugin module exports the controller, provider interfaces and

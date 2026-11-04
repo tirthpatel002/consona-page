@@ -12,6 +12,11 @@ export const equationBlock = defineBlock<EquationProps>({
   keywords: ['math', 'katex', 'latex', 'formula'],
   schema: equationSchema,
   template: equationTemplate,
+  ops: {
+    write: true,
+    hint: 'props.latex is KaTeX/LaTeX source',
+    brief: (props) => (props.latex.trim() === '' ? 'empty equation' : props.latex.trim().slice(0, 80)),
+  },
   render: (props, { editable, update }) => (
     <Equation latex={props.latex} onEdit={editable ? (next) => update({ latex: next }) : undefined} />
   ),

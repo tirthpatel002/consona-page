@@ -32,15 +32,19 @@ if (target) {
 
 The engine applies a validated batch through one transaction or refuses the whole batch. Supported steps:
 `replaceText`, `insertParagraphAfter`, `replaceMarkdown`, `insertMarkdownAfter`, `delete`, `moveAfter`,
-`setProps`. Plain text replacement drops marks; use the Markdown path to preserve formatting. Raw HTML stays
-literal; Markdown links are checked. Media insertions and URL/file/embed props are not a generic engine write
-path. New inserted blocks receive fresh ids. `setProps` checks primitive kind, not every plugin's semantics;
+`setProps`, `insertEmbedAfter`, `updateEmbed`. Plain text replacement drops marks; use the Markdown path to
+preserve formatting. Raw HTML stays literal; Markdown links are checked. Media insertions and URL/file props
+are not a generic engine write path. Embed writes require the block’s `ops.write` and pass that block’s Zod
+schema. New inserted blocks receive fresh ids. `setProps` checks primitive kind, not every plugin's semantics;
 custom constraints still belong in the block/extension contract.
 
+For the agent-facing short step dialect (`md` / `add` / `set` / `embed` / …), derived `caps()`, and
+`editSchema`, see [OPS.md](./OPS.md) (`page/ops`).
+
 `readCompact({ ids, maxChars, maxLines })` returns bounded, id-addressed Markdown-like lines, with truncation
-explicit. Non-text directives come from the schema and are read-only. A Markdown codec is required; without
-one `readCompact` returns null and Markdown edits return `needs_markdown`. No token-saving percentage has been
-measured.
+explicit. Embeds use `ops.brief` when registered. A Markdown codec is required; without one `readCompact`
+returns null and Markdown edits return `needs_markdown`. `block(id)` returns full text or embed props for one
+id. No token-saving percentage has been measured.
 
 The engine revision is a content fingerprint, not the numeric stored-page revision or a security hash. It
 remembers recent revisions for touched-block stale checks; unrelated changes can proceed, but unknown/expired

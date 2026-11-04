@@ -33,6 +33,7 @@ export default defineConfig({
         engine: 'src/package/engine.ts',
         store: 'src/package/store.ts',
         compact: 'src/package/compact.ts',
+        ops: 'src/package/ops.ts',
         markdown: 'src/package/markdown.ts',
         blocks: 'src/blocks/index.ts',
         'ai-controller': 'src/package/ai-controller.ts',

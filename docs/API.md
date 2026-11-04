@@ -11,6 +11,7 @@ internal paths are not a supported import surface. A future public name/version/
 | `page/engine`         | `createPageEngine`, `createPagesEngine`, edit/result types, request logs        | Import without DOM; editing needs host Editor          |
 | `page/store`          | Page stores, registry, blobs, settings, search, sidecars, migration/error types | No React; browser adapters need browser APIs when used |
 | `page/compact`        | `toCompact` and compact/Markdown codec types                                    | No browser globals; accepts a schema-backed document   |
+| `page/ops`            | Agent ops: `caps`, `toEngine`, `editSchema`, short `Edit` / steps               | No browser globals; catalog derives from block registry |
 | `page/markdown`       | `fromMarkdown`, `parseInline`, `inlineToMarkdown`, `toMarkdown`                 | No browser UI                                          |
 | `page/blocks`         | Built-in block plugins                                                          | Browser/client, optional heavy dependencies            |
 | `page/plugins/<name>` | Individual feature plugins                                                      | Browser/client                                         |

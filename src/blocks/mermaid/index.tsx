@@ -11,6 +11,14 @@ export const mermaidBlock = defineBlock<MermaidProps>({
   keywords: ['diagram', 'mermaid', 'flowchart', 'sequence', 'chart'],
   schema: mermaidSchema,
   template: mermaidTemplate,
+  ops: {
+    write: true,
+    hint: 'props.source is Mermaid diagram source text',
+    brief: (props) => {
+      const line = props.source.split('\n').find((part) => part.trim() !== '') ?? 'mermaid'
+      return line.trim().slice(0, 80)
+    },
+  },
   render: (props, { editable, update }) => (
     <Mermaid source={props.source} onEdit={editable ? (next) => update({ source: next }) : undefined} />
   ),

@@ -1,6 +1,7 @@
 export {
   createPageEngine,
   type BlockText,
+  type BlockView,
   type EditError,
   type EditErrorCode,
   type EditRequest,
@@ -29,3 +30,14 @@ export {
   type LoggedEdit,
   type RequestLog,
 } from './requestLog'
+export {
+  caps,
+  editSchema,
+  normalizeOpsStep,
+  toEngine,
+  type Caps,
+  type CapsBlock,
+  type Edit,
+  type OpsStep,
+  type ToEngineResult,
+} from './ops'

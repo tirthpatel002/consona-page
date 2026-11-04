@@ -12,7 +12,14 @@ import {
   type SearchOptions,
 } from '../core/store'
 import type { CompactOptions, CompactText, MarkdownCodec } from './compact'
-import { createPageEngine, type EditRequest, type EditResult, type PageEngine, type Step } from './engine'
+import {
+  createPageEngine,
+  type BlockView,
+  type EditRequest,
+  type EditResult,
+  type PageEngine,
+  type Step,
+} from './engine'
 import type { RequestLog } from './requestLog'
 
 export type PageErrorCode =
@@ -67,6 +74,7 @@ export interface PagesEngine {
     options?: Omit<CompactOptions, 'ids'> & { readonly ids?: readonly string[] },
   ): Promise<({ readonly ok: true } & CompactText & { readonly revision: string }) | PageFailure>
   outline(id: string): Promise<({ readonly ok: true } & ReturnType<PageEngine['outline']>) | PageFailure>
+  block(id: string, blockId: string): Promise<({ readonly ok: true } & BlockView) | PageFailure>
   edit(id: string, request: EditRequest): Promise<EditOutcome>
   undo(id: string): Promise<EditOutcome>
 }
@@ -284,6 +292,19 @@ export function createPagesEngine(options: PagesEngineOptions): PagesEngine {
         ({ engine }) => engine.outline(),
       )
       return 'ok' in result ? result : { ok: true as const, ...result }
+    },
+
+    async block(id, blockId) {
+      const missing = await guard(id, false)
+      if (missing) return missing
+      const result = await route(
+        id,
+        (engine) => engine.block(blockId),
+        ({ engine }) => engine.block(blockId),
+      )
+      if (result === null) return fail('store_failed', `No block "${blockId}" on this page.`)
+      if ('ok' in result) return result
+      return { ok: true as const, ...result }
     },
 
     async edit(id, request) {

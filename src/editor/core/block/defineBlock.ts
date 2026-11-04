@@ -1,5 +1,6 @@
+import { toJSONSchema } from 'zod/mini'
 import { parse, safeParse, type $ZodError } from 'zod/v4/core'
-import { toJsonObject } from '../json'
+import { isJsonObject, toJsonObject, type JsonObject } from '../json'
 import { resolveBlockPresentation } from './blockPresentation'
 import type { BlockDefinition, BlockModule } from './types'
 
@@ -18,6 +19,11 @@ export function defineBlock<P>(definition: BlockDefinition<P>): BlockModule {
     throw new Error(`Invalid block type "${definition.type}": use letters, digits, "-" or "_"`)
   }
   const { schema, template, render, actions = [] } = definition
+  const parseProps = (rawProps: unknown) => {
+    const result = safeParse(schema, rawProps)
+    if (!result.success) return { ok: false as const, issues: formatIssues(result.error) }
+    return { ok: true as const, props: toJsonObject(result.data) }
+  }
 
   return {
     type: definition.type,
@@ -26,8 +32,26 @@ export function defineBlock<P>(definition: BlockDefinition<P>): BlockModule {
     icon: definition.icon,
     keywords: definition.keywords,
     presentation: resolveBlockPresentation(definition.presentation),
+    ops: {
+      write: definition.ops?.write === true,
+      ...(definition.ops?.hint !== undefined ? { hint: definition.ops.hint } : {}),
+      brief(props: JsonObject) {
+        if (definition.ops?.brief) {
+          const parsed = safeParse(schema, props)
+          if (parsed.success) return definition.ops.brief(parsed.data)
+        }
+        return definition.title
+      },
+    },
     createProps: () => toJsonObject(parse(schema, template())),
+    propsJsonSchema() {
+      const raw: unknown = toJSONSchema(schema)
+      return isJsonObject(raw) ? raw : { type: 'object' }
+    },
+    parseProps,
     validate(rawProps) {
+      const parsed = parseProps(rawProps)
+      if (!parsed.ok) return { ok: false, issues: parsed.issues }
       const result = safeParse(schema, rawProps)
       if (!result.success) return { ok: false, issues: formatIssues(result.error) }
       const props = result.data
@@ -38,12 +62,12 @@ export function defineBlock<P>(definition: BlockDefinition<P>): BlockModule {
             editable: host.editable,
             selectBlock: host.selectBlock,
             update: (next) => {
-              const parsed = safeParse(schema, next)
-              if (!parsed.success) {
-                console.warn(`[page] rejected invalid update for "${definition.type}"`, formatIssues(parsed.error))
+              const nextParsed = safeParse(schema, next)
+              if (!nextParsed.success) {
+                console.warn(`[page] rejected invalid update for "${definition.type}"`, formatIssues(nextParsed.error))
                 return false
               }
-              host.updateProps(toJsonObject(parsed.data))
+              host.updateProps(toJsonObject(nextParsed.data))
               return true
             },
           }),

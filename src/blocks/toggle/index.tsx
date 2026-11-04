@@ -11,6 +11,11 @@ export const toggleBlock = defineBlock<ToggleProps>({
   keywords: ['collapse', 'accordion', 'details'],
   schema: toggleSchema,
   template: toggleTemplate,
+  ops: {
+    write: true,
+    hint: 'open boolean; level 1-6; title; body',
+    brief: (props) => `${props.open ? '▾' : '▸'} ${props.title || 'Toggle'}`,
+  },
   render: (props, { editable, update }) => (
     <Toggle
       open={props.open}

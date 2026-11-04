@@ -1,9 +1,14 @@
 import type { Editor } from '@tiptap/core'
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
 import { ReplaceStep } from '@tiptap/pm/transform'
+import type { BlockModule } from '../core/block/types'
 import { isBlockId } from '../core/blockId'
+import { isJsonObject, type JsonObject } from '../core/json'
 import { isSafeUrl } from '../core/safeUrl'
 import { toCompact, type CompactOptions, type CompactText, type JsonNode, type MarkdownCodec } from './compact'
+
+const MAX_EMBED_JSON = 100_000
+const BLOCKED_EMBED_KEY = /src|href|url|blob|link|html|script/i
 
 /** Every block addressed by the engine has a `blockId` (see core/blockId.ts). */
 export interface OutlineEntry {
@@ -52,6 +57,15 @@ export type Step =
   | { readonly op: 'replaceMarkdown'; readonly id: string; readonly text: string }
   /** Adds the blocks of a Markdown text after the block `id`: paragraphs, headings, lists, quotes, code, rules and tables only. Needs `markdown` in the options. */
   | { readonly op: 'insertMarkdownAfter'; readonly id: string; readonly text: string }
+  /** Inserts a registered embed after `id`. Props are validated with that block's Zod schema. */
+  | {
+      readonly op: 'insertEmbedAfter'
+      readonly id: string
+      readonly type: string
+      readonly props?: JsonObject
+    }
+  /** Merges `props` into an embed and re-validates with its Zod schema. Type is inferred from the block. */
+  | { readonly op: 'updateEmbed'; readonly id: string; readonly props: JsonObject }
 
 export interface EditRequest {
   /** Revision the caller read. The edit is refused if a block it touches changed since. */
@@ -102,10 +116,30 @@ export interface PageEngineOptions {
   readonly maxInsertBlocks?: number
 }
 
+export type BlockView =
+  | {
+      readonly id: string
+      readonly kind: 'text'
+      readonly type: string
+      readonly text: string
+      readonly revision: string
+    }
+  | {
+      readonly id: string
+      readonly kind: 'embed'
+      readonly type: string
+      readonly props: JsonObject
+      readonly write: boolean
+      readonly revision: string
+    }
+  | { readonly id: string; readonly kind: 'other'; readonly type: string; readonly revision: string }
+
 export interface PageEngine {
   outline(options?: { readonly maxChars?: number }): Outline
   read(ids: readonly string[], options?: { readonly maxChars?: number }): readonly BlockText[]
   find(query: string, options?: { readonly limit?: number }): readonly FoundBlock[]
+  /** Full projected state of one block (text body or embed props). */
+  block(id: string): BlockView | null
   edit(request: EditRequest): EditResult
   /** Current revision of the open page. */
   revision(): string
@@ -113,8 +147,13 @@ export interface PageEngine {
   undo(): EditResult
   /** Compact id-addressed text of the page (or of the named blocks). Needs `markdown` in the options; returns null without it. */
   readCompact(
-    options?: Omit<CompactOptions, 'ids'> & { readonly ids?: readonly string[] },
+    options?: Omit<CompactOptions, 'ids' | 'embedBrief'> & { readonly ids?: readonly string[] },
   ): (CompactText & { readonly revision: string }) | null
+}
+
+function embedBlocksOf(editor: Editor): ReadonlyMap<string, BlockModule> {
+  const storage = editor.storage as { embedBlock?: { blocks?: ReadonlyMap<string, BlockModule> } }
+  return storage.embedBlock?.blocks ?? new Map()
 }
 
 interface BlockInfo {
@@ -216,19 +255,77 @@ export function createPageEngine(options: PageEngineOptions): PageEngine {
       const doc = editor.state.doc
       const revision = snapshot(doc)
       const { ids, ...rest } = compactOptions
-      return { ...toCompact(doc, markdown, { ...rest, ...(ids ? { ids: new Set(ids) } : {}) }), revision }
+      const registry = embedBlocksOf(editor)
+      return {
+        ...toCompact(doc, markdown, {
+          ...rest,
+          ...(ids ? { ids: new Set(ids) } : {}),
+          embedBrief: (blockType, props) => {
+            const mod = registry.get(blockType)
+            if (!mod) return null
+            return mod.ops.brief(isJsonObject(props) ? props : {})
+          },
+        }),
+        revision,
+      }
     },
 
     outline({ maxChars = 80 } = {}) {
       const doc = editor.state.doc
       const revision = snapshot(doc)
-      const blocks = [...blocksOf(doc)].map(([id, info]) => ({
-        id,
-        type: info.node.type.name,
-        depth: info.depth,
-        text: cut(ownText(info.node), maxChars),
-      }))
+      const blocks = [...blocksOf(doc)].map(([id, info]) => {
+        const embedType =
+          info.node.type.name === 'embedBlock' && typeof info.node.attrs.blockType === 'string'
+            ? info.node.attrs.blockType
+            : null
+        return {
+          id,
+          type: embedType ?? info.node.type.name,
+          depth: info.depth,
+          text: cut(
+            embedType
+              ? (() => {
+                  const mod = embedBlocksOf(editor).get(embedType)
+                  const props = isJsonObject(info.node.attrs.props) ? info.node.attrs.props : {}
+                  return mod?.ops.brief(props) ?? embedType
+                })()
+              : ownText(info.node),
+            maxChars,
+          ),
+        }
+      })
       return { revision, blocks }
+    },
+
+    block(id) {
+      const doc = editor.state.doc
+      const revision = snapshot(doc)
+      const info = blocksOf(doc).get(id)
+      if (!info) return null
+      if (info.node.type.name === 'embedBlock' && typeof info.node.attrs.blockType === 'string') {
+        const type = info.node.attrs.blockType
+        const mod = embedBlocksOf(editor).get(type)
+        const raw = info.node.attrs.props
+        const parsed = mod?.parseProps(raw)
+        const props = parsed?.ok ? parsed.props : isJsonObject(raw) ? raw : {}
+        return {
+          id,
+          kind: 'embed',
+          type,
+          props,
+          write: mod?.ops.write === true,
+          revision,
+        }
+      }
+      if (info.node.isTextblock || textblockInside(info.node, info.pos)) {
+        const target = info.node.isTextblock ? info.node : textblockInside(info.node, info.pos)?.node
+        const text =
+          target && markdown && !target.type.spec.code
+            ? markdown.inlineToMarkdown((target.toJSON() as JsonNode).content)
+            : (target?.textContent ?? ownText(info.node))
+        return { id, kind: 'text', type: info.node.type.name, text, revision }
+      }
+      return { id, kind: 'other', type: info.node.type.name, revision }
     },
 
     read(ids, { maxChars = 2_000 } = {}) {
@@ -526,6 +623,107 @@ export function createPageEngine(options: PageEngineOptions): PageEngine {
               message: 'The block cannot go there, or leaving its old place would make that invalid.',
             })
           }
+        } else if (step.op === 'insertEmbedAfter') {
+          const registry = embedBlocksOf(editor)
+          const mod = registry.get(step.type)
+          if (!mod || !mod.ops.write) {
+            return fail({
+              code: 'not_allowed',
+              step: index,
+              id: step.id,
+              message: mod
+                ? `Embed type "${step.type}" is not writable by agents.`
+                : `Unknown embed type "${step.type}".`,
+            })
+          }
+          const embed = schema.nodes.embedBlock
+          if (!embed) {
+            return fail({
+              code: 'not_allowed',
+              step: index,
+              id: step.id,
+              message: 'This editor has no embed blocks.',
+            })
+          }
+          const parsed = mod.parseProps(step.props ?? mod.createProps())
+          if (!parsed.ok) {
+            return fail({
+              code: 'invalid_step',
+              step: index,
+              id: step.id,
+              message: parsed.issues.join(' '),
+            })
+          }
+          const embedProblem = embedPropsProblem(parsed.props)
+          if (embedProblem) {
+            return fail({ code: embedProblem.code, step: index, id: step.id, message: embedProblem.message })
+          }
+          const after = live.pos + live.node.nodeSize
+          try {
+            const node = embed.create({ blockType: step.type, props: parsed.props })
+            tr.step(new ReplaceStep(after, after, new Slice(Fragment.from(node), 0, 0)))
+            tr.doc.check()
+          } catch {
+            return fail({
+              code: 'not_allowed',
+              step: index,
+              id: step.id,
+              message: 'That embed cannot go after this block.',
+            })
+          }
+        } else if (step.op === 'updateEmbed') {
+          if (live.node.type.name !== 'embedBlock' || typeof live.node.attrs.blockType !== 'string') {
+            return fail({
+              code: 'not_allowed',
+              step: index,
+              id: step.id,
+              message: 'This block is not an embed.',
+            })
+          }
+          const type = live.node.attrs.blockType
+          const mod = embedBlocksOf(editor).get(type)
+          if (!mod || !mod.ops.write) {
+            return fail({
+              code: 'not_allowed',
+              step: index,
+              id: step.id,
+              message: mod ? `Embed type "${type}" is not writable by agents.` : `Unknown embed type "${type}".`,
+            })
+          }
+          if (!isJsonObject(step.props) || Object.keys(step.props).length === 0) {
+            return fail({
+              code: 'invalid_step',
+              step: index,
+              id: step.id,
+              message: 'updateEmbed props must be a non-empty object.',
+            })
+          }
+          const current = isJsonObject(live.node.attrs.props) ? live.node.attrs.props : {}
+          const merged = { ...current, ...step.props }
+          const parsed = mod.parseProps(merged)
+          if (!parsed.ok) {
+            return fail({
+              code: 'invalid_step',
+              step: index,
+              id: step.id,
+              message: parsed.issues.join(' '),
+            })
+          }
+          const embedProblem = embedPropsProblem(parsed.props)
+          if (embedProblem) {
+            return fail({ code: embedProblem.code, step: index, id: step.id, message: embedProblem.message })
+          }
+          try {
+            tr.setNodeMarkup(live.pos, null, { ...live.node.attrs, props: parsed.props })
+            tr.doc.check()
+          } catch {
+            return fail({
+              code: 'invalid_step',
+              step: index,
+              id: step.id,
+              message: 'Those properties cannot be set on this embed.',
+            })
+          }
         } else {
           return fail({ code: 'invalid_step', step: index, message: 'Unknown step.' })
         }
@@ -554,6 +752,22 @@ function textblockInside(node: PMNode, pos: number): { node: PMNode; pos: number
 
 const BLOCKED_PROP_KEY = /src|href|url|blob|link|html|script/i
 const MAX_PROP_CHARS = 200
+
+/** Reject oversized embed JSON or URL/file-ish keys in embed props. */
+function embedPropsProblem(
+  props: JsonObject,
+): { code: 'blocked_url' | 'too_large'; message: string } | null {
+  const json = JSON.stringify(props)
+  if (json.length > MAX_EMBED_JSON) {
+    return { code: 'too_large', message: `Embed props exceed ${String(MAX_EMBED_JSON)} characters.` }
+  }
+  for (const key of Object.keys(props)) {
+    if (BLOCKED_EMBED_KEY.test(key)) {
+      return { code: 'blocked_url', message: `"${key}" can hold a URL or file and cannot be set here.` }
+    }
+  }
+  return null
+}
 
 /** Why `props` cannot be set on `node`, or null. Only known attributes, plain values, nothing that holds a URL or a file. */
 function propsProblem(

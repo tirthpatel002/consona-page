@@ -71,6 +71,11 @@ export interface CompactOptions {
   readonly maxLines?: number
   /** Only these block ids (in page order). Default: the whole page. */
   readonly ids?: ReadonlySet<string>
+  /**
+   * Optional brief for embed blocks (from block `ops.brief`). When set, compact uses
+   * `::blockType brief` instead of dumping full props attrs.
+   */
+  readonly embedBrief?: (blockType: string, props: Readonly<Record<string, unknown>>) => string | null
 }
 
 export interface CompactText {
@@ -82,7 +87,7 @@ export interface CompactText {
 
 /** Compact, id-addressed text of a page: standard Markdown for text blocks, one directive line for the rest. */
 export function toCompact(doc: PMNode, codec: MarkdownCodec, options: CompactOptions = {}): CompactText {
-  const { maxChars = 2_000, maxLines = 400, ids } = options
+  const { maxChars = 2_000, maxLines = 400, ids, embedBrief } = options
   const lines: string[] = []
   let truncated = false
   const visit = (node: PMNode, parent: PMNode | null, depth: number) => {
@@ -94,12 +99,32 @@ export function toCompact(doc: PMNode, codec: MarkdownCodec, options: CompactOpt
       }
       const name = node.type.name
       let prefix: string
-      if (name === 'paragraph') prefix = ''
-      else if (name === 'heading') prefix = `${'#'.repeat(Number(node.attrs.level) || 1)} `
-      else if (name === 'listItem' || name === 'taskItem') prefix = listMarker(parent, node)
-      else if (name === 'codeBlock') prefix = `::codeBlock${directiveAttrs(node)} `
-      else prefix = `::${name}${directiveAttrs(node)} `
-      let body = escapeLine(inlineOf(node, codec))
+      let body: string
+      if (name === 'paragraph') {
+        prefix = ''
+        body = escapeLine(inlineOf(node, codec))
+      } else if (name === 'heading') {
+        prefix = `${'#'.repeat(Number(node.attrs.level) || 1)} `
+        body = escapeLine(inlineOf(node, codec))
+      } else if (name === 'listItem' || name === 'taskItem') {
+        prefix = listMarker(parent, node)
+        body = escapeLine(inlineOf(node, codec))
+      } else if (name === 'codeBlock') {
+        prefix = `::codeBlock${directiveAttrs(node)} `
+        body = escapeLine(inlineOf(node, codec))
+      } else if (name === 'embedBlock' && typeof node.attrs.blockType === 'string') {
+        const blockType = node.attrs.blockType
+        const props =
+          node.attrs.props && typeof node.attrs.props === 'object' && !Array.isArray(node.attrs.props)
+            ? (node.attrs.props as Record<string, unknown>)
+            : {}
+        const brief = embedBrief?.(blockType, props)
+        prefix = `::${blockType} `
+        body = escapeLine(brief ?? '')
+      } else {
+        prefix = `::${name}${directiveAttrs(node)} `
+        body = escapeLine(inlineOf(node, codec))
+      }
       if (body.length > maxChars) {
         body = body.slice(0, maxChars) + '…'
         truncated = true

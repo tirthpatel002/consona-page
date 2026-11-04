@@ -17,6 +17,11 @@ export const calloutBlock = defineBlock<CalloutProps>({
   schema: calloutSchema,
   template: calloutTemplate,
   actions: calloutActions,
+  ops: {
+    write: true,
+    hint: 'variant: info|success|warning|danger|neutral; optional title; body required',
+    brief: (props) => `${props.title ?? 'Callout'} — ${props.variant}`,
+  },
   render: (props, { editable, update }) => (
     <Callout
       variant={props.variant}

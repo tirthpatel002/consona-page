@@ -53,6 +53,18 @@ export interface BlockDefinition<P> extends BlockMeta {
   /** Render validated props (any React component). */
   readonly render: (props: P, context: BlockRenderContext<P>) => ReactNode
   readonly actions?: readonly BlockPropsAction<P>[]
+  /**
+   * Agent/program ops for this block. Catalog (`caps`) and compact briefs derive from here + `schema`.
+   * Default: not writable by agents until `ops.write` is set.
+   */
+  readonly ops?: {
+    /** Allow `embed` / `set` steps for this type. */
+    readonly write?: boolean
+    /** Short hint for models (prop guidance). */
+    readonly hint?: string
+    /** One-line summary for compact / caps (token-cheap). */
+    readonly brief?: (props: P) => string
+  }
 }
 
 /** What the node view provides to a validated block (type-erased side of BlockRenderContext). */
@@ -75,10 +87,23 @@ export interface ResolvedPropsAction {
   readonly style?: boolean
 }
 
+export type ParsePropsResult =
+  | { readonly ok: true; readonly props: JsonObject }
+  | { readonly ok: false; readonly issues: readonly string[] }
+
 /** Type-erased, registry-ready block. Produced by `defineBlock`. */
 export interface BlockModule extends BlockMeta {
   readonly presentation: BlockPresentation
+  /** Agent write + brief; always present (write defaults false). */
+  readonly ops: {
+    readonly write: boolean
+    readonly hint?: string
+    brief(props: JsonObject): string
+  }
   createProps(): JsonObject
+  /** Zod → JSON Schema for `caps()` (single source of truth with the UI schema). */
+  propsJsonSchema(): JsonObject
+  parseProps(rawProps: unknown): ParsePropsResult
   validate(rawProps: unknown): BlockValidation
   actionsFor(rawProps: unknown): readonly ResolvedPropsAction[]
 }
