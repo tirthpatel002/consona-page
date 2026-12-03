@@ -31,19 +31,19 @@ Updated as each phase lands.
 
 | Capability                                             | Status   |
 | ------------------------------------------------------ | -------- |
-| Database made of pages (rows are pages)                | Phase 1  |
+| Database made of pages (rows are pages)                | Has      |
 | Inline and full-page databases                         | Phase 3  |
-| Property: title (name)                                 | Phase 1  |
-| Properties: text, number, select, multi-select, status | Phase 1  |
-| Property: date                                         | Phase 1  |
-| Properties: checkbox, URL, email, phone                | Phase 1  |
-| Property: files and media                              | Phase 1  |
-| Properties: created time, last edited time, unique ID  | Phase 1  |
+| Property: title (name)                                 | Has      |
+| Properties: text, number, select, multi-select, status | Has      |
+| Property: date                                         | Has      |
+| Properties: checkbox, URL, email, phone                | Has      |
+| Property: files and media                              | Has      |
+| Properties: created time, last edited time, unique ID  | Has      |
 | Property: place                                        | Phase 5  |
 | Properties: person, created by, last edited by         | Excluded |
 | Property: verification and owner                       | Excluded |
-| Property limit and edit rules                          | Phase 1  |
-| Data sources behind a database                         | Phase 1  |
+| Property limit and edit rules                          | Has      |
+| Data sources behind a database                         | Has      |
 
 ## Views and how they behave
 

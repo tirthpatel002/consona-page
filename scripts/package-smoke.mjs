@@ -35,7 +35,16 @@ try {
       if (specifier.startsWith('.')) checkHeadless(resolve(dirname(path), specifier))
     }
   }
-  for (const entry of ['engine', 'store', 'compact', 'ops', 'markdown', 'ai-controller'])
+  for (const entry of [
+    'engine',
+    'store',
+    'database',
+    'database-conformance',
+    'compact',
+    'ops',
+    'markdown',
+    'ai-controller',
+  ])
     checkHeadless(resolve(root, `dist/library/${entry}.js`))
   writeFileSync(join(temp, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
   npm([

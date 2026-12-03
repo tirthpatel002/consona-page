@@ -32,6 +32,8 @@ export default defineConfig({
         react: 'src/package/react.ts',
         engine: 'src/package/engine.ts',
         store: 'src/package/store.ts',
+        database: 'src/package/database.ts',
+        'database-conformance': 'src/package/database-conformance.ts',
         compact: 'src/package/compact.ts',
         ops: 'src/package/ops.ts',
         markdown: 'src/package/markdown.ts',

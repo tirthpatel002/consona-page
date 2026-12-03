@@ -90,6 +90,14 @@
       "types": "./dist/library/types/package/store.d.ts",
       "import": "./dist/library/store.js"
     },
+    "./database": {
+      "types": "./dist/library/types/package/database.d.ts",
+      "import": "./dist/library/database.js"
+    },
+    "./database/conformance": {
+      "types": "./dist/library/types/package/database-conformance.d.ts",
+      "import": "./dist/library/database-conformance.js"
+    },
     "./compact": {
       "types": "./dist/library/types/package/compact.d.ts",
       "import": "./dist/library/compact.js"
