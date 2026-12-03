@@ -5,6 +5,7 @@
 export { breadcrumbPlugin } from './breadcrumb'
 export { calloutPlugin } from './callout'
 export { databasePlugin } from './database'
+export { linkedDatabasePlugin } from './database/linked'
 export { equationPlugin } from './equation'
 export { mermaidPlugin } from './mermaid'
 export { cardPlugin } from './card'

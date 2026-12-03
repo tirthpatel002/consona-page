@@ -97,4 +97,26 @@ describe('DatabaseView', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('no longer exists')
     unmount()
   })
+
+  it('opens a linked view on its own view and reports the view picked', async () => {
+    const { host, unmount, el } = await setup()
+    const added = await host.engine.edit('d1', {
+      steps: [{ op: 'addView', layout: 'list', id: 'vlist', name: 'Just list' }],
+    })
+    expect(added.ok).toBe(true)
+    unmount()
+    const picked: (string | null)[] = []
+    const root = createRoot(el)
+    act(() =>
+      root.render(
+        <DatabaseView databaseId="d1" host={host} initialViewId="vlist" onViewChange={(id) => picked.push(id)} />,
+      ),
+    )
+    await settle()
+    expect(el.querySelector('.page-db')?.getAttribute('data-layout')).toBe('list')
+    const tab = [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === 'Table')
+    act(() => tab?.click())
+    expect(picked.length).toBe(1)
+    act(() => root.unmount())
+  })
 })

@@ -4,6 +4,7 @@ import {
   calloutPlugin,
   cardPlugin,
   databasePlugin,
+  linkedDatabasePlugin,
   equationPlugin,
   mermaidPlugin,
   tablePlugin,
@@ -56,6 +57,7 @@ export const pagePlugins: readonly PagePlugin[] = [
   cardPlugin,
   tablePlugin,
   databasePlugin,
+  linkedDatabasePlugin,
   createPagePreviewPlugin({
     registry: demoRegistry,
     pages: demoPages,

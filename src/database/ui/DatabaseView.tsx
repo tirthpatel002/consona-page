@@ -30,20 +30,35 @@ const wallClock = (): number => Date.now()
 export function DatabaseView({
   databaseId,
   host: given,
+  initialViewId,
+  onViewChange,
 }: {
   readonly databaseId: string
   readonly host?: DatabaseHost
+  /** A linked view opens on this view and reports the view the reader picks. */
+  readonly initialViewId?: string
+  readonly onViewChange?: (viewId: string | null) => void
 }) {
   const fromContext = useDatabaseHost()
   const host = given ?? fromContext
   if (!host) return <div className="page-db page-db--missing">No database host is set up.</div>
-  return <Loaded host={host} databaseId={databaseId} />
+  return <Loaded host={host} databaseId={databaseId} initialViewId={initialViewId} onViewChange={onViewChange} />
 }
 
-function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly databaseId: string }) {
+function Loaded({
+  host,
+  databaseId,
+  initialViewId,
+  onViewChange,
+}: {
+  readonly host: DatabaseHost
+  readonly databaseId: string
+  readonly initialViewId?: string
+  readonly onViewChange?: (viewId: string | null) => void
+}) {
   const handle = useDatabase(host, databaseId)
   const { state } = handle
-  const [viewId, setViewId] = useState<string | null>(null)
+  const [viewId, setViewId] = useState<string | null>(initialViewId ?? null)
   const [panel, setPanel] = useState<PanelName | null>(null)
   const [search, setSearch] = useState('')
   const [draftFilter, setDraftFilter] = useState<FilterCondition[] | null>(null)
@@ -77,6 +92,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
 
   const selectView = (id: string | null) => {
     setViewId(id)
+    onViewChange?.(id)
     setDraftFilter(null)
     setDraftSorts(null)
     setSelected(new Set())
