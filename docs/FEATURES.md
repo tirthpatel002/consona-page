@@ -69,10 +69,10 @@ Updated as each phase lands.
 
 | Capability                              | Status  |
 | --------------------------------------- | ------- |
-| Filters per property type               | Phase 2 |
-| Advanced filters with AND and OR groups | Phase 2 |
-| Sorts and groups                        | Phase 2 |
-| Calculations                            | Phase 2 |
+| Filters per property type               | Done    |
+| Advanced filters with AND and OR groups | Done    |
+| Sorts and groups                        | Done    |
+| Calculations                            | Done    |
 | Sub-items and dependencies              | Phase 5 |
 | Task database and sprints               | Later   |
 

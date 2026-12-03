@@ -36,3 +36,16 @@ transaction per write, cross-tab change events through BroadcastChannel).
 Each stored database carries `format` (now 1). `migrateDatabase` upgrades older records on read and refuses newer
 ones (`UnsupportedDatabaseFormatError`), so a record written by a newer version is never opened or overwritten.
 Add a step to `MIGRATIONS` when the layout changes.
+
+## Query and the edit engine
+
+`query.ts` holds the pure pieces: filters per property type (AND/OR groups up to three levels), sorts, groups and calculations. `queryView` runs a view's filter, sorts and group over rows.
+
+`engine.ts` (`createDatabaseEngine`) is the one write path for callers that want safe batches. `edit(id, { steps, requestId?, baseRevision? })` applies steps in order: title, lock, property add/rename/config/type change/remove/reorder, row add/update/delete, bulk update/delete by filter, and view add/update/duplicate/reorder/remove. A batch is checked first and either lands whole or not at all. `query` returns rows, groups, calculations and a compact text form.
+
+Known limits:
+
+- Undo and the request-id log live in memory per engine and are lost on reload.
+- Undoing a delete restores the row at the end of the order (new sequence number).
+- A batch is not one store transaction. If a store write fails midway the engine writes back the earlier state on a best-effort basis.
+- A locked database refuses schema and view edits. Rows stay editable.

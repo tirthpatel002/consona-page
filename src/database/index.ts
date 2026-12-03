@@ -37,3 +37,5 @@ export {
 export { DatabaseNotFoundError, StaleRecordError, type DatabaseStore, type PutDatabaseOptions } from './store'
 export { createMemoryDatabaseStore } from './memoryStore'
 export { createIndexedDbDatabaseStore, type IndexedDbDatabaseStoreOptions } from './indexedDbStore'
+export * from './engine'
+export * from './query'

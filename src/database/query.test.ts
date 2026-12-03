@@ -11,7 +11,7 @@ import {
   sortRows,
   validateFilter,
 } from './query'
-import type { FilterNode, PropertyValue, StoredRow } from './types'
+import type { FilterNode, Property, PropertyValue, StoredRow } from './types'
 
 const NOW = Date.parse('2026-12-04T12:00:00Z')
 const ctx = { now: NOW }
@@ -256,7 +256,7 @@ describe('group', () => {
 })
 
 describe('calculations', () => {
-  const p = (id: string) => schema.properties.find((x) => x.id === id) ?? schema.properties[0]!
+  const p = (id: string) => schema.properties.find((x) => x.id === id) ?? (schema.properties[0] as Property)
   it('counts and percentages', () => {
     expect(calculate(p('points'), rows, 'count')).toBe(8)
     expect(calculate(p('points'), rows, 'count_empty')).toBe(1)

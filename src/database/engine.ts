@@ -1,0 +1,729 @@
+import { matchesFilter, queryView, QueryError, validateFilter, type CalcResult, type RowGroup } from './query'
+import { propertyType } from './properties'
+import {
+  addProperty,
+  convertValue,
+  DatabaseSchemaError,
+  defaultView,
+  getProperty,
+  makeProperty,
+  newDatabaseSchema,
+  newId,
+  parseRowValues,
+  removeProperty,
+  renameProperty,
+  reorderProperty,
+  updatePropertyConfig,
+  valueToText,
+  validateSchema,
+} from './schema'
+import { DatabaseNotFoundError, StaleRecordError, type DatabaseStore } from './store'
+import type {
+  DatabaseSchema,
+  FilterNode,
+  PropertyType,
+  PropertyValue,
+  RowWrite,
+  StoredDatabase,
+  StoredRow,
+  View,
+  ViewLayout,
+} from './types'
+
+/** One small change. A batch of steps is applied whole or not at all. */
+export type DatabaseStep =
+  | { readonly op: 'setTitle'; readonly title: string }
+  | { readonly op: 'lock'; readonly locked: boolean }
+  | {
+      readonly op: 'addProperty'
+      readonly name: string
+      readonly type: PropertyType
+      readonly config?: Record<string, unknown>
+      readonly id?: string
+    }
+  | { readonly op: 'renameProperty'; readonly id: string; readonly name: string }
+  | { readonly op: 'setPropertyConfig'; readonly id: string; readonly config: Record<string, unknown> }
+  | {
+      readonly op: 'changePropertyType'
+      readonly id: string
+      readonly type: PropertyType
+      readonly config?: Record<string, unknown>
+    }
+  | { readonly op: 'removeProperty'; readonly id: string }
+  | { readonly op: 'reorderProperty'; readonly id: string; readonly toIndex: number }
+  | { readonly op: 'addRow'; readonly id?: string; readonly values?: Readonly<Record<string, unknown>> }
+  | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
+  | { readonly op: 'deleteRow'; readonly id: string }
+  /** Sets the same values on rows by id or by filter (all rows when neither is given). */
+  | {
+      readonly op: 'bulkUpdate'
+      readonly ids?: readonly string[]
+      readonly filter?: FilterNode
+      readonly values: Readonly<Record<string, unknown>>
+    }
+  | { readonly op: 'bulkDelete'; readonly ids?: readonly string[]; readonly filter?: FilterNode }
+  | { readonly op: 'addView'; readonly layout: ViewLayout; readonly name?: string; readonly id?: string }
+  | { readonly op: 'updateView'; readonly id: string; readonly changes: Partial<Omit<View, 'id'>> }
+  | { readonly op: 'duplicateView'; readonly id: string; readonly name?: string }
+  | { readonly op: 'removeView'; readonly id: string }
+  | { readonly op: 'reorderView'; readonly id: string; readonly toIndex: number }
+
+export type DatabaseEditErrorCode =
+  | 'not_found'
+  | 'locked'
+  | 'stale'
+  | 'invalid_step'
+  | 'invalid_value'
+  | 'unknown_row'
+  | 'unknown_view'
+  | 'duplicate_row'
+  | 'last_view'
+  | 'store_failed'
+  | 'nothing_to_undo'
+  | 'changed_since'
+  | (string & {})
+
+export interface DatabaseEditError {
+  readonly code: DatabaseEditErrorCode
+  readonly message: string
+  readonly step?: number
+}
+
+export type DatabaseEditResult =
+  | {
+      readonly ok: true
+      /** Revision of the database record after the batch. */
+      readonly revision: number
+      readonly rowsAdded: readonly string[]
+      readonly rowsChanged: readonly string[]
+      readonly rowsDeleted: readonly string[]
+      readonly propertyIds: readonly string[]
+      readonly viewIds: readonly string[]
+      readonly replayed?: true
+    }
+  | { readonly ok: false; readonly errors: readonly DatabaseEditError[] }
+
+export interface DatabaseEditRequest {
+  readonly requestId?: string
+  /** Revision from the last read. A batch that changes the schema or views is refused when the database moved on. */
+  readonly baseRevision?: number
+  readonly steps: readonly DatabaseStep[]
+}
+
+export interface RowRead {
+  readonly id: string
+  /** Property name to readable text (select names, `2026-12-04`, `true`, `T-7`). Empty values are left out. */
+  readonly values: Readonly<Record<string, string>>
+}
+
+export interface QueryRequest {
+  readonly viewId?: string
+  /** A view to use as given, instead of a saved one (for quick filters and agent queries). */
+  readonly view?: Partial<Omit<View, 'id' | 'name'>>
+  /** Extra filter ANDed with the view's own. */
+  readonly filter?: FilterNode
+  readonly offset?: number
+  readonly limit?: number
+  readonly now?: number
+}
+
+export interface QueryResponse {
+  readonly revision: number
+  readonly total: number
+  readonly rows: readonly RowRead[]
+  readonly groups:
+    | readonly {
+        readonly key: string
+        readonly label: string
+        readonly rowIds: readonly string[]
+        readonly sub?: readonly { readonly key: string; readonly label: string; readonly rowIds: readonly string[] }[]
+      }[]
+    | null
+  readonly calculations: Readonly<Record<string, CalcResult>>
+  readonly truncated: boolean
+  /** One line per row: `[id] Title | Property: value | ...`. */
+  readonly compact: string
+}
+
+export interface DatabaseEngineOptions {
+  readonly store: DatabaseStore
+  readonly now?: () => number
+}
+
+export interface DatabaseEngine {
+  createDatabase(options?: {
+    readonly id?: string
+    readonly title?: string
+  }): Promise<{ readonly id: string; readonly schema: DatabaseSchema }>
+  duplicateDatabase(
+    id: string,
+    options?: { readonly newId?: string; readonly title?: string; readonly withRows?: boolean },
+  ): Promise<string>
+  schema(id: string): Promise<StoredDatabase>
+  edit(id: string, request: DatabaseEditRequest): Promise<DatabaseEditResult>
+  query(id: string, request?: QueryRequest): Promise<QueryResponse>
+  row(id: string, rowId: string): Promise<StoredRow | null>
+  undo(id: string): Promise<DatabaseEditResult>
+}
+
+const MAX_STEPS = 1000
+const MAX_BULK_ROWS = 50_000
+const LOG_LIMIT = 50
+
+class Refusal extends Error {
+  readonly error: DatabaseEditError
+  constructor(code: DatabaseEditErrorCode, message: string, step?: number) {
+    super(message)
+    this.error = { code, message, ...(step === undefined ? {} : { step }) }
+  }
+}
+
+interface UndoEntry {
+  readonly schemaBefore: StoredDatabase | null
+  readonly schemaAfterRevision: number | null
+  readonly rowsBefore: ReadonlyMap<string, StoredRow | null>
+  readonly rowsAfterRevision: ReadonlyMap<string, number | null>
+}
+
+export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEngine {
+  const { store } = options
+  const clock = options.now ?? Date.now
+  const undoStacks = new Map<string, UndoEntry[]>()
+  const requestLogs = new Map<string, Map<string, DatabaseEditResult>>()
+  // One batch at a time per database: batches read, compute and write, so they must not interleave.
+  const queues = new Map<string, Promise<unknown>>()
+  const serial = <T>(id: string, work: () => Promise<T>): Promise<T> => {
+    const run = (queues.get(id) ?? Promise.resolve()).then(work, work)
+    queues.set(
+      id,
+      run.catch(() => undefined),
+    )
+    return run
+  }
+
+  const load = async (id: string): Promise<StoredDatabase> => {
+    const found = await store.getDatabase(id)
+    if (!found) throw new Refusal('not_found', `No database "${id}".`)
+    return found
+  }
+
+  const fromThrow = (error: unknown, step?: number): DatabaseEditError => {
+    if (error instanceof Refusal) return error.error
+    if (error instanceof DatabaseSchemaError)
+      return { code: error.code, message: error.message, ...(step === undefined ? {} : { step }) }
+    if (error instanceof QueryError)
+      return { code: error.code, message: error.message, ...(step === undefined ? {} : { step }) }
+    if (error instanceof StaleRecordError) return { code: 'stale', message: error.message }
+    if (error instanceof DatabaseNotFoundError) return { code: 'not_found', message: error.message }
+    return { code: 'store_failed', message: error instanceof Error ? error.message : String(error) }
+  }
+
+  async function applyBatch(id: string, request: DatabaseEditRequest, isUndo = false): Promise<DatabaseEditResult> {
+    const log = requestLogs.get(id) ?? new Map<string, DatabaseEditResult>()
+    if (request.requestId !== undefined && !isUndo) {
+      const earlier = log.get(request.requestId)
+      if (earlier) return earlier.ok ? { ...earlier, replayed: true } : earlier
+    }
+    let step = 0
+    try {
+      if (!Array.isArray(request.steps) || request.steps.length === 0 || request.steps.length > MAX_STEPS)
+        throw new Refusal('invalid_step', `A batch has 1 to ${String(MAX_STEPS)} steps.`)
+      const base = await load(id)
+      const rowsList = await store.listRows(id)
+      let schema = base.schema
+      const rows = new Map<string, StoredRow>(rowsList.map((r) => [r.id, r]))
+      // Working values only; stored rows are replaced at the end.
+      const work = new Map<string, Record<string, PropertyValue> | null>()
+      const added: string[] = []
+      const touchedSchema = { value: false }
+      const propertyIds = new Set<string>()
+      const viewIds = new Set<string>()
+      const currentValues = (rowId: string): Record<string, PropertyValue> | null => {
+        if (work.has(rowId)) return work.get(rowId) ?? null
+        const stored = rows.get(rowId)
+        return stored ? { ...stored.values } : null
+      }
+      const liveIds = (): string[] =>
+        [...new Set([...rows.keys(), ...work.keys()])].filter((rid) => currentValues(rid) !== null)
+      const asRow = (rowId: string): StoredRow => {
+        const stored = rows.get(rowId)
+        const values = currentValues(rowId) ?? {}
+        return stored
+          ? { ...stored, values }
+          : {
+              id: rowId,
+              databaseId: id,
+              values,
+              revision: 0,
+              seq: Number.MAX_SAFE_INTEGER,
+              createdAt: clock(),
+              updatedAt: clock(),
+            }
+      }
+      const schemaEditsLocked = () => {
+        if (base.schema.locked) throw new Refusal('locked', 'This database is locked: only rows can change.', step)
+      }
+      const targets = (ids: readonly string[] | undefined, filter: FilterNode | undefined): string[] => {
+        if (ids) {
+          for (const rid of ids)
+            if (currentValues(rid) === null) throw new Refusal('unknown_row', `No row "${rid}".`, step)
+          return [...new Set(ids)]
+        }
+        if (filter) validateFilter(schema, filter)
+        const now = clock()
+        const hits = liveIds().filter((rid) => matchesFilter(schema, filter ?? null, asRow(rid), { now }))
+        if (hits.length > MAX_BULK_ROWS)
+          throw new Refusal('too_large', 'That would change too many rows at once.', step)
+        return hits
+      }
+      const touch = (rowId: string, next: Record<string, PropertyValue> | null) => work.set(rowId, next)
+      const setView = (viewId: string, change: (v: View) => View) => {
+        const index = schema.views.findIndex((v) => v.id === viewId)
+        if (index < 0) throw new Refusal('unknown_view', `No view "${viewId}".`, step)
+        const next = schema.views.map((v, i) => (i === index ? change(v) : v))
+        schema = validateSchema({ ...schema, views: next })
+        viewIds.add(viewId)
+        touchedSchema.value = true
+      }
+
+      for (const [index, s] of request.steps.entries()) {
+        step = index
+        switch (s.op) {
+          case 'setTitle':
+            schemaEditsLocked()
+            if (typeof s.title !== 'string') throw new Refusal('invalid_step', 'A title is text.', index)
+            schema = validateSchema({ ...schema, title: s.title })
+            touchedSchema.value = true
+            break
+          case 'lock':
+            schema = { ...schema, locked: s.locked === true }
+            touchedSchema.value = true
+            break
+          case 'addProperty': {
+            schemaEditsLocked()
+            const property = makeProperty(s.name, s.type, s.config as never, s.id)
+            schema = addProperty(schema, property)
+            propertyIds.add(property.id)
+            touchedSchema.value = true
+            if (property.type === 'unique_id') {
+              // Number the rows that exist already, oldest first.
+              for (const rid of liveIds().sort(
+                (a, b) => (rows.get(a)?.seq ?? Infinity) - (rows.get(b)?.seq ?? Infinity),
+              )) {
+                const n = await store.allocateUniqueId(id, property.id)
+                touch(rid, { ...(currentValues(rid) ?? {}), [property.id]: n })
+              }
+            }
+            break
+          }
+          case 'renameProperty':
+            schemaEditsLocked()
+            schema = renameProperty(schema, s.id, s.name)
+            propertyIds.add(s.id)
+            touchedSchema.value = true
+            break
+          case 'setPropertyConfig': {
+            schemaEditsLocked()
+            const before = getProperty(schema, s.id)
+            schema = updatePropertyConfig(schema, s.id, s.config)
+            const after = getProperty(schema, s.id)
+            propertyIds.add(s.id)
+            touchedSchema.value = true
+            // Rows must still satisfy the new settings (a removed select option clears that value).
+            if (before && after) {
+              for (const rid of liveIds()) {
+                const values = currentValues(rid) ?? {}
+                if (values[s.id] === undefined) continue
+                const def = propertyType(after.type) as unknown as {
+                  parseValue(raw: unknown, c: unknown): { ok: boolean }
+                }
+                if (!def.parseValue(values[s.id], after.config).ok) {
+                  const { [s.id]: _gone, ...rest } = values
+                  touch(rid, rest)
+                } else if (after.type === 'multi_select') {
+                  const known = new Set(
+                    (after.config as { options: readonly { id: string }[] }).options.map((o) => o.id),
+                  )
+                  const kept = (values[s.id] as readonly string[]).filter((o) => known.has(o))
+                  if (kept.length !== (values[s.id] as readonly string[]).length) {
+                    const { [s.id]: _g, ...rest } = values
+                    touch(rid, kept.length ? { ...rest, [s.id]: kept } : rest)
+                  }
+                }
+              }
+            }
+            break
+          }
+          case 'changePropertyType': {
+            schemaEditsLocked()
+            const before = getProperty(schema, s.id)
+            if (!before) throw new Refusal('unknown_property', `No property "${s.id}".`, index)
+            if (before.type === 'title' || s.type === 'title')
+              throw new Refusal('title_required', 'The title property keeps its type.', index)
+            const replacement = makeProperty(before.name, s.type, s.config as never, before.id)
+            schema = validateSchema({
+              ...schema,
+              properties: schema.properties.map((p) => (p.id === s.id ? replacement : p)),
+            })
+            propertyIds.add(s.id)
+            touchedSchema.value = true
+            for (const rid of liveIds()) {
+              const values = currentValues(rid) ?? {}
+              const converted = convertValue(before, replacement, values[s.id])
+              const { [s.id]: _old, ...rest } = values
+              touch(rid, converted === undefined ? rest : { ...rest, [s.id]: converted })
+            }
+            if (replacement.type === 'unique_id') {
+              for (const rid of liveIds().sort(
+                (a, b) => (rows.get(a)?.seq ?? Infinity) - (rows.get(b)?.seq ?? Infinity),
+              )) {
+                const n = await store.allocateUniqueId(id, replacement.id)
+                touch(rid, { ...(currentValues(rid) ?? {}), [replacement.id]: n })
+              }
+            }
+            break
+          }
+          case 'removeProperty':
+            schemaEditsLocked()
+            schema = removeProperty(schema, s.id)
+            propertyIds.add(s.id)
+            touchedSchema.value = true
+            for (const rid of liveIds()) {
+              const values = currentValues(rid) ?? {}
+              if (values[s.id] !== undefined) {
+                const { [s.id]: _x, ...rest } = values
+                touch(rid, rest)
+              }
+            }
+            break
+          case 'reorderProperty':
+            schemaEditsLocked()
+            schema = reorderProperty(schema, s.id, s.toIndex)
+            propertyIds.add(s.id)
+            touchedSchema.value = true
+            break
+          case 'addRow': {
+            const rid = s.id ?? newId('r')
+            if (currentValues(rid) !== null) throw new Refusal('duplicate_row', `Row "${rid}" already exists.`, index)
+            const parsed = parseRowValues(schema, s.values ?? {})
+            for (const property of schema.properties) {
+              if (property.type === 'unique_id')
+                parsed[property.id] = (await store.allocateUniqueId(id, property.id)) as PropertyValue
+            }
+            touch(rid, parsed)
+            added.push(rid)
+            break
+          }
+          case 'updateRow': {
+            const current = currentValues(s.id)
+            if (current === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            touch(s.id, applyValues(schema, current, s.values))
+            break
+          }
+          case 'deleteRow':
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            touch(s.id, null)
+            break
+          case 'bulkUpdate':
+            for (const rid of targets(s.ids, s.filter))
+              touch(rid, applyValues(schema, currentValues(rid) ?? {}, s.values))
+            break
+          case 'bulkDelete':
+            for (const rid of targets(s.ids, s.filter)) touch(rid, null)
+            break
+          case 'addView': {
+            schemaEditsLocked()
+            const view = { ...defaultView(s.layout, s.name), ...(s.id ? { id: s.id } : {}) }
+            schema = validateSchema({ ...schema, views: [...schema.views, view] })
+            viewIds.add(view.id)
+            touchedSchema.value = true
+            break
+          }
+          case 'updateView':
+            schemaEditsLocked()
+            if (s.changes.filter) validateFilter(schema, s.changes.filter)
+            setView(s.id, (v) => ({ ...v, ...s.changes, id: v.id }))
+            break
+          case 'duplicateView': {
+            schemaEditsLocked()
+            const source = schema.views.find((v) => v.id === s.id)
+            if (!source) throw new Refusal('unknown_view', `No view "${s.id}".`, index)
+            const copy = { ...source, id: newId('v'), name: s.name ?? `${source.name} copy` }
+            schema = validateSchema({ ...schema, views: [...schema.views, copy] })
+            viewIds.add(copy.id)
+            touchedSchema.value = true
+            break
+          }
+          case 'removeView':
+            schemaEditsLocked()
+            if (schema.views.length <= 1) throw new Refusal('last_view', 'A database keeps at least one view.', index)
+            if (!schema.views.some((v) => v.id === s.id)) throw new Refusal('unknown_view', `No view "${s.id}".`, index)
+            schema = { ...schema, views: schema.views.filter((v) => v.id !== s.id) }
+            viewIds.add(s.id)
+            touchedSchema.value = true
+            break
+          case 'reorderView': {
+            schemaEditsLocked()
+            const from = schema.views.findIndex((v) => v.id === s.id)
+            if (from < 0) throw new Refusal('unknown_view', `No view "${s.id}".`, index)
+            const list = [...schema.views]
+            const [moved] = list.splice(from, 1)
+            if (moved) list.splice(Math.max(0, Math.min(list.length, s.toIndex)), 0, moved)
+            schema = { ...schema, views: list }
+            viewIds.add(s.id)
+            touchedSchema.value = true
+            break
+          }
+          default:
+            throw new Refusal('invalid_step', `Unknown step "${String((s as { op?: unknown }).op)}".`, index)
+        }
+      }
+
+      if (touchedSchema.value && request.baseRevision !== undefined && request.baseRevision !== base.revision)
+        throw new Refusal('stale', `The database changed (revision ${String(base.revision)}); read it again.`)
+
+      // ---- commit: compute writes, then write, rolling back on a failure part way.
+      const writes: RowWrite[] = []
+      const deletes: string[] = []
+      const rowsBefore = new Map<string, StoredRow | null>()
+      for (const [rid, values] of work) {
+        const stored = rows.get(rid)
+        if (values === null) {
+          if (stored) {
+            deletes.push(rid)
+            rowsBefore.set(rid, stored)
+          }
+          continue
+        }
+        if (stored && sameValues(stored.values, values)) continue
+        rowsBefore.set(rid, stored ?? null)
+        writes.push({ id: rid, values, expectedRevision: stored ? stored.revision : null })
+      }
+      let revision = base.revision
+      let afterSchema: StoredDatabase | null = null
+      let written: readonly StoredRow[] = []
+      try {
+        if (touchedSchema.value) {
+          afterSchema = await store.putDatabase(id, schema, { expectedRevision: base.revision })
+          revision = afterSchema.revision
+        }
+        if (writes.length) written = await store.putRows(id, writes)
+        if (deletes.length) await store.removeRows(id, deletes)
+      } catch (error) {
+        await rollback(id, base, afterSchema, writes, written, deletes, rowsBefore)
+        throw error
+      }
+      const rowsAfterRevision = new Map<string, number | null>()
+      for (const row of written) rowsAfterRevision.set(row.id, row.revision)
+      for (const rid of deletes) rowsAfterRevision.set(rid, null)
+      const result: DatabaseEditResult = {
+        ok: true,
+        revision,
+        rowsAdded: added.filter((rid) => written.some((w) => w.id === rid)),
+        rowsChanged: written.filter((w) => !added.includes(w.id)).map((w) => w.id),
+        rowsDeleted: deletes,
+        propertyIds: [...propertyIds],
+        viewIds: [...viewIds],
+      }
+      if (!isUndo) {
+        const stack = undoStacks.get(id) ?? []
+        stack.push({
+          schemaBefore: afterSchema ? base : null,
+          schemaAfterRevision: afterSchema ? afterSchema.revision : null,
+          rowsBefore,
+          rowsAfterRevision,
+        })
+        if (stack.length > LOG_LIMIT) stack.shift()
+        undoStacks.set(id, stack)
+        if (request.requestId !== undefined) {
+          log.set(request.requestId, result)
+          if (log.size > LOG_LIMIT) log.delete(log.keys().next().value as string)
+          requestLogs.set(id, log)
+        }
+      }
+      return result
+    } catch (error) {
+      return { ok: false, errors: [fromThrow(error, error instanceof Refusal ? undefined : step)] }
+    }
+  }
+
+  async function rollback(
+    id: string,
+    base: StoredDatabase,
+    afterSchema: StoredDatabase | null,
+    writes: readonly RowWrite[],
+    written: readonly StoredRow[],
+    deletes: readonly string[],
+    before: ReadonlyMap<string, StoredRow | null>,
+  ): Promise<void> {
+    try {
+      if (written.length) {
+        const restore = written
+          .filter((w) => before.get(w.id))
+          .map((w) => ({ id: w.id, values: before.get(w.id)?.values ?? {} }))
+        const created = written.filter((w) => !before.get(w.id)).map((w) => w.id)
+        if (restore.length) await store.putRows(id, restore)
+        if (created.length) await store.removeRows(id, created)
+      } else void writes
+      if (deletes.length) {
+        const back = deletes.flatMap((rid) => {
+          const row = before.get(rid)
+          return row ? [{ id: rid, values: row.values }] : []
+        })
+        if (back.length) await store.putRows(id, back)
+      }
+      if (afterSchema) await store.putDatabase(id, base.schema)
+    } catch {
+      // Best effort: the store refused the first write too, which usually means nothing was applied.
+    }
+  }
+
+  function applyValues(
+    schema: DatabaseSchema,
+    current: Record<string, PropertyValue>,
+    values: Readonly<Record<string, unknown>>,
+  ) {
+    const parsed = parseRowValues(schema, values)
+    const touched = new Set(Object.keys(values))
+    const next = Object.fromEntries(Object.entries(current).filter(([key]) => !touched.has(key)))
+    return { ...next, ...parsed }
+  }
+
+  const sameValues = (a: Readonly<Record<string, PropertyValue>>, b: Readonly<Record<string, PropertyValue>>) =>
+    JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b))
+  const sortKeys = (o: Readonly<Record<string, unknown>>) =>
+    Object.fromEntries(Object.entries(o).sort(([x], [y]) => x.localeCompare(y)))
+
+  const readRow = (schema: DatabaseSchema, row: StoredRow): RowRead => {
+    const values: Record<string, string> = {}
+    for (const property of schema.properties) {
+      const text =
+        property.type === 'created_time' || property.type === 'last_edited_time'
+          ? new Date(property.type === 'created_time' ? row.createdAt : row.updatedAt).toISOString()
+          : valueToText(property, row.values[property.id])
+      if (text !== '' && !(property.type === 'checkbox' && text === 'false')) values[property.name] = text
+    }
+    return { id: row.id, values }
+  }
+
+  return {
+    async createDatabase(opts = {}) {
+      const id = opts.id ?? newId('db')
+      const schema = newDatabaseSchema(opts.title ?? '')
+      const stored = await store.putDatabase(id, schema, { expectedRevision: null })
+      return { id, schema: stored.schema }
+    },
+    async duplicateDatabase(id, opts = {}) {
+      return serial(id, async () => {
+        const source = await load(id)
+        const target = opts.newId ?? newId('db')
+        const schema: DatabaseSchema = {
+          ...source.schema,
+          title: opts.title ?? `${source.schema.title} copy`,
+          dataSourceId: newId('d'),
+          locked: false,
+        }
+        await store.putDatabase(target, schema, { expectedRevision: null })
+        if (opts.withRows) {
+          const rows = await store.listRows(id)
+          const idMap = new Map(rows.map((r) => [r.id, newId('r')]))
+          for (const property of schema.properties)
+            if (property.type === 'unique_id') await store.allocateUniqueId(target, property.id)
+          const writes = rows.map((r) => ({ id: idMap.get(r.id) ?? r.id, values: r.values, expectedRevision: null }))
+          if (writes.length) await store.putRows(target, writes)
+          // Keep the id counters ahead of the numbers already used.
+          for (const property of schema.properties) {
+            if (property.type !== 'unique_id') continue
+            const used = Math.max(0, ...rows.map((r) => (r.values[property.id] as number | undefined) ?? 0))
+            for (let n = 1; n < used; n++) await store.allocateUniqueId(target, property.id)
+          }
+        }
+        return target
+      })
+    },
+    schema: (id) => load(id),
+    edit: (id, request) => serial(id, () => applyBatch(id, request)),
+    row: (id, rowId) => store.getRow(id, rowId),
+    async query(id, request = {}) {
+      const db = await load(id)
+      const rows = await store.listRows(id)
+      const saved = request.viewId ? db.schema.views.find((v) => v.id === request.viewId) : db.schema.views[0]
+      if (request.viewId && !saved) throw new Refusal('unknown_view', `No view "${request.viewId}".`)
+      const view = { ...(saved ?? defaultView('table')), ...(request.view ?? {}) } as View
+      const result = queryView(db.schema, rows, view, { now: request.now ?? clock() }, request.filter ?? null)
+      const offset = Math.max(0, request.offset ?? 0)
+      const limit = Math.max(0, Math.min(request.limit ?? 200, 5000))
+      const page = result.rows.slice(offset, offset + limit)
+      const reads = page.map((r) => readRow(db.schema, r))
+      const titleName = db.schema.properties.find((p) => p.type === 'title')?.name ?? ''
+      const compact = reads
+        .map((r) => {
+          const rest = Object.entries(r.values).filter(([k]) => k !== titleName)
+          return `[${r.id}] ${r.values[titleName] ?? ''}${rest.length ? ' | ' + rest.map(([k, v]) => `${k}: ${v}`).join(' | ') : ''}`
+        })
+        .join('\n')
+      const slim = (g: RowGroup) => ({ key: g.key, label: g.label, rowIds: g.rows.map((r) => r.id) })
+      return {
+        revision: db.revision,
+        total: result.rows.length,
+        rows: reads,
+        groups: result.groups
+          ? result.groups.map((g) => ({ ...slim(g), ...(g.sub ? { sub: g.sub.map(slim) } : {}) }))
+          : null,
+        calculations: result.calculations,
+        truncated: offset + page.length < result.rows.length,
+        compact,
+      }
+    },
+    undo: (id) =>
+      serial(id, async () => {
+        const stack = undoStacks.get(id) ?? []
+        const entry = stack[stack.length - 1]
+        if (!entry)
+          return {
+            ok: false,
+            errors: [{ code: 'nothing_to_undo', message: 'This engine has no applied batch to undo.' }],
+          }
+        try {
+          const db = await load(id)
+          if (entry.schemaAfterRevision !== null && db.revision !== entry.schemaAfterRevision)
+            throw new Refusal(
+              'changed_since',
+              'The database changed after that batch, so it cannot be undone without losing those changes.',
+            )
+          for (const [rid, rev] of entry.rowsAfterRevision) {
+            const now = await store.getRow(id, rid)
+            if ((now?.revision ?? null) !== rev)
+              throw new Refusal(
+                'changed_since',
+                'A row changed after that batch, so it cannot be undone without losing those changes.',
+              )
+          }
+          const restore: RowWrite[] = []
+          const drop: string[] = []
+          for (const [rid, before] of entry.rowsBefore) {
+            const now = await store.getRow(id, rid)
+            if (before) restore.push({ id: rid, values: before.values, expectedRevision: now ? now.revision : null })
+            else if (now) drop.push(rid)
+          }
+          if (entry.schemaBefore)
+            await store.putDatabase(id, entry.schemaBefore.schema, { expectedRevision: db.revision })
+          if (restore.length) await store.putRows(id, restore)
+          if (drop.length) await store.removeRows(id, drop)
+          stack.pop()
+          const after = await load(id)
+          return {
+            ok: true as const,
+            revision: after.revision,
+            rowsAdded: restore.filter((r) => !entry.rowsAfterRevision.get(r.id)).map((r) => r.id),
+            rowsChanged: restore.filter((r) => entry.rowsAfterRevision.get(r.id)).map((r) => r.id),
+            rowsDeleted: drop,
+            propertyIds: [],
+            viewIds: [],
+          }
+        } catch (error) {
+          return { ok: false as const, errors: [fromThrow(error)] }
+        }
+      }),
+  }
+}
