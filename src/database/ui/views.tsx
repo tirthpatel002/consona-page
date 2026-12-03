@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, Property, StoredRow, View } from '../types'
-import { CellDisplay, CellEditor } from './cells'
+import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
 import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
 
 export interface ViewBodyProps {
@@ -23,6 +23,58 @@ export interface ViewBodyProps {
   readonly onColumns: (columns: ReturnType<typeof moveColumn>) => void
   readonly onCalc: (propertyId: string, fn: Calculation) => void
   readonly onAddRow: (group?: string) => void
+  /** Stored rows (relation ids), worked-out titles, candidates per relation and formula errors. */
+  readonly stored?: ReadonlyMap<string, StoredRow>
+  readonly titles?: ReadonlyMap<string, string>
+  readonly candidates?: Readonly<Record<string, readonly RelationOption[]>>
+  readonly errors?: Readonly<Record<string, Readonly<Record<string, string>>>>
+}
+
+/** One non-title cell: relation picker, read-only worked-out value, or the normal editor. */
+function BodyCell({
+  props,
+  column,
+  row,
+}: {
+  readonly props: ViewBodyProps
+  readonly column: ColumnState
+  readonly row: StoredRow
+}) {
+  const source = column.source
+  if (source?.type === 'relation') {
+    const ids = (props.stored?.get(row.id)?.values[source.id] as readonly string[] | undefined) ?? []
+    return (
+      <RelationCell
+        property={source}
+        ids={ids}
+        titles={props.titles ?? new Map()}
+        options={props.candidates?.[source.id] ?? []}
+        disabled={props.locked}
+        onCommit={(next) => {
+          props.onCell(row.id, source, next)
+        }}
+      />
+    )
+  }
+  if (source) {
+    const error = props.errors?.[source.id]?.[row.id]
+    if (error)
+      return (
+        <span className="page-db__error" title={error}>
+          Error
+        </span>
+      )
+    return <CellDisplay property={column.property} row={row} />
+  }
+  return (
+    <CellEditor
+      property={column.property}
+      row={row}
+      onCommit={(v) => {
+        props.onCell(row.id, column.property, v)
+      }}
+    />
+  )
 }
 
 const CALC_LABEL: Record<string, string> = {
@@ -192,13 +244,7 @@ export function TableView(props: ViewBodyProps) {
                   </button>
                 </span>
               ) : (
-                <CellEditor
-                  property={c.property}
-                  row={r}
-                  onCommit={(v) => {
-                    props.onCell(r.id, c.property, v)
-                  }}
-                />
+                <BodyCell props={props} column={c} row={r} />
               )}
             </td>
           )

@@ -406,7 +406,43 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
 
 const NEXT_COLOR: readonly Color[] = COLORS.filter((c) => c !== 'default')
 
-export function PropertiesPanel({ schema, view, locked, edit }: PanelProps) {
+const newReverseId = (): string => `rv${Math.random().toString(36).slice(2, 10)}`
+
+export interface LinkTargets {
+  readonly databases: readonly {
+    readonly id: string
+    readonly title: string
+    readonly properties: readonly { readonly id: string; readonly name: string }[]
+  }[]
+}
+const ROLLUP_CALCS = [
+  'count',
+  'count_values',
+  'count_unique',
+  'count_empty',
+  'count_not_empty',
+  'sum',
+  'average',
+  'median',
+  'min',
+  'max',
+  'show_original',
+] as const
+
+export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProps & { readonly links?: LinkTargets }) {
+  const [expression, setExpression] = useState('')
+  const [resultType, setResultType] = useState('text')
+  const [target, setTarget] = useState('')
+  const [twoWay, setTwoWay] = useState(true)
+  const [limitOne, setLimitOne] = useState(false)
+  const [rollupRelation, setRollupRelation] = useState('')
+  const [rollupProp, setRollupProp] = useState('')
+  const [rollupCalc, setRollupCalc] = useState('count')
+  const relations = schema.properties.filter((x) => x.type === 'relation')
+  const rollupTarget = relations.find((r) => r.id === rollupRelation)
+  const rollupDb = links?.databases.find(
+    (d) => rollupTarget?.type === 'relation' && d.id === rollupTarget.config.targetDatabaseId,
+  )
   const cols = columnsFor(schema, view)
   const [name, setName] = useState('')
   const [type, setType] = useState<PropertyType>('text')
@@ -498,6 +534,26 @@ export function PropertiesPanel({ schema, view, locked, edit }: PanelProps) {
                 </button>
               )}
             </div>
+            {p.type === 'formula' ? (
+              <div className="page-db__prop-options">
+                <input
+                  className="page-db__input"
+                  aria-label={`Formula of ${p.name}`}
+                  defaultValue={p.config.expression}
+                  disabled={locked}
+                  onBlur={(e) => {
+                    if (e.currentTarget.value !== p.config.expression)
+                      edit([
+                        {
+                          op: 'setPropertyConfig',
+                          id: p.id,
+                          config: { ...p.config, expression: e.currentTarget.value },
+                        },
+                      ])
+                  }}
+                />
+              </div>
+            ) : null}
             {options ? (
               <div className="page-db__prop-options">
                 {options.map((o) => (
@@ -537,8 +593,23 @@ export function PropertiesPanel({ schema, view, locked, edit }: PanelProps) {
           e.preventDefault()
           const trimmed = name.trim()
           if (!trimmed) return
-          edit([{ op: 'addProperty', name: trimmed, type }])
+          let config: Record<string, unknown> | undefined
+          if (type === 'formula') config = { expression, resultType }
+          if (type === 'relation')
+            config = {
+              targetDatabaseId: target || (links?.databases[0]?.id ?? ''),
+              reverseId: twoWay ? newReverseId() : null,
+              limitOne,
+            }
+          if (type === 'rollup')
+            config = {
+              relation: rollupRelation || (relations[0]?.id ?? ''),
+              property: rollupProp || (rollupDb?.properties[0]?.id ?? ''),
+              calculation: rollupCalc,
+            }
+          edit([{ op: 'addProperty', name: trimmed, type, ...(config ? { config } : {}) }])
           setName('')
+          setExpression('')
         }}
       >
         <input
@@ -565,6 +636,113 @@ export function PropertiesPanel({ schema, view, locked, edit }: PanelProps) {
             </option>
           ))}
         </select>
+        {type === 'formula' ? (
+          <>
+            <input
+              className="page-db__input"
+              aria-label="Formula"
+              placeholder='prop("Price") * 2'
+              value={expression}
+              onChange={(e) => {
+                setExpression(e.currentTarget.value)
+              }}
+            />
+            <select
+              aria-label="Formula result"
+              value={resultType}
+              onChange={(e) => {
+                setResultType(e.currentTarget.value)
+              }}
+            >
+              {['text', 'number', 'checkbox', 'date'].map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
+        {type === 'relation' ? (
+          <>
+            <select
+              aria-label="Related database"
+              value={target || (links?.databases[0]?.id ?? '')}
+              onChange={(e) => {
+                setTarget(e.currentTarget.value)
+              }}
+            >
+              {(links?.databases ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.title || 'Untitled'}
+                </option>
+              ))}
+            </select>
+            <label>
+              <input
+                type="checkbox"
+                checked={twoWay}
+                onChange={(e) => {
+                  setTwoWay(e.currentTarget.checked)
+                }}
+              />{' '}
+              Two-way
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={limitOne}
+                onChange={(e) => {
+                  setLimitOne(e.currentTarget.checked)
+                }}
+              />{' '}
+              Limit to one
+            </label>
+          </>
+        ) : null}
+        {type === 'rollup' ? (
+          <>
+            <select
+              aria-label="Rollup relation"
+              value={rollupRelation || (relations[0]?.id ?? '')}
+              onChange={(e) => {
+                setRollupRelation(e.currentTarget.value)
+                setRollupProp('')
+              }}
+            >
+              {relations.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Rollup property"
+              value={rollupProp || (rollupDb?.properties[0]?.id ?? '')}
+              onChange={(e) => {
+                setRollupProp(e.currentTarget.value)
+              }}
+            >
+              {(rollupDb?.properties ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Rollup calculation"
+              value={rollupCalc}
+              onChange={(e) => {
+                setRollupCalc(e.currentTarget.value)
+              }}
+            >
+              {ROLLUP_CALCS.map((c) => (
+                <option key={c} value={c}>
+                  {c.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
         <button type="submit" className="page-db__btn" disabled={locked || name.trim() === ''}>
           Add
         </button>

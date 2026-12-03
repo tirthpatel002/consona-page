@@ -1,11 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { DatabaseStep } from '../engine'
 import { QueryError, queryView } from '../query'
 import type { FilterCondition, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
 import { useDatabase, useDatabaseHost, type DatabaseHost } from './host'
 import { RowPeek } from './peek'
 import { CellEditor } from './cells'
-import { ConditionList, GroupPanel, PropertiesPanel, SettingsPanel, SortPanel, type PanelProps } from './panels'
+import {
+  ConditionList,
+  GroupPanel,
+  type LinkTargets,
+  PropertiesPanel,
+  SettingsPanel,
+  SortPanel,
+  type PanelProps,
+} from './panels'
 import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
 import { ListView, TableView, type ViewBodyProps } from './views'
 import './database.css'
@@ -42,6 +50,29 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
   const [peek, setPeek] = useState<{ rowId: string; mode: 'side' | 'center' | 'full' } | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
 
+  const [links, setLinks] = useState<LinkTargets | undefined>(undefined)
+  useEffect(() => {
+    if (panel !== 'props') return
+    let live = true
+    void (async () => {
+      const list = await host.store.listDatabases()
+      const databases = await Promise.all(
+        list.map(async (s) => {
+          const full = await host.store.getDatabase(s.id)
+          return {
+            id: s.id,
+            title: full?.schema.title ?? '',
+            properties: (full?.schema.properties ?? []).map((x) => ({ id: x.id, name: x.name })),
+          }
+        }),
+      )
+      if (live) setLinks({ databases })
+    })()
+    return () => {
+      live = false
+    }
+  }, [panel, host.store])
+
   const selectView = (id: string | null) => {
     setViewId(id)
     setDraftFilter(null)
@@ -61,8 +92,14 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
     )
   }
 
-  const { db, rows } = state
+  const { db, rows: storedRows, computed } = state
   const schema = db.schema
+  const derived = computed.schema
+  const rows = computed.rows
+  const storedById = new Map(storedRows.map((r) => [r.id, r]))
+  const computedIds = new Set(
+    schema.properties.filter((p) => ['formula', 'rollup', 'relation'].includes(p.type)).map((p) => p.id),
+  )
   const locked = schema.locked
   const view: View = schema.views.find((v) => v.id === viewId) ?? (schema.views[0] as View)
   const edit = (steps: readonly DatabaseStep[]) => {
@@ -76,6 +113,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
     })
   }
   const panelProps: PanelProps = { schema, view, locked, edit }
+  const queryProps: PanelProps = { ...panelProps, schema: derived }
   const effective: View = {
     ...view,
     ...(draftFilter ? { filter: conditionsToFilter(draftFilter) } : {}),
@@ -84,12 +122,15 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
   let result: ReturnType<typeof queryView>
   let queryProblem: string | null = null
   try {
-    result = queryView(schema, searchRows(schema, rows, search), effective, { now })
+    result = queryView(derived, searchRows(derived, rows, search), effective, { now })
   } catch (error) {
     queryProblem = error instanceof QueryError ? error.message : 'This view could not be shown.'
-    result = queryView(schema, [], { ...effective, filter: null, group: null, subGroup: null }, { now })
+    result = queryView(derived, [], { ...effective, filter: null, group: null, subGroup: null }, { now })
   }
-  const columns = columnsFor(schema, view)
+  const columns = columnsFor(derived, view).map((c) => {
+    const source = schema.properties.find((p) => p.id === c.property.id)
+    return source && computedIds.has(source.id) ? { ...c, source } : c
+  })
   const shownRows = result.rows
   const flat = flatConditions(view.filter)
   const filterConditions = draftFilter ?? flat ?? []
@@ -98,7 +139,11 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
   const peekRow = peek ? rows.find((r) => r.id === peek.rowId) : undefined
 
   const bodyProps: ViewBodyProps = {
-    schema,
+    schema: derived,
+    stored: storedById,
+    titles: computed.titles,
+    candidates: computed.candidates,
+    errors: computed.errors,
     view,
     rows: shownRows,
     groups: result.groups,
@@ -121,6 +166,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
       edit([{ op: 'deleteRow', id }])
     },
     onCell: (rowId, property, value) => {
+      if (computedIds.has(property.id) && property.type !== 'relation') return
       edit([{ op: 'updateRow', id: rowId, values: { [property.id]: value } }])
     },
     onColumns: (cols) => {
@@ -304,7 +350,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
                 </p>
               ) : null}
               <ConditionList
-                schema={schema}
+                schema={derived}
                 conditions={filterConditions}
                 addLabel="Add filter"
                 onChange={setDraftFilter}
@@ -341,7 +387,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
           ) : null}
           {panel === 'sort' ? (
             <>
-              <SortPanel schema={schema} sorts={draftSorts ?? view.sorts} onChange={setDraftSorts} />
+              <SortPanel schema={derived} sorts={draftSorts ?? view.sorts} onChange={setDraftSorts} />
               {draftSorts ? (
                 <div className="page-db__actions">
                   <button
@@ -368,8 +414,8 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
               ) : null}
             </>
           ) : null}
-          {panel === 'group' ? <GroupPanel {...panelProps} /> : null}
-          {panel === 'props' ? <PropertiesPanel {...panelProps} /> : null}
+          {panel === 'group' ? <GroupPanel {...queryProps} /> : null}
+          {panel === 'props' ? <PropertiesPanel {...panelProps} links={links} /> : null}
           {panel === 'settings' ? <SettingsPanel {...panelProps} /> : null}
         </div>
       ) : null}
@@ -422,6 +468,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
           properties={schema.properties}
           body={host.renderRowPage?.(databaseId, peekRow.id)}
           onCell={(property, value) => {
+            if (computedIds.has(property.id)) return
             edit([{ op: 'updateRow', id: peekRow.id, values: { [property.id]: value } }])
           }}
           onMode={(mode) => {

@@ -18,6 +18,8 @@ export interface ComputedResult {
   readonly errors: Readonly<Record<string, Readonly<Record<string, string>>>>
   /** Titles of related rows by row id, for showing a relation (`id` to title). */
   readonly titles: ReadonlyMap<string, string>
+  /** Rows a relation property can point at, by property id. */
+  readonly candidates: Readonly<Record<string, readonly { readonly id: string; readonly title: string }[]>>
 }
 
 const MAX_DEPTH = 4
@@ -41,8 +43,8 @@ export async function resolveComputed(
   now: number,
   depth = 0,
 ): Promise<ComputedResult> {
-  if (!hasComputed(schema)) return { schema, rows, errors: {}, titles: new Map() }
-  if (depth > MAX_DEPTH) return { schema, rows, errors: {}, titles: new Map() }
+  if (!hasComputed(schema)) return { schema, rows, errors: {}, titles: new Map(), candidates: {} }
+  if (depth > MAX_DEPTH) return { schema, rows, errors: {}, titles: new Map(), candidates: {} }
 
   // Related databases, loaded once each (this database comes from the caller).
   type Loaded = { schema: DatabaseSchema; rows: readonly StoredRow[]; resolved: ComputedResult }
@@ -52,7 +54,7 @@ export async function resolveComputed(
     if (found) return found
     let entry: Loaded
     if (id === databaseId) {
-      entry = { schema, rows, resolved: { schema, rows, errors: {}, titles: new Map() } }
+      entry = { schema, rows, resolved: { schema, rows, errors: {}, titles: new Map(), candidates: {} } }
       loaded.set(id, entry)
       return entry
     }
@@ -267,5 +269,12 @@ export async function resolveComputed(
     }
     return { ...row, values: next }
   })
-  return { schema: derivedSchema, rows: derivedRows, errors, titles }
+  const candidates: Record<string, { id: string; title: string }[]> = {}
+  for (const p of schema.properties) {
+    if (p.type !== 'relation') continue
+    const target = loaded.get(p.config.targetDatabaseId)
+    if (!target) continue
+    candidates[p.id] = target.rows.map((r) => ({ id: r.id, title: titles.get(r.id) ?? '' }))
+  }
+  return { schema: derivedSchema, rows: derivedRows, errors, titles, candidates }
 }

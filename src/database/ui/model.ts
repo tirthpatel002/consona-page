@@ -20,6 +20,8 @@ export interface ColumnState {
   readonly property: Property
   readonly visible: boolean
   readonly width: number
+  /** The stored property when `property` is its worked-out stand-in (formula, rollup, relation). */
+  readonly source?: Property
 }
 
 /** Columns in view order: listed ones first, then properties the view does not mention (visible). The title is always visible. */

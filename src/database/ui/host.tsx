@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DatabaseEditResult, DatabaseEngine, DatabaseStep } from '../engine'
+import { resolveComputed, type ComputedResult } from '../computed'
 import type { DatabaseStore } from '../store'
 import type { OpenPagesIn, StoredDatabase, StoredRow } from '../types'
 
@@ -38,7 +39,12 @@ export function useDatabaseHost(): DatabaseHost | null {
 export type DatabaseState =
   | { readonly status: 'loading' }
   | { readonly status: 'missing' }
-  | { readonly status: 'ready'; readonly db: StoredDatabase; readonly rows: readonly StoredRow[] }
+  | {
+      readonly status: 'ready'
+      readonly db: StoredDatabase
+      readonly rows: readonly StoredRow[]
+      readonly computed: ComputedResult
+    }
 
 export interface DatabaseHandle {
   readonly state: DatabaseState
@@ -65,14 +71,15 @@ export function useDatabase(host: DatabaseHost, databaseId: string): DatabaseHan
       return
     }
     const rows = await host.store.listRows(databaseId)
-    if (alive.current && mine === seq.current) setState({ status: 'ready', db, rows })
+    const computed = await resolveComputed(host.store, databaseId, db.schema, rows, Date.now())
+    if (alive.current && mine === seq.current) setState({ status: 'ready', db, rows, computed })
   }, [host.store, databaseId])
 
   useEffect(() => {
     alive.current = true
     void load()
-    const unsubscribe = host.store.subscribe?.((change) => {
-      if (change.databaseId === databaseId) void load()
+    const unsubscribe = host.store.subscribe?.(() => {
+      void load()
     })
     return () => {
       alive.current = false

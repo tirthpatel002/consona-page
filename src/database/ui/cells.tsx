@@ -374,3 +374,67 @@ function FilesEditor({
     </span>
   )
 }
+
+export interface RelationOption {
+  readonly id: string
+  readonly title: string
+}
+
+/** Edits a relation cell: the related pages as chips with a remove button, and a picker to add another. */
+export function RelationCell({
+  property,
+  ids,
+  titles,
+  options,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly ids: readonly string[]
+  readonly titles: ReadonlyMap<string, string>
+  readonly options: readonly RelationOption[]
+  readonly disabled?: boolean
+  readonly onCommit: (ids: readonly string[]) => void
+}) {
+  const limitOne = property.type === 'relation' && property.config.limitOne
+  const free = options.filter((o) => !ids.includes(o.id))
+  return (
+    <span className="page-db__chips page-db__relation">
+      {ids.map((id) => (
+        <span key={id} className="page-db__chip page-db__chip--default">
+          {titles.get(id) || 'Untitled'}
+          {disabled ? null : (
+            <button
+              type="button"
+              className="page-db__chip-x"
+              aria-label={`Remove ${titles.get(id) || 'Untitled'}`}
+              onClick={() => {
+                onCommit(ids.filter((x) => x !== id))
+              }}
+            >
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {disabled || free.length === 0 ? null : (
+        <select
+          className="page-db__select page-db__relation-add"
+          aria-label={`Add to ${property.name}`}
+          value=""
+          onChange={(e) => {
+            const id = e.currentTarget.value
+            if (id) onCommit(limitOne ? [id] : [...ids, id])
+          }}
+        >
+          <option value="">{ids.length && limitOne ? 'Change…' : '+ Add'}</option>
+          {free.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.title || 'Untitled'}
+            </option>
+          ))}
+        </select>
+      )}
+    </span>
+  )
+}
