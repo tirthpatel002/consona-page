@@ -161,3 +161,35 @@ describe('rollups', () => {
     expect((await store.getRow('t', 'a'))?.values['kids']).toEqual(['b'])
   })
 })
+
+describe('place property', () => {
+  it('stores a place, validates coordinates, filters and sorts by its text', async () => {
+    const { engine } = make()
+    await engine.createDatabase({ id: 'p', title: 'Venues' })
+    const ok = await engine.edit('p', {
+      steps: [
+        { op: 'addProperty', id: 'where', name: 'Where', type: 'place' },
+        {
+          op: 'addRow',
+          id: 'a',
+          values: { title: 'A', where: { name: 'Cafe', address: '1 Main St', lat: 12.5, lng: 77.1 } },
+        },
+        { op: 'addRow', id: 'b', values: { title: 'B', where: { name: 'Zoo' } } },
+        { op: 'addRow', id: 'c', values: { title: 'C' } },
+      ],
+    })
+    expect(ok.ok).toBe(true)
+    const bad = await engine.edit('p', {
+      steps: [{ op: 'addRow', values: { where: { name: 'X', lat: 120, lng: 0 } } }],
+    })
+    expect(bad.ok).toBe(false)
+    const half = await engine.edit('p', { steps: [{ op: 'addRow', values: { where: { name: 'X', lat: 10 } } }] })
+    expect(half.ok).toBe(false)
+    const found = await engine.query('p', {
+      filter: { property: 'where', op: 'contains', value: 'main' },
+    })
+    expect(found.rows.map((r) => r.id)).toEqual(['a'])
+    const sorted = await engine.query('p', { view: { sorts: [{ property: 'where', direction: 'desc' }] } as never })
+    expect(sorted.rows.map((r) => r.id)).toEqual(['b', 'a', 'c'])
+  })
+})

@@ -87,3 +87,9 @@ Browser check: `npm run test:e2e` starts the dev server and drives the real UI (
 ## Timeline view (phase 5)
 
 `timeline` layout: one bar per row over a date property (a range is the bar, a single date is one day). Zoom is `options.zoom` (`day`, `week`, `month`). Drag a bar to move it, drag its edges to resize (bars under 40px have no edge handles), or focus it and use the arrow keys to move by a day. Moves write the date back, keeping the time of day. Rows without a date are listed under "No date". Layout maths is in `ui/timelineModel.ts`. Sub-items and dependency arrows are separate items of this phase.
+
+## Sub-items, dependencies and places (phase 5)
+
+- **Sub-items**: a self relation with "limit to one" is the parent link (add it in Properties with the database itself as the target; two-way gives the children property). Turn on "Sub-items" in View settings of a table view to nest rows under parents with expand and collapse and a "+ Sub" action. A row whose parent is filtered out shows at the top level; cycles cannot hide rows. Nesting applies to ungrouped table views. Maths in `ui/nestModel.ts`.
+- **Dependencies**: any relation can be read as "blocked by". Pick it in View settings of a timeline view. An arrow runs from the end of the blocker to the start of the blocked item; it is dashed red when the blocked item starts before the blocker ends. Links are drawn between rows that have dates.
+- **Place** (`place`): value `{ name, address?, lat?, lng? }`; latitude and longitude come together and are range checked. Filters and sorts use the name and address as text. The host may provide `lookupPlace(query)` on the `DatabaseHost` (a geocoder it chooses); the cell then shows a Find button that offers matches. Without it a place holds the typed name. No network call is made by this package.

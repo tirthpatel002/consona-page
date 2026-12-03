@@ -300,6 +300,8 @@ export function convertValue(
       return from.type === 'date' ? attempt(value) : attempt(text.trim() === '' ? null : { start: text.trim() })
     case 'files':
       return from.type === 'files' ? attempt(value) : undefined
+    case 'place':
+      return from.type === 'place' ? attempt(value) : text.trim() === '' ? undefined : attempt({ name: text.trim() })
     case 'unique_id':
     case 'formula':
     case 'relation':
@@ -328,6 +330,10 @@ export function valueToText(property: Property, value: PropertyValue | undefined
       return value === true ? 'true' : 'false'
     case 'files':
       return (value as PropertyValues['files']).map((f) => f.name).join(', ')
+    case 'place': {
+      const p = value as PropertyValues['place']
+      return [p.name, p.address].filter(Boolean).join(', ')
+    }
     case 'relation':
       return (value as PropertyValues['relation']).join(', ')
     case 'unique_id':

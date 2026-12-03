@@ -11,6 +11,10 @@ export interface DatabaseHost {
   /** Shows the page body of a row (the host's editor). Without it the peek shows properties only. */
   readonly renderRowPage?: (databaseId: string, rowId: string) => ReactNode
   /** Called to open a row as a full page. Without it, "full" opens inside the database block. */
+  /** Finds places for a name or address (a geocoder the host chooses). Without it a place holds only what is typed. */
+  readonly lookupPlace?: (
+    query: string,
+  ) => Promise<readonly { name: string; address?: string; lat?: number; lng?: number }[]>
   readonly openRowPage?: (databaseId: string, rowId: string) => void
 }
 

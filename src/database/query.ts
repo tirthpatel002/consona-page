@@ -90,6 +90,7 @@ export function filterOps(type: PropertyType): readonly string[] {
     case 'url':
     case 'email':
     case 'phone':
+    case 'place':
       return TEXT_OPS
     case 'number':
     case 'unique_id':
@@ -171,8 +172,12 @@ export function validateFilter(schema: DatabaseSchema, node: FilterNode, depth =
   if (!ok) throw new QueryError('invalid_value', `That value does not fit ${property.name}.`)
 }
 
+/** A place as one line of text, for filters and sorting. */
+export const placeText = (v: { name: string; address?: string } | undefined): string =>
+  v ? [v.name, v.address].filter(Boolean).join(', ') : ''
+
 function matchCondition(property: Property, c: FilterCondition, row: StoredRow, ctx: QueryContext): boolean {
-  const value = cellValue(property, row)
+  const value = property.type === 'place' ? placeText(cellValue(property, row) as never) : cellValue(property, row)
   const v = c.value
   const empty = (): boolean => {
     switch (property.type) {
@@ -189,6 +194,7 @@ function matchCondition(property: Property, c: FilterCondition, row: StoredRow, 
       case 'url':
       case 'email':
       case 'phone':
+      case 'place':
         return value === undefined || value === ''
       default:
         return value === undefined || value === null
@@ -201,7 +207,8 @@ function matchCondition(property: Property, c: FilterCondition, row: StoredRow, 
     case 'text':
     case 'url':
     case 'email':
-    case 'phone': {
+    case 'phone':
+    case 'place': {
       const text = ((value as string | undefined) ?? '').toLowerCase()
       const needle = String(v ?? '').toLowerCase()
       switch (c.op) {
@@ -324,6 +331,7 @@ export function matchesFilter(
 function sortKey(property: Property, row: StoredRow): number | string | null {
   const value = cellValue(property, row)
   if (value === undefined || value === null) return null
+  if (property.type === 'place') return placeText(value as never).toLowerCase() || null
   switch (property.type) {
     case 'number':
     case 'unique_id':

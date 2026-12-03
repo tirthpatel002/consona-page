@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { propertyType } from '../properties'
 import { cellValue } from '../query'
 import type { Color, DateValue, FileValue, Property, SelectOption, StoredRow } from '../types'
+import { useDatabaseHost } from './host'
 import { displayText, formatNumber, progressOf } from './model'
 
 const optionsOf = (property: Property): readonly SelectOption[] =>
@@ -62,6 +63,10 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
         </span>
       )
     }
+    case 'place': {
+      const p = value as { name: string; address?: string } | undefined
+      return p ? <span title={p.address}>{p.name}</span> : null
+    }
     case 'url':
     case 'email':
     case 'phone': {
@@ -102,6 +107,15 @@ export function CellEditor({ property, row, disabled, onCommit }: CellEditorProp
   const label = property.name
   if (def.readOnly || def.computed) return <CellDisplay property={property} row={row} />
 
+  if (property.type === 'place')
+    return (
+      <PlaceCell
+        label={label}
+        value={value as { name: string; address?: string; lat?: number; lng?: number } | undefined}
+        disabled={disabled}
+        onCommit={onCommit}
+      />
+    )
   switch (property.type) {
     case 'title':
     case 'text':
@@ -435,6 +449,93 @@ export function RelationCell({
           ))}
         </select>
       )}
+    </span>
+  )
+}
+
+interface PlaceLike {
+  readonly name: string
+  readonly address?: string
+  readonly lat?: number
+  readonly lng?: number
+}
+
+/** A place cell: a name, plus a lookup when the host provides one (address and coordinates come from it). */
+function PlaceCell({
+  label,
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly label: string
+  readonly value: PlaceLike | undefined
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const host = useDatabaseHost()
+  const lookup = host?.lookupPlace
+  const [found, setFound] = useState<readonly PlaceLike[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const name = value?.name ?? ''
+  return (
+    <span className="page-db__place">
+      <input
+        key={name}
+        className="page-db__input"
+        aria-label={label}
+        defaultValue={name}
+        disabled={disabled}
+        onKeyDown={commitOnEnter}
+        onBlur={(e) => {
+          const next = e.currentTarget.value.trim()
+          if (next === name) return
+          onCommit(next === '' ? null : { name: next })
+        }}
+      />
+      {lookup && !disabled ? (
+        <button
+          type="button"
+          className="page-db__link-btn"
+          disabled={busy || name === ''}
+          onClick={() => {
+            setBusy(true)
+            void lookup(name)
+              .then((r) => {
+                setFound(r.slice(0, 8))
+              })
+              .catch(() => {
+                setFound([])
+              })
+              .finally(() => {
+                setBusy(false)
+              })
+          }}
+        >
+          Find
+        </button>
+      ) : null}
+      {found ? (
+        found.length === 0 ? (
+          <span className="page-db__muted">No match</span>
+        ) : (
+          <select
+            aria-label={`Matches for ${label}`}
+            value=""
+            onChange={(e) => {
+              const pick = found[Number(e.currentTarget.value)]
+              setFound(null)
+              if (pick) onCommit(pick)
+            }}
+          >
+            <option value="">Choose…</option>
+            {found.map((f, i) => (
+              <option key={`${f.name}${String(i)}`} value={i}>
+                {[f.name, f.address].filter(Boolean).join(', ')}
+              </option>
+            ))}
+          </select>
+        )
+      ) : null}
     </span>
   )
 }

@@ -54,7 +54,8 @@ function stringValue(max: number, label: string) {
 }
 
 function simple<
-  T extends 'title' | 'text' | 'checkbox' | 'url' | 'email' | 'phone' | 'files' | 'created_time' | 'last_edited_time',
+  T extends
+    'title' | 'text' | 'checkbox' | 'url' | 'email' | 'phone' | 'files' | 'place' | 'created_time' | 'last_edited_time',
 >(
   type: T,
   label: string,
@@ -321,6 +322,31 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
   checkbox: simple('checkbox', 'Checkbox', {
     parseValue: (raw) => (typeof raw === 'boolean' ? good(raw) : bad('A checkbox is true or false.')),
     isEmpty: (v) => v !== true,
+  }),
+  place: simple('place', 'Place', {
+    parseValue(raw) {
+      if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return bad('A place has a name.')
+      const r = raw as Record<string, unknown>
+      if (typeof r.name !== 'string' || r.name.length > 500) return bad('A place name is text up to 500 characters.')
+      const out: { name: string; address?: string; lat?: number; lng?: number } = { name: r.name }
+      if (r.address !== undefined) {
+        if (typeof r.address !== 'string' || r.address.length > 1000)
+          return bad('An address is text up to 1000 characters.')
+        out.address = r.address
+      }
+      for (const k of ['lat', 'lng'] as const) {
+        const v = r[k]
+        if (v === undefined) continue
+        const limit = k === 'lat' ? 90 : 180
+        if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > limit)
+          return bad('Coordinates are out of range.')
+        out[k] = v
+      }
+      if ((out.lat === undefined) !== (out.lng === undefined))
+        return bad('A place needs both latitude and longitude, or neither.')
+      return good(out)
+    },
+    isEmpty: (v) => v === undefined || (v.name === '' && v.address === undefined && v.lat === undefined),
   }),
   url: simple('url', 'URL', {
     parseValue(raw) {

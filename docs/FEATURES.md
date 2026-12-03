@@ -67,14 +67,14 @@ Updated as each phase lands.
 
 ## Filter, sort, group, calculate
 
-| Capability                              | Status  |
-| --------------------------------------- | ------- |
-| Filters per property type               | Done    |
-| Advanced filters with AND and OR groups | Done    |
-| Sorts and groups                        | Done    |
-| Calculations                            | Done    |
-| Sub-items and dependencies              | Phase 5 |
-| Task database and sprints               | Later   |
+| Capability                              | Status |
+| --------------------------------------- | ------ |
+| Filters per property type               | Done   |
+| Advanced filters with AND and OR groups | Done   |
+| Sorts and groups                        | Done   |
+| Calculations                            | Done   |
+| Sub-items and dependencies              | Has    |
+| Task database and sprints               | Later  |
 
 ## Relations, rollups and formulas
 

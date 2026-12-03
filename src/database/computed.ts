@@ -146,6 +146,10 @@ export async function resolveComputed(
         return dateOf(row.updatedAt, true)
       case 'files':
         return ((row.values[p.id] as readonly { name: string }[] | undefined) ?? []).map((f) => f.name)
+      case 'place': {
+        const v = row.values[p.id] as { name: string; address?: string } | undefined
+        return v ? [v.name, v.address].filter(Boolean).join(', ') : ''
+      }
       case 'relation':
         return ((row.values[p.id] as readonly string[] | undefined) ?? []).map((id) => titles.get(id) ?? '')
       case 'rollup': {

@@ -40,6 +40,7 @@ export const PROPERTY_TYPES = [
   'formula',
   'relation',
   'rollup',
+  'place',
 ] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
 
@@ -72,6 +73,7 @@ export interface PropertyConfigs {
   url: Record<string, never>
   email: Record<string, never>
   phone: Record<string, never>
+  place: Record<string, never>
   files: Record<string, never>
   created_time: Record<string, never>
   last_edited_time: Record<string, never>
@@ -115,6 +117,14 @@ export interface FileValue {
   readonly url?: string
 }
 
+/** A place: a name, and optionally an address and coordinates (filled by the host's lookup function). */
+export interface PlaceValue {
+  readonly name: string
+  readonly address?: string
+  readonly lat?: number
+  readonly lng?: number
+}
+
 /** Values per property type, as stored. Computed types (created/last edited time) are never stored. */
 export interface PropertyValues {
   title: string
@@ -135,6 +145,7 @@ export interface PropertyValues {
   formula: never
   relation: readonly string[]
   rollup: never
+  place: PlaceValue
 }
 
 export type PropertyOf<T extends PropertyType = PropertyType> = {
