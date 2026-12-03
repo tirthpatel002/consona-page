@@ -1,8 +1,9 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, Property, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
+import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
 
 export interface ViewBodyProps {
@@ -231,6 +232,29 @@ export function TableView(props: ViewBodyProps) {
   const shown = columns.filter((c) => c.visible)
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   const calcProps = shown.filter((c) => calculationsFor(c.property.type).length > 1)
+  const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
+  const tableRef = useRef<HTMLTableElement>(null)
+  const [frame, setFrame] = useState({ offset: 0, viewport: 900 })
+  useEffect(() => {
+    if (!windowed) return
+    const update = () => {
+      const table = tableRef.current
+      if (!table) return
+      const top = table.getBoundingClientRect().top
+      const headHeight = table.tHead?.offsetHeight ?? 0
+      const next = { offset: Math.round(-(top + headHeight)), viewport: window.innerHeight }
+      setFrame((prev) =>
+        Math.abs(prev.offset - next.offset) < ROW_HEIGHT * 4 && prev.viewport === next.viewport ? prev : next,
+      )
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true, capture: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update, { capture: true })
+      window.removeEventListener('resize', update)
+    }
+  }, [windowed])
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
     return (
@@ -331,7 +355,12 @@ export function TableView(props: ViewBodyProps) {
   }
   return (
     <div className="page-db__scroll">
-      <table className={`page-db__table${view.showVerticalLines ? ' has-lines' : ''}`} aria-label="Database table">
+      <table
+        ref={tableRef}
+        className={`page-db__table${view.showVerticalLines ? ' has-lines' : ''}`}
+        aria-label="Database table"
+        aria-rowcount={windowed ? rows.length + 1 : undefined}
+      >
         <thead>
           <tr>
             <th className="page-db__gutter" aria-label="Select" />
@@ -366,7 +395,11 @@ export function TableView(props: ViewBodyProps) {
                 </th>
               </tr>
             ) : null}
-            {g.rows.map(row)}
+            {windowed ? (
+              <WindowedRows rows={g.rows} frame={frame} span={shown.length + 2} render={row} />
+            ) : (
+              g.rows.map(row)
+            )}
           </tbody>
         ))}
         <tfoot>
@@ -495,5 +528,34 @@ export function ListView(props: ViewBodyProps) {
         </div>
       ))}
     </div>
+  )
+}
+
+function WindowedRows({
+  rows,
+  frame,
+  span,
+  render,
+}: {
+  readonly rows: readonly StoredRow[]
+  readonly frame: { readonly offset: number; readonly viewport: number }
+  readonly span: number
+  readonly render: (row: StoredRow) => React.ReactNode
+}) {
+  const w = windowRows(rows.length, frame.offset, frame.viewport)
+  return (
+    <>
+      {w.before > 0 ? (
+        <tr aria-hidden="true" data-spacer="before">
+          <td colSpan={span} style={{ height: w.before, padding: 0, border: 0 }} />
+        </tr>
+      ) : null}
+      {rows.slice(w.start, w.end).map(render)}
+      {w.after > 0 ? (
+        <tr aria-hidden="true" data-spacer="after">
+          <td colSpan={span} style={{ height: w.after, padding: 0, border: 0 }} />
+        </tr>
+      ) : null}
+    </>
   )
 }
