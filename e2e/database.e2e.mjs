@@ -309,16 +309,14 @@ try {
   await page.waitForFunction(() => document.querySelector('.page-db__timeline')?.getAttribute('data-zoom') === 'day')
   const barBox = async () => await (await page.$('.page-db__tl-bar')).boundingBox()
   const before = await barBox()
+  const beforeLeft = await page.$eval('.page-db__tl-bar', (e) => parseFloat(e.style.left))
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
   await page.mouse.down()
   await page.mouse.move(before.x + before.width / 2 + 40 * 3, before.y + before.height / 2, { steps: 5 })
   await page.mouse.up()
   await new Promise((r) => setTimeout(r, 400))
-  const after = await barBox()
-  assert.ok(
-    Math.abs(after.x - before.x - 120) < 10,
-    'bar moved right by three days (' + String(after.x - before.x) + ')',
-  )
+  const leftOf = () => page.$eval('.page-db__tl-bar', (e) => parseFloat(e.style.left))
+  assert.equal((await leftOf()) - beforeLeft, 120, 'bar moved right by three days')
   await page.screenshot({ path: `${SHOTS}/db-timeline.png` })
   assert.deepEqual(errors, [])
   console.log('database e2e: ok')

@@ -39,7 +39,7 @@ Updated as each phase lands.
 | Properties: checkbox, URL, email, phone                | Has      |
 | Property: files and media                              | Has      |
 | Properties: created time, last edited time, unique ID  | Has      |
-| Property: place                                        | Phase 5  |
+| Property: place                                        | Has      |
 | Properties: person, created by, last edited by         | Excluded |
 | Property: verification and owner                       | Excluded |
 | Property limit and edit rules                          | Has      |
