@@ -10,7 +10,13 @@ export interface ViewBodyProps {
   readonly view: View
   readonly rows: readonly StoredRow[]
   readonly groups:
-    readonly { readonly key: string; readonly label: string; readonly rows: readonly StoredRow[] }[] | null
+    | readonly {
+        readonly key: string
+        readonly label: string
+        readonly rows: readonly StoredRow[]
+        readonly sub?: readonly { readonly key: string; readonly label: string; readonly rows: readonly StoredRow[] }[]
+      }[]
+    | null
   readonly columns: readonly ColumnState[]
   readonly calculations: Readonly<Record<string, CalcResult>>
   readonly locked: boolean

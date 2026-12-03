@@ -16,6 +16,7 @@ import {
 } from './panels'
 import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
 import { nestRows } from './nestModel'
+import { ChartView } from './chart'
 import { CalendarView } from './calendar'
 import { TimelineView } from './timeline'
 import { BoardView, valueForGroup, GalleryView } from './cards'
@@ -25,7 +26,15 @@ import './database.css'
 type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings'
 
 /** Layouts this version can draw. The others exist in the data model and arrive in later phases. */
-export const DRAWN_LAYOUTS: readonly ViewLayout[] = ['table', 'list', 'board', 'gallery', 'calendar', 'timeline']
+export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
+  'table',
+  'list',
+  'board',
+  'gallery',
+  'calendar',
+  'timeline',
+  'chart',
+]
 const SEARCH_FROM = 3
 const newViewId = (): string => `v${Math.random().toString(36).slice(2, 10)}`
 const wallClock = (): number => Date.now()
@@ -257,7 +266,9 @@ function Loaded({
             ? CalendarView
             : view.layout === 'timeline'
               ? TimelineView
-              : TableView
+              : view.layout === 'chart'
+                ? ChartView
+                : TableView
 
   const toggle = (name: PanelName) => {
     setPanel(panel === name ? null : name)
@@ -386,7 +397,9 @@ function Loaded({
                         ? 'Gallery'
                         : layout === 'calendar'
                           ? 'Calendar'
-                          : 'Timeline'}
+                          : layout === 'timeline'
+                            ? 'Timeline'
+                            : 'Chart'}
               </button>
             ))}
             <span className="page-db__tab-actions">

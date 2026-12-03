@@ -950,3 +950,75 @@
   stroke: var(--page-danger-fg, #b42318);
   stroke-dasharray: 4 3;
 }
+
+/* chart */
+.page-db__chart-svg {
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  display: block;
+}
+.page-db__grid {
+  stroke: var(--page-border);
+  stroke-width: 1;
+}
+.page-db__tick,
+.page-db__legend text {
+  font-size: 10px;
+  fill: var(--page-muted-fg);
+}
+.page-db__s0 {
+  fill: #2f6fdb;
+  stroke: #2f6fdb;
+}
+.page-db__s1 {
+  fill: #e07a3f;
+  stroke: #e07a3f;
+}
+.page-db__s2 {
+  fill: #3a9d6b;
+  stroke: #3a9d6b;
+}
+.page-db__s3 {
+  fill: #8a5bd1;
+  stroke: #8a5bd1;
+}
+.page-db__s4 {
+  fill: #d1495b;
+  stroke: #d1495b;
+}
+.page-db__s5 {
+  fill: #b8a12e;
+  stroke: #b8a12e;
+}
+.page-db__s6 {
+  fill: #3a9db8;
+  stroke: #3a9db8;
+}
+.page-db__s7 {
+  fill: #7a7a7a;
+  stroke: #7a7a7a;
+}
+.page-db__line polyline {
+  stroke-width: 2;
+  fill: none;
+}
+.page-db__line circle {
+  stroke: none;
+}
+.page-db__slice {
+  stroke: var(--page-bg, #fff);
+  stroke-width: 1;
+}
+.page-db__legend rect {
+  stroke: none;
+}
+.page-db__chart-number {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 0;
+}
+.page-db__chart-big {
+  font-size: 2.5rem;
+  font-weight: 600;
+}

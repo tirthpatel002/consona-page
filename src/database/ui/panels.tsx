@@ -373,6 +373,37 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
           />
         </label>
       ) : null}
+      {rule ? (
+        <label className="page-db__field">
+          <span>Sub-group by</span>
+          <select
+            aria-label="Sub-group by"
+            disabled={locked}
+            value={view.subGroup?.property ?? ''}
+            onChange={(e) => {
+              const property = e.currentTarget.value
+              edit([
+                {
+                  op: 'updateView',
+                  id: view.id,
+                  changes: {
+                    subGroup: property ? { property, hideEmpty: false, order: [], hidden: [] } : null,
+                  },
+                },
+              ])
+            }}
+          >
+            <option value="">None</option>
+            {groupable
+              .filter((p) => p.id !== rule.property)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      ) : null}
       {rule && schema.properties.find((p) => p.id === rule.property)?.type === 'date' ? (
         <label className="page-db__field">
           <span>Date by</span>
