@@ -33,6 +33,8 @@ export interface DatabaseHost {
     payload: JsonValue | undefined,
     context: { readonly databaseId: string; readonly rowId?: string },
   ) => void | Promise<void>
+  /** Copies a page body (a template's content) onto another page (a row just made from that template). */
+  readonly copyPageContent?: (fromPageId: string, toPageId: string) => void | Promise<void>
 }
 
 const HostContext = createContext<DatabaseHost | null>(null)

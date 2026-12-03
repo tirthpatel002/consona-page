@@ -5,11 +5,13 @@ import type { DatabaseStep } from '../engine'
 import {
   COLORS,
   PROPERTY_TYPES,
+  REPEAT_INTERVALS,
   type Color,
   type DatabaseSchema,
   type FilterCondition,
   type Property,
   type PropertyType,
+  type RepeatInterval,
   type SelectOption,
   type SortRule,
   type View,
@@ -1026,3 +1028,87 @@ export function SettingsPanel({
 }
 
 export { calculationsFor }
+
+// ---- templates -------------------------------------------------------------------------------------------------
+
+/** Lists a database's templates: rename, repeat interval, value editor and delete, plus creating new ones. */
+export function TemplatesPanel({
+  schema,
+  locked,
+  edit,
+  onEditValues,
+}: PanelProps & { readonly onEditValues?: (templateId: string) => void }) {
+  return (
+    <div className="page-db__templates">
+      {schema.templates.length === 0 ? (
+        <p className="page-db__muted">No templates yet. A template fills in a new row for you.</p>
+      ) : null}
+      <ul className="page-db__template-list">
+        {schema.templates.map((t) => (
+          <li key={t.id} className="page-db__template">
+            <input
+              className="page-db__template-name"
+              aria-label="Template name"
+              defaultValue={t.name}
+              disabled={locked}
+              onBlur={(e) => {
+                const name = e.currentTarget.value.trim()
+                if (name && name !== t.name) edit([{ op: 'updateTemplate', id: t.id, changes: { name } }])
+              }}
+            />
+            <select
+              aria-label={`Repeat ${t.name}`}
+              value={t.repeat ?? ''}
+              disabled={locked}
+              onChange={(e) => {
+                const v = e.currentTarget.value
+                edit([
+                  {
+                    op: 'updateTemplate',
+                    id: t.id,
+                    changes: { repeat: v === '' ? null : (v as RepeatInterval) },
+                  },
+                ])
+              }}
+            >
+              <option value="">Does not repeat</option>
+              {REPEAT_INTERVALS.map((r) => (
+                <option key={r} value={r}>{`Every ${r}`}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="page-db__btn"
+              onClick={() => {
+                onEditValues?.(t.id)
+              }}
+            >
+              Edit values
+            </button>
+            <button
+              type="button"
+              className="page-db__icon-btn"
+              aria-label={`Delete template ${t.name}`}
+              disabled={locked}
+              onClick={() => {
+                edit([{ op: 'removeTemplate', id: t.id }])
+              }}
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        className="page-db__btn"
+        disabled={locked}
+        onClick={() => {
+          edit([{ op: 'addTemplate', name: 'Untitled template' }])
+        }}
+      >
+        New template
+      </button>
+    </div>
+  )
+}

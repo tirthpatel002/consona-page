@@ -12,6 +12,7 @@ import {
   PropertiesPanel,
   SettingsPanel,
   SortPanel,
+  TemplatesPanel,
   type PanelProps,
 } from './panels'
 import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
@@ -26,7 +27,7 @@ import { BoardView, valueForGroup, GalleryView } from './cards'
 import { ListView, TableView, type ViewBodyProps } from './views'
 import './database.css'
 
-type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings'
+type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings' | 'templates'
 
 /** Layouts this version can draw. The others exist in the data model and arrive in later phases. */
 export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
@@ -78,6 +79,8 @@ function Loaded({
   const { state } = handle
   const [viewId, setViewId] = useState<string | null>(initialViewId ?? null)
   const [panel, setPanel] = useState<PanelName | null>(null)
+  const [editingTemplate, setEditingTemplate] = useState<string | null>(null)
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [draftFilter, setDraftFilter] = useState<FilterCondition[] | null>(null)
   const [draftSorts, setDraftSorts] = useState<SortRule[] | null>(null)
@@ -463,6 +466,7 @@ function Loaded({
         {tab('Group', 'group')}
         {tab('Properties', 'props')}
         {tab('View settings', 'settings')}
+        {tab('Templates', 'templates', schema.templates.length)}
         {rows.length >= SEARCH_FROM ? (
           <input
             className="page-db__search"
@@ -475,15 +479,48 @@ function Loaded({
             }}
           />
         ) : null}
-        <button
-          type="button"
-          className="page-db__btn page-db__btn--primary"
-          onClick={() => {
-            edit([{ op: 'addRow' }])
-          }}
-        >
-          New
-        </button>
+        <div className="page-db__new">
+          <button
+            type="button"
+            className="page-db__btn page-db__btn--primary"
+            onClick={() => {
+              edit([{ op: 'addRow' }])
+            }}
+          >
+            New
+          </button>
+          {schema.templates.length > 0 ? (
+            <details
+              className="page-db__template-menu"
+              open={templateMenuOpen}
+              onToggle={(e) => {
+                setTemplateMenuOpen(e.currentTarget.open)
+              }}
+            >
+              <summary className="page-db__btn page-db__btn--primary" aria-label="New from a template">
+                ▾
+              </summary>
+              <ul className="page-db__template-menu-list">
+                {schema.templates.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTemplateMenuOpen(false)
+                        void (async () => {
+                          const made = await host.engine.instantiateTemplate(databaseId, t.id)
+                          if (made.ok && made.rowId) await host.copyPageContent?.(t.id, made.rowId)
+                        })()
+                      }}
+                    >
+                      {t.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
       </div>
 
       {panel ? (
@@ -563,6 +600,9 @@ function Loaded({
           {panel === 'group' ? <GroupPanel {...queryProps} /> : null}
           {panel === 'props' ? <PropertiesPanel {...panelProps} links={links} /> : null}
           {panel === 'settings' ? <SettingsPanel {...panelProps} selfRelations={selfRelations} /> : null}
+          {panel === 'templates' ? (
+            <TemplatesPanel {...panelProps} onEditValues={(id) => setEditingTemplate(id)} />
+          ) : null}
         </div>
       ) : null}
 
@@ -629,6 +669,41 @@ function Loaded({
           }}
         />
       ) : null}
+      {editingTemplate
+        ? (() => {
+            const template = schema.templates.find((t) => t.id === editingTemplate)
+            if (!template) return null
+            const synthetic = {
+              id: template.id,
+              databaseId,
+              values: template.values as StoredRow['values'],
+              revision: 0,
+              seq: 0,
+              createdAt: 0,
+              updatedAt: 0,
+            }
+            return (
+              <RowPeek
+                mode="side"
+                row={synthetic}
+                properties={schema.properties}
+                onCell={(property, value) => {
+                  edit([
+                    {
+                      op: 'updateTemplate',
+                      id: template.id,
+                      changes: { values: { ...template.values, [property.id]: value } },
+                    },
+                  ])
+                }}
+                onMode={() => {}}
+                onClose={() => {
+                  setEditingTemplate(null)
+                }}
+              />
+            )
+          })()
+        : null}
     </div>
   )
 }
