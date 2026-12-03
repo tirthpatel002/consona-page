@@ -112,6 +112,12 @@ export function validateSchema(schema: DatabaseSchema): DatabaseSchema {
     const config = (propertyType(property.type).parseConfig as (raw: unknown) => Parsed<unknown>)(property.config)
     if (!config.ok) fail('invalid_config', `${property.name}: ${config.message}`)
   }
+  for (const property of schema.properties) {
+    if (property.type !== 'rollup') continue
+    const through = schema.properties.find((p) => p.id === property.config.relation)
+    if (through?.type !== 'relation')
+      fail('invalid_config', `${property.name}: choose a relation property of this database.`)
+  }
   if (titles !== 1) fail('no_title', 'A database has exactly one title property.')
   const viewIds = new Set<string>()
   for (const view of schema.views) {
@@ -164,10 +170,15 @@ export function removeProperty(schema: DatabaseSchema, id: string): DatabaseSche
   const property = getProperty(schema, id)
   if (!property) return fail('unknown_property', `No property "${id}".`)
   if (property.type === 'title') return fail('title_required', 'The title property cannot be deleted.')
+  // Rollups read through a relation, so they go with it.
+  const gone = new Set([
+    id,
+    ...schema.properties.filter((p) => p.type === 'rollup' && p.config.relation === id).map((p) => p.id),
+  ])
   return validateSchema({
     ...schema,
-    properties: schema.properties.filter((p) => p.id !== id),
-    views: schema.views.map((view) => stripPropertyFromView(view, id)),
+    properties: schema.properties.filter((p) => !gone.has(p.id)),
+    views: schema.views.map((view) => [...gone].reduce((v, g) => stripPropertyFromView(v, g), view)),
   })
 }
 
@@ -290,6 +301,9 @@ export function convertValue(
     case 'files':
       return from.type === 'files' ? attempt(value) : undefined
     case 'unique_id':
+    case 'formula':
+    case 'relation':
+    case 'rollup':
       return undefined
   }
 }
@@ -314,6 +328,8 @@ export function valueToText(property: Property, value: PropertyValue | undefined
       return value === true ? 'true' : 'false'
     case 'files':
       return (value as PropertyValues['files']).map((f) => f.name).join(', ')
+    case 'relation':
+      return (value as PropertyValues['relation']).join(', ')
     case 'unique_id':
       return property.config.prefix === '' ? String(value) : `${property.config.prefix}-${String(value)}`
     default:

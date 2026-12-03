@@ -108,6 +108,11 @@ export function filterOps(type: PropertyType): readonly string[] {
       return CHECK_OPS
     case 'files':
       return EMPTY_OPS
+    // Computed and relation properties are turned into plain text, number or date columns before a view runs (see computed.ts).
+    case 'formula':
+    case 'relation':
+    case 'rollup':
+      return TEXT_OPS
   }
 }
 

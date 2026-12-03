@@ -37,6 +37,9 @@ export const PROPERTY_TYPES = [
   'created_time',
   'last_edited_time',
   'unique_id',
+  'formula',
+  'relation',
+  'rollup',
 ] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
 
@@ -73,7 +76,28 @@ export interface PropertyConfigs {
   created_time: Record<string, never>
   last_edited_time: Record<string, never>
   unique_id: { readonly prefix: string }
+  formula: { readonly expression: string; readonly resultType: FormulaResultType }
+  relation: {
+    /** The database the related rows live in (this database for a self relation). */
+    readonly targetDatabaseId: string
+    /** Id of the matching property in the target database that shows the other side, or null for a one-way relation. */
+    readonly reverseId: string | null
+    /** At most one related row. */
+    readonly limitOne: boolean
+  }
+  rollup: {
+    /** The relation property of this database to read through. */
+    readonly relation: string
+    /** The property of the related database to summarize. */
+    readonly property: string
+    readonly calculation: RollupCalculation
+  }
 }
+
+export type FormulaResultType = 'text' | 'number' | 'checkbox' | 'date'
+export const FORMULA_RESULT_TYPES: readonly FormulaResultType[] = ['text', 'number', 'checkbox', 'date']
+/** Rollups use the calculations of the query engine plus `show_original` (the related values themselves). */
+export type RollupCalculation = Calculation | 'show_original'
 
 /** A date value: an ISO date (`2026-12-04`) or date-time (`2026-12-04T09:30`), optionally a range. */
 export interface DateValue {
@@ -108,6 +132,9 @@ export interface PropertyValues {
   created_time: never
   last_edited_time: never
   unique_id: number
+  formula: never
+  relation: readonly string[]
+  rollup: never
 }
 
 export type PropertyOf<T extends PropertyType = PropertyType> = {
@@ -120,7 +147,10 @@ export type PropertyOf<T extends PropertyType = PropertyType> = {
 }[T]
 export type Property = PropertyOf
 
-export type PropertyValue = PropertyValues[Exclude<PropertyType, 'created_time' | 'last_edited_time'>]
+export type PropertyValue = PropertyValues[Exclude<
+  PropertyType,
+  'created_time' | 'last_edited_time' | 'formula' | 'rollup'
+>]
 
 // ---- Views ----------------------------------------------------------------------------------------
 

@@ -1,0 +1,271 @@
+import { calculate, cellValue } from './query'
+import { evaluateExpr, FormulaRuntimeError, toText, truthy, type FDate, type FValue } from './formula/eval'
+import { parseFormula, type Expr } from './formula/parser'
+import { makeProperty, titleProperty, valueToText } from './schema'
+import type { DatabaseStore } from './store'
+import type { DatabaseSchema, DateValue, Property, PropertyValue, StoredRow } from './types'
+
+/**
+ * Formula, rollup and relation properties are worked out before a view runs. `resolveComputed` returns a derived
+ * schema where each of them is an ordinary text, number, checkbox or date column, and rows carrying the worked-out
+ * values under the same property ids. Filters, sorts, groups and calculations then need no special cases.
+ * The stored rows and schema are never changed.
+ */
+export interface ComputedResult {
+  readonly schema: DatabaseSchema
+  readonly rows: readonly StoredRow[]
+  /** Formula errors by property id, then row id. Those cells are empty in `rows`. */
+  readonly errors: Readonly<Record<string, Readonly<Record<string, string>>>>
+  /** Titles of related rows by row id, for showing a relation (`id` to title). */
+  readonly titles: ReadonlyMap<string, string>
+}
+
+const MAX_DEPTH = 4
+const isComputedType = (p: Property) => p.type === 'formula' || p.type === 'rollup' || p.type === 'relation'
+
+export const hasComputed = (schema: DatabaseSchema): boolean => schema.properties.some(isComputedType)
+
+const dateOf = (ms: number, time: boolean): FDate => ({ kind: 'date', ms, time })
+const isoParse = (iso: string): FDate => {
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? Date.parse(`${iso}T00:00:00Z`)
+    : Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`)
+  return dateOf(ms, iso.length > 10)
+}
+
+export async function resolveComputed(
+  store: DatabaseStore,
+  databaseId: string,
+  schema: DatabaseSchema,
+  rows: readonly StoredRow[],
+  now: number,
+  depth = 0,
+): Promise<ComputedResult> {
+  if (!hasComputed(schema)) return { schema, rows, errors: {}, titles: new Map() }
+  if (depth > MAX_DEPTH) return { schema, rows, errors: {}, titles: new Map() }
+
+  // Related databases, loaded once each (this database comes from the caller).
+  type Loaded = { schema: DatabaseSchema; rows: readonly StoredRow[]; resolved: ComputedResult }
+  const loaded = new Map<string, Loaded>()
+  const load = async (id: string): Promise<Loaded | null> => {
+    const found = loaded.get(id)
+    if (found) return found
+    let entry: Loaded
+    if (id === databaseId) {
+      entry = { schema, rows, resolved: { schema, rows, errors: {}, titles: new Map() } }
+      loaded.set(id, entry)
+      return entry
+    }
+    const db = await store.getDatabase(id)
+    if (!db) return null
+    const other = await store.listRows(id)
+    // Related databases resolve their own computed columns (one level less deep), so a rollup can read a formula.
+    const resolved = await resolveComputed(store, id, db.schema, other, now, depth + 1)
+    entry = { schema: db.schema, rows: other, resolved }
+    loaded.set(id, entry)
+    return entry
+  }
+  for (const p of schema.properties) if (p.type === 'relation') await load(p.config.targetDatabaseId)
+
+  const titles = new Map<string, string>()
+  for (const [id, entry] of loaded) {
+    const t = titleProperty(entry.schema)
+    for (const r of entry.rows) titles.set(r.id, String(r.values[t.id] ?? ''))
+    void id
+  }
+
+  const byName = new Map(schema.properties.map((p) => [p.name, p]))
+  const derivedProps = new Map<string, Property>()
+  const values = new Map<string, Map<string, PropertyValue | undefined>>() // propId -> rowId -> value
+  const errors: Record<string, Record<string, string>> = {}
+  const memo = new Map<string, FValue>()
+  const visiting = new Set<string>()
+  const formulas = new Map<string, Expr | string>()
+
+  const relatedRows = (row: StoredRow, relation: Property): { target: Loaded | null; rows: StoredRow[] } => {
+    if (relation.type !== 'relation') return { target: null, rows: [] }
+    const target = loaded.get(relation.config.targetDatabaseId) ?? null
+    if (!target) return { target: null, rows: [] }
+    const ids = (row.values[relation.id] as readonly string[] | undefined) ?? []
+    const byId = new Map(target.resolved.rows.map((r) => [r.id, r]))
+    return { target, rows: ids.map((id) => byId.get(id)).filter((r): r is StoredRow => r !== undefined) }
+  }
+
+  const rollupValue = (row: StoredRow, p: Property): PropertyValue | undefined => {
+    if (p.type !== 'rollup') return undefined
+    const relation = schema.properties.find((x) => x.id === p.config.relation)
+    if (!relation) return undefined
+    const { target, rows: related } = relatedRows(row, relation)
+    if (!target) return undefined
+    const tp = target.resolved.schema.properties.find((x) => x.id === p.config.property)
+    if (!tp) return undefined
+    if (p.config.calculation === 'show_original') {
+      return (
+        related
+          .map((r) => valueToText(tp, cellValue(tp, r)))
+          .filter(Boolean)
+          .join(', ') || undefined
+      )
+    }
+    const result = calculate(tp, related, p.config.calculation)
+    if (result === null) return undefined
+    if (p.config.calculation === 'earliest' || p.config.calculation === 'latest')
+      return { start: String(result) } as DateValue
+    return result as PropertyValue
+  }
+
+  const toF = (row: StoredRow, p: Property): FValue => {
+    switch (p.type) {
+      case 'title':
+      case 'text':
+      case 'url':
+      case 'email':
+      case 'phone':
+        return (row.values[p.id] as string | undefined) ?? ''
+      case 'number':
+      case 'unique_id':
+        return (row.values[p.id] as number | undefined) ?? null
+      case 'checkbox':
+        return row.values[p.id] === true
+      case 'select':
+      case 'status':
+        return p.config.options.find((o) => o.id === row.values[p.id])?.name ?? null
+      case 'multi_select':
+        return ((row.values[p.id] as readonly string[] | undefined) ?? []).map(
+          (id) => p.config.options.find((o) => o.id === id)?.name ?? '',
+        )
+      case 'date': {
+        const d = row.values[p.id] as DateValue | undefined
+        return d ? isoParse(d.start) : null
+      }
+      case 'created_time':
+        return dateOf(row.createdAt, true)
+      case 'last_edited_time':
+        return dateOf(row.updatedAt, true)
+      case 'files':
+        return ((row.values[p.id] as readonly { name: string }[] | undefined) ?? []).map((f) => f.name)
+      case 'relation':
+        return ((row.values[p.id] as readonly string[] | undefined) ?? []).map((id) => titles.get(id) ?? '')
+      case 'rollup': {
+        const v = rollupValue(row, p)
+        if (v === undefined) return null
+        if (typeof v === 'object' && v !== null && 'start' in v) return isoParse((v as DateValue).start)
+        return v as FValue
+      }
+      case 'formula':
+        return formulaValue(row, p)
+    }
+  }
+
+  const formulaValue = (row: StoredRow, p: Property): FValue => {
+    if (p.type !== 'formula') return null
+    const key = `${row.id}\u0000${p.id}`
+    if (memo.has(key)) return memo.get(key) as FValue
+    if (visiting.has(key)) throw new FormulaRuntimeError(`"${p.name}" depends on itself.`)
+    visiting.add(key)
+    try {
+      let parsed = formulas.get(p.id)
+      if (parsed === undefined) {
+        try {
+          parsed = p.config.expression.trim() === '' ? '' : parseFormula(p.config.expression)
+        } catch (error) {
+          parsed = error instanceof Error ? error.message : 'The formula is not valid.'
+        }
+        formulas.set(p.id, parsed)
+      }
+      if (parsed === '') return null
+      if (typeof parsed === 'string') throw new FormulaRuntimeError(parsed)
+      const result = evaluateExpr(parsed, {
+        now,
+        prop: (name) => {
+          const target = byName.get(name)
+          if (!target) throw new FormulaRuntimeError(`No property named "${name}".`)
+          return toF(row, target)
+        },
+      })
+      if (!result.ok) throw new FormulaRuntimeError(result.message)
+      memo.set(key, result.value)
+      return result.value
+    } finally {
+      visiting.delete(key)
+    }
+  }
+
+  const coerce = (p: Property, v: FValue): PropertyValue | undefined => {
+    if (p.type !== 'formula') return undefined
+    if (v === null) return undefined
+    switch (p.config.resultType) {
+      case 'text':
+        return toText(v) || undefined
+      case 'number':
+        if (typeof v === 'number' && Number.isFinite(v)) return v
+        if (typeof v === 'boolean') return v ? 1 : 0
+        throw new FormulaRuntimeError('This formula should give a number.')
+      case 'checkbox':
+        return truthy(v)
+      case 'date':
+        if (typeof v === 'object' && !Array.isArray(v) && 'ms' in v) {
+          const d = v as FDate
+          return { start: new Date(d.ms).toISOString().slice(0, d.time ? 16 : 10) }
+        }
+        throw new FormulaRuntimeError('This formula should give a date.')
+    }
+  }
+
+  for (const p of schema.properties) {
+    if (!isComputedType(p)) continue
+    const rowValues = new Map<string, PropertyValue | undefined>()
+    values.set(p.id, rowValues)
+    const perProp: Record<string, string> = {}
+    errors[p.id] = perProp
+    if (p.type === 'formula') {
+      derivedProps.set(p.id, makeProperty(p.name, p.config.resultType, undefined, p.id))
+      for (const row of rows) {
+        try {
+          rowValues.set(row.id, coerce(p, formulaValue(row, p)))
+        } catch (error) {
+          if (!(error instanceof FormulaRuntimeError)) throw error
+          perProp[row.id] = error.message
+        }
+      }
+    } else if (p.type === 'rollup') {
+      const c = p.config.calculation
+      const type =
+        c === 'earliest' || c === 'latest'
+          ? 'date'
+          : c === 'show_original' || c === 'date_range' || c === 'none'
+            ? 'text'
+            : 'number'
+      derivedProps.set(p.id, makeProperty(p.name, type, undefined, p.id))
+      for (const row of rows) rowValues.set(row.id, rollupValue(row, p))
+    } else {
+      derivedProps.set(p.id, makeProperty(p.name, 'text', undefined, p.id))
+      for (const row of rows) {
+        const ids = (row.values[p.id] as readonly string[] | undefined) ?? []
+        rowValues.set(
+          row.id,
+          ids
+            .map((id) => titles.get(id) ?? '')
+            .filter(Boolean)
+            .join(', ') || undefined,
+        )
+      }
+    }
+  }
+
+  const derivedSchema: DatabaseSchema = {
+    ...schema,
+    properties: schema.properties.map((p) => derivedProps.get(p.id) ?? p),
+  }
+  const derivedRows = rows.map((row) => {
+    const next: Record<string, PropertyValue> = Object.fromEntries(
+      Object.entries(row.values).filter(([propId]) => !values.has(propId)),
+    )
+    for (const [propId, perRow] of values) {
+      const v = perRow.get(row.id)
+      if (v !== undefined) next[propId] = v
+    }
+    return { ...row, values: next }
+  })
+  return { schema: derivedSchema, rows: derivedRows, errors, titles }
+}

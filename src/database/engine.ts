@@ -1,5 +1,7 @@
 import { matchesFilter, queryView, QueryError, validateFilter, type CalcResult, type RowGroup } from './query'
 import { propertyType } from './properties'
+import { ensureReverse, relationConfig, removeReverse, selfReverse, syncRelations } from './relations'
+import { resolveComputed } from './computed'
 import {
   addProperty,
   convertValue,
@@ -21,6 +23,7 @@ import { DatabaseNotFoundError, StaleRecordError, type DatabaseStore } from './s
 import type {
   DatabaseSchema,
   FilterNode,
+  Property,
   PropertyType,
   PropertyValue,
   RowWrite,
@@ -235,6 +238,8 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       // Working values only; stored rows are replaced at the end.
       const work = new Map<string, Record<string, PropertyValue> | null>()
       const added: string[] = []
+      const addedRelations: Property[] = []
+      const removedRelations: Property[] = []
       const touchedSchema = { value: false }
       const propertyIds = new Set<string>()
       const viewIds = new Set<string>()
@@ -303,6 +308,12 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             schemaEditsLocked()
             const property = makeProperty(s.name, s.type, s.config as never, s.id)
             schema = addProperty(schema, property)
+            addedRelations.push(property)
+            const partner = selfReverse(id, schema, property)
+            if (partner) {
+              schema = addProperty(schema, partner)
+              propertyIds.add(partner.id)
+            }
             propertyIds.add(property.id)
             touchedSchema.value = true
             if (property.type === 'unique_id') {
@@ -383,8 +394,22 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             }
             break
           }
-          case 'removeProperty':
+          case 'removeProperty': {
             schemaEditsLocked()
+            const gone = getProperty(schema, s.id)
+            if (gone?.type === 'relation') {
+              removedRelations.push(gone)
+              const c = relationConfig(gone)
+              if (c.reverseId !== null && c.targetDatabaseId === id && getProperty(schema, c.reverseId)) {
+                schema = removeProperty(schema, c.reverseId)
+                propertyIds.add(c.reverseId)
+                for (const rid of liveIds()) {
+                  const values = currentValues(rid) ?? {}
+                  if (values[c.reverseId] !== undefined)
+                    touch(rid, Object.fromEntries(Object.entries(values).filter(([k]) => k !== c.reverseId)))
+                }
+              }
+            }
             schema = removeProperty(schema, s.id)
             propertyIds.add(s.id)
             touchedSchema.value = true
@@ -396,6 +421,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
               }
             }
             break
+          }
           case 'reorderProperty':
             schemaEditsLocked()
             schema = reorderProperty(schema, s.id, s.toIndex)
@@ -512,6 +538,19 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       } catch (error) {
         await rollback(id, base, afterSchema, writes, written, deletes, rowsBefore)
         throw error
+      }
+      try {
+        for (const p of addedRelations) await ensureReverse(store, id, schema.title, p)
+        for (const p of removedRelations) {
+          if (relationConfig(p).targetDatabaseId !== id) await removeReverse(store, p)
+        }
+        const changes = [
+          ...writes.map((w) => ({ id: w.id, before: rowsBefore.get(w.id) ?? null, after: w.values })),
+          ...deletes.map((rid) => ({ id: rid, before: rowsBefore.get(rid) ?? null, after: null })),
+        ]
+        await syncRelations(store, id, schema, changes)
+      } catch {
+        // The partner side is repaired by the next edit; the batch itself has been applied.
       }
       const rowsAfterRevision = new Map<string, number | null>()
       for (const row of written) rowsAfterRevision.set(row.id, row.revision)
@@ -646,15 +685,18 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
     row: (id, rowId) => store.getRow(id, rowId),
     async query(id, request = {}) {
       const db = await load(id)
-      const rows = await store.listRows(id)
+      const stored = await store.listRows(id)
+      const at = request.now ?? clock()
+      const computed = await resolveComputed(store, id, db.schema, stored, at)
+      const rows = computed.rows
       const saved = request.viewId ? db.schema.views.find((v) => v.id === request.viewId) : db.schema.views[0]
       if (request.viewId && !saved) throw new Refusal('unknown_view', `No view "${request.viewId}".`)
       const view = { ...(saved ?? defaultView('table')), ...(request.view ?? {}) } as View
-      const result = queryView(db.schema, rows, view, { now: request.now ?? clock() }, request.filter ?? null)
+      const result = queryView(computed.schema, rows, view, { now: at }, request.filter ?? null)
       const offset = Math.max(0, request.offset ?? 0)
       const limit = Math.max(0, Math.min(request.limit ?? 200, 5000))
       const page = result.rows.slice(offset, offset + limit)
-      const reads = page.map((r) => readRow(db.schema, r))
+      const reads = page.map((r) => readRow(computed.schema, r))
       const titleName = db.schema.properties.find((p) => p.type === 'title')?.name ?? ''
       const compact = reads
         .map((r) => {

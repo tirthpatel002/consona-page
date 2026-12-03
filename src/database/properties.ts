@@ -1,4 +1,9 @@
+import { parseFormula } from './formula/parser'
 import {
+  CALCULATIONS,
+  FORMULA_RESULT_TYPES,
+  type FormulaResultType,
+  type RollupCalculation,
   COLORS,
   PROPERTY_TYPES,
   type Color,
@@ -379,6 +384,76 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
         ? good(raw)
         : bad('An ID is a positive whole number.'),
     isEmpty: (v) => v === undefined,
+  },
+  formula: {
+    type: 'formula',
+    label: 'Formula',
+    computed: true,
+    readOnly: true,
+    defaultConfig: () => ({ expression: '', resultType: 'text' }),
+    parseConfig(raw) {
+      if (raw === undefined) return good({ expression: '', resultType: 'text' })
+      if (!isRecord(raw)) return bad('Formula settings are missing.')
+      const expression = raw.expression ?? ''
+      const resultType = raw.resultType ?? 'text'
+      if (typeof expression !== 'string') return bad('A formula is text.')
+      if (!(FORMULA_RESULT_TYPES as readonly unknown[]).includes(resultType))
+        return bad('A formula result is text, number, checkbox or date.')
+      if (expression.trim() !== '') {
+        try {
+          parseFormula(expression)
+        } catch (error) {
+          return bad(error instanceof Error ? error.message : 'The formula is not valid.')
+        }
+      }
+      return good({ expression, resultType: resultType as FormulaResultType })
+    },
+    parseValue: () => bad('A formula is calculated.'),
+    isEmpty: () => false,
+  },
+  relation: {
+    type: 'relation',
+    label: 'Relation',
+    computed: false,
+    readOnly: false,
+    defaultConfig: () => ({ targetDatabaseId: '', reverseId: null, limitOne: false }),
+    parseConfig(raw) {
+      if (!isRecord(raw)) return bad('A relation needs a database to relate to.')
+      const { targetDatabaseId, reverseId = null, limitOne = false } = raw
+      if (typeof targetDatabaseId !== 'string' || !ID.test(targetDatabaseId))
+        return bad('A relation needs a database to relate to.')
+      if (reverseId !== null && (typeof reverseId !== 'string' || !ID.test(reverseId)))
+        return bad('The other side of a relation is a property id or nothing.')
+      if (typeof limitOne !== 'boolean') return bad('Limit to one is yes or no.')
+      return good({ targetDatabaseId, reverseId, limitOne })
+    },
+    parseValue(raw, config) {
+      if (!Array.isArray(raw) || raw.some((x) => typeof x !== 'string' || !ID.test(x)))
+        return bad('A relation holds page ids.')
+      const ids = [...new Set(raw as string[])]
+      if (ids.length > 1000) return bad('A relation holds up to 1000 pages.')
+      if (config.limitOne && ids.length > 1) return bad('This relation holds one page at most.')
+      return good(ids)
+    },
+    isEmpty: (v) => v === undefined || v.length === 0,
+  },
+  rollup: {
+    type: 'rollup',
+    label: 'Rollup',
+    computed: true,
+    readOnly: true,
+    defaultConfig: () => ({ relation: '', property: '', calculation: 'count' }),
+    parseConfig(raw) {
+      if (!isRecord(raw)) return bad('A rollup needs a relation and a property.')
+      const { relation, property, calculation = 'count' } = raw
+      if (typeof relation !== 'string' || !ID.test(relation)) return bad('A rollup needs a relation.')
+      if (typeof property !== 'string' || !ID.test(property)) return bad('A rollup needs a property to summarize.')
+      if (calculation !== 'show_original' && !(CALCULATIONS as readonly unknown[]).includes(calculation))
+        return bad('Unknown rollup calculation.')
+      return good({ relation, property, calculation: calculation as RollupCalculation })
+    },
+    parseValue: () => bad('A rollup is calculated.'),
+    isEmpty: () => false,
   },
 }
 
