@@ -66,3 +66,28 @@ export function monthTicks(from: number, to: number): { label: string; at: numbe
   }
   return out
 }
+
+export interface Link {
+  readonly from: string
+  readonly to: string
+  readonly fromEnd: number
+  readonly toStart: number
+  /** The blocked item starts before the blocker ends. */
+  readonly conflict: boolean
+}
+
+/** Arrows from each blocker to the item it blocks. `blockedBy` gives the ids an item waits for. */
+export function dependencyLinks(
+  bars: readonly Bar[],
+  blockedBy: (id: string) => readonly string[] | undefined,
+): Link[] {
+  const byId = new Map(bars.map((b) => [b.id, b]))
+  const out: Link[] = []
+  for (const b of bars)
+    for (const blocker of blockedBy(b.id) ?? []) {
+      const from = byId.get(blocker)
+      if (!from || from.id === b.id) continue
+      out.push({ from: from.id, to: b.id, fromEnd: from.end, toStart: b.start, conflict: b.start <= from.end })
+    }
+  return out
+}

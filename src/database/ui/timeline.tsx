@@ -1,6 +1,16 @@
 import { useRef, useState } from 'react'
 import type { DateValue } from '../types'
-import { PX_PER_DAY, axisRange, barsOf, dayOf, dragBar, monthTicks, withBounds, type Zoom } from './timelineModel'
+import {
+  PX_PER_DAY,
+  axisRange,
+  dependencyLinks,
+  barsOf,
+  dayOf,
+  dragBar,
+  monthTicks,
+  withBounds,
+  type Zoom,
+} from './timelineModel'
 import type { ViewBodyProps } from './views'
 
 export function TimelineView(props: ViewBodyProps) {
@@ -21,6 +31,11 @@ export function TimelineView(props: ViewBodyProps) {
   const width = (to - from + 1) * px
   const byId = new Map(bars.map((b) => [b.id, b]))
   const name = (id: string) => String(rows.find((r) => r.id === id)?.values[title?.id ?? ''] ?? '') || 'Untitled'
+  const depId = typeof view.options['dependencies'] === 'string' ? view.options['dependencies'] : ''
+  const links = depId
+    ? dependencyLinks(bars, (id) => props.stored?.get(id)?.values[depId] as readonly string[] | undefined)
+    : []
+  const rowIndex = new Map(bars.map((b, i) => [b.id, i]))
   const undated = rows.filter((r) => !byId.has(r.id))
 
   const begin = (e: React.PointerEvent, id: string, edge: 'move' | 'start' | 'end') => {
@@ -85,6 +100,26 @@ export function TimelineView(props: ViewBodyProps) {
             ))}
           </div>
           <div className="page-db__tl-today" style={{ left: (today - from) * px }} aria-hidden="true" />
+          {links.length ? (
+            <svg className="page-db__tl-links" width={width} height={bars.length * 32 + 24} aria-hidden="true">
+              {links.map((l) => {
+                const a = rowIndex.get(l.from) ?? 0
+                const b = rowIndex.get(l.to) ?? 0
+                const x1 = (l.fromEnd - from + 1) * px
+                const x2 = (l.toStart - from) * px
+                const y1 = 24 + a * 32 + 16
+                const y2 = 24 + b * 32 + 16
+                const mid = Math.max(x1 + 6, x2 - 6)
+                return (
+                  <path
+                    key={`${l.from}>${l.to}`}
+                    className={l.conflict ? 'page-db__tl-link is-conflict' : 'page-db__tl-link'}
+                    d={`M${String(x1)} ${String(y1)} H${String(mid)} V${String(y2)} H${String(x2)}`}
+                  />
+                )
+              })}
+            </svg>
+          ) : null}
           {bars.map((b) => {
             const live = drag?.id === b.id ? dragBar(b, drag.edge, drag.delta) : b
             return (

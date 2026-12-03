@@ -935,3 +935,18 @@
   width: 1.25rem;
   flex: none;
 }
+.page-db__tl-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.page-db__tl-link {
+  fill: none;
+  stroke: var(--page-muted-fg);
+  stroke-width: 1.5;
+}
+.page-db__tl-link.is-conflict {
+  stroke: var(--page-danger-fg, #b42318);
+  stroke-dasharray: 4 3;
+}

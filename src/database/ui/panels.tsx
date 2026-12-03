@@ -823,6 +823,28 @@ export function SettingsPanel({
           </select>
         </label>
       ) : null}
+      {view.layout === 'timeline' ? (
+        <label className="page-db__field">
+          <span>Dependencies</span>
+          <select
+            aria-label="Dependencies property"
+            disabled={locked}
+            value={typeof view.options['dependencies'] === 'string' ? view.options['dependencies'] : ''}
+            onChange={(e) => {
+              set({ options: { ...view.options, dependencies: e.currentTarget.value } })
+            }}
+          >
+            <option value="">Off</option>
+            {schema.properties
+              .filter((x) => x.type === 'relation')
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name} (blocked by)
+                </option>
+              ))}
+          </select>
+        </label>
+      ) : null}
       {view.layout === 'gallery' ? (
         <>
           <label className="page-db__field">

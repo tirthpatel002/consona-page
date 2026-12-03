@@ -1,6 +1,6 @@
 import type { StoredRow } from '../types'
 import { describe, expect, it } from 'vitest'
-import { axisRange, barsOf, dayOf, dragBar, isoOfDay, monthTicks, withBounds } from './timelineModel'
+import { dependencyLinks, axisRange, barsOf, dayOf, dragBar, isoOfDay, monthTicks, withBounds } from './timelineModel'
 
 const row = (id: string, start?: string, end?: string): StoredRow => ({
   id,
@@ -45,5 +45,19 @@ describe('timeline model', () => {
     })
     expect(isoOfDay(dayOf('2026-02-28') + 1)).toBe('2026-03-01')
     expect(monthTicks(dayOf('2026-11-28'), dayOf('2026-12-03')).map((t) => t.at)).toEqual([0, 3])
+  })
+
+  it('links blockers to blocked items and flags overlaps', () => {
+    const bars = [
+      { id: 'a', start: 1, end: 3 },
+      { id: 'b', start: 5, end: 6 },
+      { id: 'c', start: 2, end: 4 },
+    ]
+    const deps: Record<string, string[]> = { b: ['a', 'zz'], c: ['a'], a: ['a'] }
+    const links = dependencyLinks(bars, (id) => deps[id])
+    expect(links.map((l) => [l.from, l.to, l.conflict])).toEqual([
+      ['a', 'b', false],
+      ['a', 'c', true],
+    ])
   })
 })
