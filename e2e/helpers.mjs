@@ -7,13 +7,14 @@ export const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome'
 export function startServer(port = 5199) {
   const child = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
   })
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('dev server did not start')), 60000)
     child.stdout.on('data', (d) => {
       if (String(d).includes('Local')) {
         clearTimeout(timer)
-        resolve({ url: `http://127.0.0.1:${port}/`, stop: () => child.kill('SIGTERM') })
+        resolve({ url: `http://127.0.0.1:${port}/`, stop: () => process.kill(-child.pid, 'SIGTERM') })
       }
     })
     child.on('error', reject)

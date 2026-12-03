@@ -1,0 +1,176 @@
+// Browser flow for the database block. Run: node e2e/database.e2e.mjs (starts its own dev server).
+import assert from 'node:assert/strict'
+import { launch, startServer } from './helpers.mjs'
+
+const SHOTS = process.env.SHOTS || '/tmp/shots'
+const server = await startServer()
+const browser = await launch()
+let failed = false
+try {
+  const page = await browser.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(server.url, { waitUntil: 'networkidle0' })
+
+  // Insert a database block from the slash menu at the end of the page.
+  await page.click('.ProseMirror')
+  await page.keyboard.down('Control')
+  await page.keyboard.press('End')
+  await page.keyboard.up('Control')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/Database')
+  await new Promise((r) => setTimeout(r, 400))
+  await page.screenshot({ path: `${SHOTS}/db-slash.png` })
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.page-db[data-database]', { timeout: 10000 })
+  await page.waitForSelector('.page-db__table')
+  await page.screenshot({ path: `${SHOTS}/db-empty.png` })
+
+  const db = '.page-db'
+  const click = async (sel) => {
+    await page.waitForSelector(sel)
+    await page.click(sel)
+  }
+  // Properties: add a number, a select and a checkbox.
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => b.textContent.startsWith('Properties'))
+      .click(),
+  )
+  const addProp = async (name, type) => {
+    await page.type('[aria-label="New property name"]', name)
+    await page.select('[aria-label="New property type"]', type)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((n) => document.querySelector(`.page-db__prop[data-prop="${n}"]`), {}, name)
+  }
+  await addProp('Points', 'number')
+  await addProp('State', 'select')
+  await addProp('Done', 'checkbox')
+  await page.type('[aria-label="Add option to State"]', 'Open')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('.page-db__prop-options .page-db__chip'))
+  await page.type('[aria-label="Add option to State"]', 'Shut')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelectorAll('.page-db__prop-options .page-db__chip').length === 2)
+
+  // Rows.
+  const newRow = async (title, points, state) => {
+    const before = await page.$$eval('.page-db__row', (r) => r.length)
+    await page.evaluate(() =>
+      [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent === 'New').click(),
+    )
+    await page.waitForFunction((n) => document.querySelectorAll('.page-db__row').length === n + 1, {}, before)
+    const row = (await page.$$('.page-db__row'))[before]
+    const title$ = await row.$('[aria-label="Name"]')
+    await title$.type(title)
+    await page.keyboard.press('Enter')
+    const pts = await row.$('[aria-label="Points"]')
+    await pts.type(String(points))
+    await page.keyboard.press('Enter')
+    const sel = await row.$('select[aria-label="State"]')
+    await sel.select(state)
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  const optionIds = await page.$$eval('select[aria-label="State"] option', () => [])
+  void optionIds
+  const stateIds = async () =>
+    page.evaluate(() => {
+      const el = document.querySelector('.page-db__row select[aria-label="State"]')
+      return el ? [...el.options].map((o) => o.value).filter(Boolean) : []
+    })
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent === 'New').click(),
+  )
+  await page.waitForSelector('.page-db__row')
+  const [open, shut] = await stateIds()
+  assert.ok(open && shut, 'state options present')
+  await page.evaluate(() => document.querySelector('.page-db__row [aria-label="Delete row"]').click())
+  await page.waitForFunction(() => !document.querySelector('.page-db__row'))
+  await newRow('Write docs', 5, open)
+  await newRow('Fix bug', 8, shut)
+  await newRow('Ship it', 2, open)
+  await new Promise((r) => setTimeout(r, 300))
+  assert.equal(await page.$$eval('.page-db__row', (r) => r.length), 3)
+  await page.screenshot({ path: `${SHOTS}/db-rows.png` })
+
+  // Reload keeps everything.
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('.page-db__row')
+  const titles = await page.$$eval('.page-db__row [aria-label="Name"]', (els) => els.map((e) => e.value))
+  assert.deepEqual(titles, ['Write docs', 'Fix bug', 'Ship it'])
+
+  // Sort by Points descending (session overlay).
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent.startsWith('Sort')).click(),
+  )
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__panel button')].find((b) => b.textContent.includes('Add sort')).click(),
+  )
+  await page.waitForSelector('[aria-label="Sort property"]')
+  const props = await page.$$eval('[aria-label="Sort property"] option', (o) => o.map((x) => [x.value, x.textContent]))
+  await page.select('[aria-label="Sort property"]', props.find((p) => p[1] === 'Points')[0])
+  await page.select('[aria-label="Sort direction"]', 'desc')
+  await new Promise((r) => setTimeout(r, 200))
+  const sorted = await page.$$eval('.page-db__row [aria-label="Name"]', (els) => els.map((e) => e.value))
+  assert.deepEqual(sorted, ['Fix bug', 'Write docs', 'Ship it'])
+
+  // Filter State is Open.
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent.startsWith('Filter')).click(),
+  )
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__panel button')].find((b) => b.textContent.includes('Add filter')).click(),
+  )
+  await page.waitForSelector('[aria-label="Operator"]')
+  const fprops = await page.$$eval('[aria-label="Property"] option', (o) => o.map((x) => [x.value, x.textContent]))
+  await page.select('[aria-label="Property"]', fprops.find((p) => p[1] === 'State')[0])
+  await page.waitForSelector('select[aria-label="Value"]')
+  await page.select('select[aria-label="Value"]', open)
+  await new Promise((r) => setTimeout(r, 200))
+  const filtered = await page.$$eval('.page-db__row [aria-label="Name"]', (els) => els.map((e) => e.value))
+  assert.deepEqual(filtered, ['Write docs', 'Ship it'])
+  await page.screenshot({ path: `${SHOTS}/db-filter-sort.png` })
+
+  // Calculation: sum of Points over the filtered rows (5 + 2).
+  await page.select('[aria-label="Calculate Points"]', 'sum')
+  await page.waitForFunction(() => document.querySelector('.page-db__calc-value')?.textContent === '7')
+
+  // Open a row in the side peek, edit, close.
+  await page.click('.page-db__row .page-db__open')
+  await page.waitForSelector('.page-db__peek--side')
+  await page.screenshot({ path: `${SHOTS}/db-peek-side.png` })
+  await page.click('.page-db__peek-modes button:nth-child(2)')
+  await page.waitForSelector('.page-db__peek--center')
+  await page.screenshot({ path: `${SHOTS}/db-peek-center.png` })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('.page-db__peek'))
+
+  // Lock: schema controls are disabled, rows still editable.
+  await page.evaluate(() => [...document.querySelectorAll('.page-db__head button')][0].click())
+  await page.waitForFunction(() => document.querySelector('.page-db__head button')?.textContent === 'Locked')
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => b.textContent.startsWith('Properties'))
+      .click(),
+  )
+  await page.waitForSelector('[aria-label="Rename Points"]')
+  assert.equal(await page.$eval('[aria-label="Rename Points"]', (e) => e.disabled), true)
+  assert.equal(await page.$eval('.page-db__row [aria-label="Points"]', (e) => e.disabled), false)
+  await page.screenshot({ path: `${SHOTS}/db-locked.png` })
+
+  // List view.
+  await page.evaluate(() => [...document.querySelectorAll('.page-db__head button')][0].click())
+  await page.waitForFunction(() => document.querySelector('.page-db__head button')?.textContent === 'Lock')
+  await page.click('[aria-label="Add list view"]')
+  await page.waitForSelector('.page-db__list')
+  await page.screenshot({ path: `${SHOTS}/db-list.png` })
+  assert.deepEqual(errors, [])
+  console.log('database e2e: ok')
+} catch (error) {
+  failed = true
+  console.error(error)
+} finally {
+  await browser.close()
+  server.stop()
+  process.exit(failed ? 1 : 0)
+}

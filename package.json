@@ -16,7 +16,8 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "build:library": "vite build --config vite.library.config.ts && tsc -p tsconfig.library.json && node scripts/finalize-declarations.mjs",
     "test:package": "npm run build:library && node scripts/package-smoke.mjs",
-    "prepack": "npm run build:library"
+    "prepack": "npm run build:library",
+    "test:e2e": "node e2e/database.e2e.mjs"
   },
   "dependencies": {
     "@tiptap/extension-code-block-lowlight": "^3.32.0",

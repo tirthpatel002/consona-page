@@ -49,3 +49,24 @@ Known limits:
 - Undoing a delete restores the row at the end of the order (new sequence number).
 - A batch is not one store transaction. If a store write fails midway the engine writes back the earlier state on a best-effort basis.
 - A locked database refuses schema and view edits. Rows stay editable.
+
+## Database block and views (UI)
+
+`src/blocks/database` is the page block (`databasePlugin`). It stores only a `databaseId`; a fresh id makes an empty database on first view. The block reads its host from `DatabaseHostProvider` or `setDefaultDatabaseHost` (src/database/ui). A host is `{ engine, store, renderRowPage?, openRowPage? }`; the demo app sets one up in `app/databaseHost.ts` (IndexedDB, or memory when the browser has none).
+
+What the table and list views do today:
+
+- View tabs: add table or list, rename (double click), reorder (Alt+Left/Right), duplicate, delete.
+- Table: cell editors for every property type, add/rename/retype/delete/hide/reorder properties (Properties panel), column resize (drag or arrow keys) and drag-reorder, freeze columns, wrap cells, vertical lines, select-option editing, per-column calculations, row select with bulk set and bulk delete.
+- Filter and sort panels edit a personal overlay. "Save for everyone" writes them to the view. Nested filters made through the engine are kept and shown as such; the panel edits flat AND lists.
+- Group by any property (hide empty, date grouping), conditional color (row or cell rules), search (shown from 3 rows), lock.
+- Rows open as a side peek, center peek or full page (per view). The peek shows editable properties and the row's page body when the host supplies `renderRowPage`.
+
+Limits in this version:
+
+- Manual row drag order is not stored; rows follow sort or creation order.
+- Long tables render every row. Virtualization is part of the hardening phase.
+- Layouts other than table and list are in the data model and arrive in later phases.
+- Without `renderRowPage` a peek shows properties only. The demo app does not supply one yet.
+
+Browser check: `npm run test:e2e` starts the dev server and drives the real UI (Chrome, via puppeteer-core), writing screenshots to `$SHOTS` (default /tmp/shots).

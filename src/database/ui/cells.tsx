@@ -110,6 +110,7 @@ export function CellEditor({ property, row, disabled, onCommit }: CellEditorProp
     case 'phone':
       return (
         <input
+          key={typeof value === 'string' ? value : ''}
           className="page-db__input"
           aria-label={label}
           defaultValue={typeof value === 'string' ? value : ''}
@@ -123,6 +124,7 @@ export function CellEditor({ property, row, disabled, onCommit }: CellEditorProp
     case 'number':
       return (
         <input
+          key={typeof value === 'number' ? value : ''}
           className="page-db__input page-db__input--number"
           aria-label={label}
           inputMode="decimal"
@@ -279,7 +281,7 @@ function DateEditor({
     onCommit(next)
   }
   return (
-    <span className="page-db__date">
+    <span className="page-db__date" key={JSON.stringify(value)}>
       <input
         type={kind}
         className="page-db__input"

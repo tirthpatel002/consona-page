@@ -151,11 +151,7 @@ export function TableView(props: ViewBodyProps) {
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
     return (
-      <tr
-        key={`${r.id}:${String(r.revision)}`}
-        className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
-        data-row={r.id}
-      >
+      <tr key={r.id} className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`} data-row={r.id}>
         <td className="page-db__gutter">
           <input
             type="checkbox"
@@ -321,7 +317,7 @@ export function ListView(props: ViewBodyProps) {
             const style: CSSProperties = {}
             return (
               <div
-                key={`${r.id}:${String(r.revision)}`}
+                key={r.id}
                 role="listitem"
                 className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
                 data-row={r.id}

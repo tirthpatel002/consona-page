@@ -60,13 +60,13 @@
   opacity: 0.45;
   cursor: default;
 }
-.page-db__btn--primary {
+.page-db .page-db__btn--primary {
   background: var(--page-fg);
   color: var(--page-bg);
   border-color: var(--page-fg);
   margin-left: auto;
 }
-.page-db__btn--primary:hover:not(:disabled) {
+.page-db .page-db__btn--primary:hover:not(:disabled) {
   background: var(--page-fg);
   color: var(--page-bg);
   opacity: 0.88;
@@ -659,4 +659,23 @@
   margin-top: 1rem;
   padding-top: 0.75rem;
   border-top: var(--page-border-width) solid var(--page-border);
+}
+
+.page-db__prop-row {
+  flex-wrap: nowrap;
+}
+.page-db__prop-row .page-db__input {
+  flex: 1;
+  width: auto;
+}
+.page-db__prop-add .page-db__input {
+  flex: 1;
+  width: auto;
+  border: var(--page-border-width) solid var(--page-border);
+}
+.page-db__prop-options {
+  align-items: center;
+}
+.page-db__peek .page-db__input--number {
+  text-align: left;
 }

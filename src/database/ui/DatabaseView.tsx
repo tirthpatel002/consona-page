@@ -68,6 +68,13 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
   const edit = (steps: readonly DatabaseStep[]) => {
     void handle.edit(steps)
   }
+  /** Applies view steps and switches to the view they created. */
+  const selectAdded = (steps: readonly DatabaseStep[]) => {
+    void handle.edit(steps).then((result) => {
+      const id = result.ok ? result.viewIds[result.viewIds.length - 1] : undefined
+      if (id) selectView(id)
+    })
+  }
   const panelProps: PanelProps = { schema, view, locked, edit }
   const effective: View = {
     ...view,
@@ -226,7 +233,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
                 className="page-db__tab page-db__tab--add"
                 aria-label={`Add ${layout} view`}
                 onClick={() => {
-                  edit([{ op: 'addView', layout }])
+                  selectAdded([{ op: 'addView', layout }])
                 }}
               >
                 + {layout === 'table' ? 'Table' : 'List'}
@@ -237,7 +244,7 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
                 type="button"
                 className="page-db__link-btn"
                 onClick={() => {
-                  edit([{ op: 'duplicateView', id: view.id }])
+                  selectAdded([{ op: 'duplicateView', id: view.id }])
                 }}
               >
                 Duplicate view

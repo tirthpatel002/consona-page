@@ -56,7 +56,7 @@ export function RowPeek({ mode, row, properties, body, onCell, onMode, onClose }
           {mode === 'full' ? 'Back' : 'Close'}
         </button>
       </header>
-      <div className="page-db__peek-body" key={`${row.id}:${String(row.revision)}`}>
+      <div className="page-db__peek-body" key={row.id}>
         {title ? (
           <h2 className="page-db__peek-title">
             <CellEditor property={title} row={row} onCommit={(v) => onCell(title, v)} />
