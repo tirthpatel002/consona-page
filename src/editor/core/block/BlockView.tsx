@@ -65,6 +65,11 @@ export function BlockView({ node, editor, getPos, updateAttributes, options }: B
               editor.off('transaction', listener)
             }
           },
+          insertAfter: (nodes) => {
+            const current = getPos()
+            if (typeof current !== 'number' || nodes.length === 0) return false
+            return editor.commands.insertContentAt(current + node.nodeSize, nodes as object[])
+          },
         })}
       </BlockErrorBoundary>
     )

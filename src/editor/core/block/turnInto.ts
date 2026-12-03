@@ -71,6 +71,9 @@ export const TURN_INTO_UNSUPPORTED: Readonly<Record<string, string>> = {
   tabs: 'tabs are structured titled panels; plain text has no meaningful mapping',
   pageReference:
     'a page reference holds only a page id; turning it into text would lose the link and a guessed title could go stale',
+  synced: 'a synced block only names shared content; turning it into text would detach it from the source',
+  toc: 'a table of contents is generated from headings; plain text would go stale',
+  templateButton: 'a template button holds structured template content; plain text has no meaningful mapping',
 }
 
 /** True when a conversion accepts every one of `targets` (intersection - never a silent subset). */

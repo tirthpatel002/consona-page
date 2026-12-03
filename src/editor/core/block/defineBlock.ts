@@ -63,6 +63,7 @@ export function defineBlock<P>(definition: BlockDefinition<P>): BlockModule {
             selectBlock: host.selectBlock,
             ...(host.docHeadings ? { docHeadings: host.docHeadings } : {}),
             ...(host.onDocChange ? { onDocChange: host.onDocChange } : {}),
+            ...(host.insertAfter ? { insertAfter: host.insertAfter } : {}),
             update: (next) => {
               const nextParsed = safeParse(schema, next)
               if (!nextParsed.success) {

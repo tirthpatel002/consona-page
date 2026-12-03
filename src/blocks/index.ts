@@ -5,6 +5,7 @@
 export { breadcrumbPlugin } from './breadcrumb'
 export { calloutPlugin } from './callout'
 export { tocPlugin } from './toc'
+export { templateButtonPlugin } from './template-button'
 export { databasePlugin } from './database'
 export { linkedDatabasePlugin } from './database/linked'
 export { equationPlugin } from './equation'

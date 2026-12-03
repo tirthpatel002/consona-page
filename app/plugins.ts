@@ -18,6 +18,7 @@ import { demoBlobs, demoPages, demoRegistry, demoSessionFor, getCurrentPageId } 
 import { openPageById } from './navigation'
 import { createPagePreviewPlugin } from '../src/blocks/page-preview/plugin'
 import { createSyncedPlugin } from '../src/blocks/synced'
+import { templateButtonPlugin } from '../src/blocks/template-button'
 import { emojiPlugin } from '../src/plugins/emoji'
 import { blockActionsPlugin } from '../src/plugins/block-actions'
 import { jsonViewPlugin } from '../src/plugins/json-view'
@@ -67,6 +68,7 @@ export const pagePlugins: readonly PagePlugin[] = [
     onOpen: openPageById,
   }),
   createSyncedPlugin({ pages: demoPages }),
+  templateButtonPlugin,
   propsEditorPlugin,
   jsonViewPlugin,
 ]

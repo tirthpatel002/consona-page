@@ -38,6 +38,8 @@ export interface BlockRenderContext<P> {
   readonly docHeadings?: () => readonly DocHeading[]
   /** Subscribes to document changes; returns an unsubscribe. */
   readonly onDocChange?: (listener: () => void) => () => void
+  /** Inserts top-level nodes right after this block (for a template button block). False when it could not. */
+  readonly insertAfter?: (nodes: readonly JsonObject[]) => boolean
 }
 
 /**
@@ -80,6 +82,8 @@ export interface BlockHost {
   readonly docHeadings?: () => readonly DocHeading[]
   /** Subscribes to document changes; returns an unsubscribe. */
   readonly onDocChange?: (listener: () => void) => () => void
+  /** Inserts top-level nodes right after this block (for a template button block). False when it could not. */
+  readonly insertAfter?: (nodes: readonly JsonObject[]) => boolean
 }
 
 export interface DocHeading {
