@@ -797,6 +797,45 @@ export function SettingsPanel({ schema, view, locked, edit }: PanelProps) {
           }}
         />
       </label>
+      {view.layout === 'gallery' ? (
+        <>
+          <label className="page-db__field">
+            <span>Card size</span>
+            <select
+              aria-label="Card size"
+              disabled={locked}
+              value={typeof view.options['cardSize'] === 'string' ? view.options['cardSize'] : 'medium'}
+              onChange={(e) => {
+                set({ options: { ...view.options, cardSize: e.currentTarget.value } })
+              }}
+            >
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label className="page-db__field">
+            <span>Cover</span>
+            <select
+              aria-label="Card cover"
+              disabled={locked}
+              value={typeof view.options['cover'] === 'string' ? view.options['cover'] : ''}
+              onChange={(e) => {
+                set({ options: { ...view.options, cover: e.currentTarget.value } })
+              }}
+            >
+              <option value="">None</option>
+              {schema.properties
+                .filter((x) => x.type === 'files')
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </>
+      ) : null}
       {view.layout === 'table' ? (
         <label className="page-db__field">
           <span>Freeze columns</span>

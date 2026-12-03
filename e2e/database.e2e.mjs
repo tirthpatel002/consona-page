@@ -182,6 +182,65 @@ try {
   await page.click('[aria-label="Add list view"]')
   await page.waitForSelector('.page-db__list')
   await page.screenshot({ path: `${SHOTS}/db-list.png` })
+
+  // Formula property: worked out, read-only.
+  await page.evaluate(() => {
+    if (document.querySelector('[aria-label="New property name"]')) return
+    ;[...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => b.textContent.startsWith('Properties'))
+      .click()
+  })
+  await page.waitForSelector('[aria-label="New property name"]', { timeout: 4000 }).catch(async () => {
+    await page.screenshot({ path: `${SHOTS}/debug.png` })
+    throw new Error('no property form')
+  })
+  await page.type('[aria-label="New property name"]', 'Double')
+  await page.select('[aria-label="New property type"]', 'formula')
+  await page.waitForSelector('[aria-label="Formula"]')
+  await page.type('[aria-label="Formula"]', 'prop("Points") * 2')
+  await page.select('[aria-label="Formula result"]', 'number')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('.page-db__prop[data-prop="Double"]'))
+
+  // Board grouped by State; move a card with its picker; the change survives a reload.
+  await page.click('[aria-label="Add board view"]')
+  await page.waitForSelector('.page-db__board')
+  await page.waitForSelector('.page-db__card')
+  const colTitles = async () =>
+    page.$$eval('.page-db__column', (cols) =>
+      cols.map((c) => [
+        c.getAttribute('data-group'),
+        [...c.querySelectorAll('.page-db__card-title')].map((t) => t.textContent),
+      ]),
+    )
+  let cols = await colTitles()
+  assert.ok(cols.find((c) => c[0] === open)[1].includes('Write docs'))
+  await page.screenshot({ path: `${SHOTS}/db-board.png` })
+  await page.select('[aria-label="Move Write docs"]', shut)
+  await page.waitForFunction(
+    (k) =>
+      [...document.querySelectorAll(`.page-db__column[data-group="${k}"] .page-db__card-title`)].some(
+        (t) => t.textContent === 'Write docs',
+      ),
+    {},
+    shut,
+  )
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('.page-db__tab')
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__tab')]
+      .find((t) => t.textContent === 'Board View' || t.textContent.startsWith('Board'))
+      ?.click(),
+  )
+  await page.waitForSelector('.page-db__board')
+  cols = await colTitles()
+  assert.ok(cols.find((c) => c[0] === shut)[1].includes('Write docs'), 'card stays moved after reload')
+  await page.screenshot({ path: `${SHOTS}/db-board-moved.png` })
+
+  // Gallery view.
+  await page.click('[aria-label="Add gallery view"]')
+  await page.waitForSelector('.page-db__gallery')
+  await page.screenshot({ path: `${SHOTS}/db-gallery.png` })
   assert.deepEqual(errors, [])
   console.log('database e2e: ok')
 } catch (error) {

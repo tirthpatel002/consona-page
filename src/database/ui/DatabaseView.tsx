@@ -15,14 +15,16 @@ import {
   type PanelProps,
 } from './panels'
 import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
+import { BoardView, valueForGroup, GalleryView } from './cards'
 import { ListView, TableView, type ViewBodyProps } from './views'
 import './database.css'
 
 type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings'
 
 /** Layouts this version can draw. The others exist in the data model and arrive in later phases. */
-export const DRAWN_LAYOUTS: readonly ViewLayout[] = ['table', 'list']
+export const DRAWN_LAYOUTS: readonly ViewLayout[] = ['table', 'list', 'board', 'gallery']
 const SEARCH_FROM = 3
+const newViewId = (): string => `v${Math.random().toString(36).slice(2, 10)}`
 const wallClock = (): number => Date.now()
 
 export function DatabaseView({
@@ -175,11 +177,26 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
     onCalc: (propertyId, fn) => {
       edit([{ op: 'updateView', id: view.id, changes: { calculations: { ...view.calculations, [propertyId]: fn } } }])
     },
-    onAddRow: () => {
-      edit([{ op: 'addRow' }])
+    onAddRow: (group) => {
+      const rule = view.group
+      const prop = rule ? schema.properties.find((p) => p.id === rule.property) : undefined
+      const set = prop && group !== undefined ? valueForGroup(prop, group) : null
+      edit([
+        {
+          op: 'addRow',
+          ...(prop && set && set.value !== null ? { values: { [prop.id]: set.value } } : {}),
+        },
+      ])
     },
   }
-  const Body = view.layout === 'list' ? ListView : TableView
+  const Body =
+    view.layout === 'list'
+      ? ListView
+      : view.layout === 'board'
+        ? BoardView
+        : view.layout === 'gallery'
+          ? GalleryView
+          : TableView
 
   const toggle = (name: PanelName) => {
     setPanel(panel === name ? null : name)
@@ -279,10 +296,25 @@ function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly da
                 className="page-db__tab page-db__tab--add"
                 aria-label={`Add ${layout} view`}
                 onClick={() => {
-                  selectAdded([{ op: 'addView', layout }])
+                  if (layout === 'board') {
+                    const by = schema.properties.find((p) => p.type === 'status' || p.type === 'select')
+                    const id = newViewId()
+                    selectAdded([
+                      { op: 'addView', layout, id },
+                      ...(by
+                        ? [
+                            {
+                              op: 'updateView' as const,
+                              id,
+                              changes: { group: { property: by.id, hideEmpty: false, order: [], hidden: [] } },
+                            },
+                          ]
+                        : []),
+                    ])
+                  } else selectAdded([{ op: 'addView', layout }])
                 }}
               >
-                + {layout === 'table' ? 'Table' : 'List'}
+                + {layout === 'table' ? 'Table' : layout === 'list' ? 'List' : layout === 'board' ? 'Board' : 'Gallery'}
               </button>
             ))}
             <span className="page-db__tab-actions">

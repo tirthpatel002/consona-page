@@ -679,3 +679,99 @@
 .page-db__peek .page-db__input--number {
   text-align: left;
 }
+
+/* board and gallery */
+.page-db__board {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+}
+.page-db__column {
+  flex: 0 0 15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-radius: var(--page-r-atom);
+  min-height: 4rem;
+}
+.page-db__column.is-over {
+  background: var(--page-hover-fill);
+}
+.page-db__column-head {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.25rem 0;
+}
+.page-db__card-wrap {
+  position: relative;
+}
+.page-db__card {
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-bg, transparent);
+  padding: 0.5rem 0.625rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow: hidden;
+}
+.page-db__card[draggable='true'] {
+  cursor: grab;
+}
+.page-db__card:hover {
+  background: var(--page-hover-fill);
+}
+.page-db__card-cover {
+  display: block;
+  width: calc(100% + 1.25rem);
+  margin: -0.5rem -0.625rem 0.25rem;
+  height: 7rem;
+  object-fit: cover;
+}
+.page-db__card-title {
+  all: unset;
+  cursor: pointer;
+  font-weight: 500;
+}
+.page-db__card-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--page-muted-fg);
+}
+.page-db__card-move {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  max-width: 100%;
+}
+.page-db__gallery {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+.page-db__gallery[data-size='small'] {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+}
+.page-db__gallery[data-size='large'] {
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+}
+.page-db__relation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+.page-db__chip-x {
+  all: unset;
+  cursor: pointer;
+  margin-left: 0.25rem;
+  opacity: 0.6;
+}
+.page-db__error {
+  color: var(--page-danger-fg, #b42318);
+  font-size: 0.8125rem;
+}
