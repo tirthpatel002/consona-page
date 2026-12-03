@@ -1,0 +1,200 @@
+import { useState } from 'react'
+import type { DateValue } from '../types'
+import { isoDay, monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
+import type { ViewBodyProps } from './views'
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+export function CalendarView(props: ViewBodyProps) {
+  const { view, schema, rows, locked, now } = props
+  const dateProps = schema.properties.filter((p) => p.type === 'date')
+  const chosen = typeof view.options['dateProperty'] === 'string' ? view.options['dateProperty'] : ''
+  const dateProp = dateProps.find((p) => p.id === chosen) ?? dateProps[0]
+  const mode = view.options['mode'] === 'week' ? 'week' : 'month'
+  const weekStart = view.options['weekStart'] === 1 ? 1 : 0
+  const today = isoDay(now)
+  const [cursor, setCursor] = useState(() => {
+    const d = new Date(now)
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: isoDay(now) }
+  })
+  const [over, setOver] = useState<string | null>(null)
+  const title = props.columns.find((c) => c.property.type === 'title')?.property
+
+  if (!dateProp) return <p className="page-db__muted">Add a date property to use the calendar.</p>
+  const days = mode === 'week' ? weekDays(cursor.day, weekStart) : monthDays(cursor.year, cursor.month, weekStart)
+  const byDay = rowsByDay(rows, dateProp.id, new Set(days))
+  const undated = rows.filter((r) => r.values[dateProp.id] === undefined)
+  const label =
+    mode === 'week' ? `${days[0] ?? ''} to ${days[6] ?? ''}` : `${MONTHS[cursor.month] ?? ''} ${String(cursor.year)}`
+  const go = (by: number) => {
+    if (mode === 'week') {
+      const d = Date.parse(`${cursor.day}T00:00:00Z`) + by * 7 * 86_400_000
+      const date = new Date(d)
+      setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth(), day: isoDay(d) })
+    } else {
+      const next = shiftMonth(cursor.year, cursor.month, by)
+      setCursor({ ...next, day: isoDay(Date.UTC(next.year, next.month, 1)) })
+    }
+  }
+  const setMode = (next: 'month' | 'week') => {
+    props.onViewOptions?.({ ...view.options, mode: next })
+  }
+  const dropOn = (rowId: string, day: string) => {
+    if (locked) return
+    const row = rows.find((r) => r.id === rowId)
+    if (!row) return
+    props.onCell(rowId, dateProp, moveDate(row.values[dateProp.id] as DateValue | undefined, day))
+  }
+  const name = (id: string) => String(rows.find((r) => r.id === id)?.values[title?.id ?? ''] ?? '') || 'Untitled'
+  const ordered = weekStart === 1 ? [...WEEKDAYS.slice(1), 'Sun'] : WEEKDAYS
+
+  return (
+    <div className="page-db__calendar" data-mode={mode}>
+      <div className="page-db__cal-head">
+        <button type="button" className="page-db__btn" aria-label="Previous" onClick={() => go(-1)}>
+          ‹
+        </button>
+        <button
+          type="button"
+          className="page-db__btn"
+          onClick={() => {
+            const d = new Date(now)
+            setCursor({ year: d.getUTCFullYear(), month: d.getUTCMonth(), day: today })
+          }}
+        >
+          Today
+        </button>
+        <button type="button" className="page-db__btn" aria-label="Next" onClick={() => go(1)}>
+          ›
+        </button>
+        <strong className="page-db__cal-label" aria-live="polite">
+          {label}
+        </strong>
+        <span className="page-db__cal-modes">
+          {(['month', 'week'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`page-db__btn${mode === m ? ' is-active' : ''}`}
+              aria-pressed={mode === m}
+              disabled={locked}
+              onClick={() => setMode(m)}
+            >
+              {m === 'month' ? 'Month' : 'Week'}
+            </button>
+          ))}
+        </span>
+        {dateProps.length > 1 ? (
+          <select
+            aria-label="Calendar date property"
+            value={dateProp.id}
+            disabled={locked}
+            onChange={(e) => props.onViewOptions?.({ ...view.options, dateProperty: e.currentTarget.value })}
+          >
+            {dateProps.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
+      <div className="page-db__cal-grid" role="grid" aria-label={label}>
+        {ordered.map((d) => (
+          <div key={d} className="page-db__cal-dow" role="columnheader">
+            {d}
+          </div>
+        ))}
+        {days.map((day) => {
+          const inMonth = mode === 'week' || Number(day.slice(5, 7)) - 1 === cursor.month
+          const list = byDay.get(day) ?? []
+          return (
+            <div
+              key={day}
+              role="gridcell"
+              data-day={day}
+              className={`page-db__cal-day${inMonth ? '' : ' is-outside'}${day === today ? ' is-today' : ''}${over === day ? ' is-over' : ''}`}
+              onDragOver={(e) => {
+                if (locked) return
+                e.preventDefault()
+                setOver(day)
+              }}
+              onDragLeave={() => setOver(null)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setOver(null)
+                const id = e.dataTransfer.getData('text/plain')
+                if (id) dropOn(id, day)
+              }}
+            >
+              <div className="page-db__cal-num">
+                <span>{Number(day.slice(8, 10))}</span>
+                {locked ? null : (
+                  <button
+                    type="button"
+                    className="page-db__link-btn page-db__cal-add"
+                    aria-label={`New on ${day}`}
+                    onClick={() => props.onAddRowValues?.({ [dateProp.id]: { start: day } })}
+                  >
+                    +
+                  </button>
+                )}
+              </div>
+              {list.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className="page-db__cal-item"
+                  draggable={!locked}
+                  data-row={r.id}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', r.id)
+                    e.dataTransfer.effectAllowed = 'move'
+                  }}
+                  onClick={() => props.onOpen(r.id)}
+                >
+                  {name(r.id)}
+                </button>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+      {undated.length ? (
+        <details className="page-db__cal-undated">
+          <summary>No date ({undated.length})</summary>
+          {undated.map((r) => (
+            <div key={r.id} className="page-db__cal-undated-row">
+              <button type="button" className="page-db__link-btn" onClick={() => props.onOpen(r.id)}>
+                {name(r.id)}
+              </button>
+              {locked ? null : (
+                <input
+                  type="date"
+                  aria-label={`Set date for ${name(r.id)}`}
+                  onChange={(e) => {
+                    if (e.currentTarget.value) props.onCell(r.id, dateProp, { start: e.currentTarget.value })
+                  }}
+                />
+              )}
+            </div>
+          ))}
+        </details>
+      ) : null}
+    </div>
+  )
+}

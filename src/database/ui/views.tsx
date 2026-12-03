@@ -23,6 +23,8 @@ export interface ViewBodyProps {
   readonly onColumns: (columns: ReturnType<typeof moveColumn>) => void
   readonly onCalc: (propertyId: string, fn: Calculation) => void
   readonly onAddRow: (group?: string) => void
+  readonly onAddRowValues?: (values: Record<string, unknown>) => void
+  readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
   /** Stored rows (relation ids), worked-out titles, candidates per relation and formula errors. */
   readonly stored?: ReadonlyMap<string, StoredRow>
   readonly titles?: ReadonlyMap<string, string>

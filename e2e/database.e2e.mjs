@@ -241,6 +241,62 @@ try {
   await page.click('[aria-label="Add gallery view"]')
   await page.waitForSelector('.page-db__gallery')
   await page.screenshot({ path: `${SHOTS}/db-gallery.png` })
+
+  // Calendar: needs a date property; add one, then create an item on a day and drop it on another day.
+  await page.evaluate(() => {
+    if (document.querySelector('[aria-label="New property name"]')) return
+    ;[...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => b.textContent.startsWith('Properties'))
+      .click()
+  })
+  await page.waitForSelector('[aria-label="New property name"]')
+  await page.type('[aria-label="New property name"]', 'Due')
+  await page.select('[aria-label="New property type"]', 'date')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('.page-db__prop[data-prop="Due"]'))
+  await page.click('[aria-label="Add calendar view"]')
+  await page.waitForSelector('.page-db__cal-grid')
+  const todayCell = await page.$eval('.page-db__cal-day.is-today', (e) => e.getAttribute('data-day'))
+  await page.hover('.page-db__cal-day.is-today')
+  await page.click(`[aria-label="New on ${todayCell}"]`)
+  await page.waitForFunction(
+    (d) => document.querySelector(`.page-db__cal-day[data-day="${d}"] .page-db__cal-item`),
+    {},
+    todayCell,
+  )
+  const otherCell = await page.$$eval(
+    '.page-db__cal-day:not(.is-outside)',
+    (els, d) => els.map((e) => e.getAttribute('data-day')).find((x) => x !== d),
+    todayCell,
+  )
+  await page.evaluate(
+    (from, to) => {
+      const item = document.querySelector(`.page-db__cal-day[data-day="${from}"] .page-db__cal-item`)
+      const target = document.querySelector(`.page-db__cal-day[data-day="${to}"]`)
+      const dt = new DataTransfer()
+      item.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true }))
+      target.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }))
+      target.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+    },
+    todayCell,
+    otherCell,
+  )
+  await page.waitForFunction(
+    (d) => document.querySelector(`.page-db__cal-day[data-day="${d}"] .page-db__cal-item`),
+    {},
+    otherCell,
+  )
+  await page.screenshot({ path: `${SHOTS}/db-calendar.png` })
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('.page-db__tab')
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__tab')].find((t) => t.textContent.startsWith('Calendar'))?.click(),
+  )
+  await page.waitForFunction(
+    (d) => document.querySelector(`.page-db__cal-day[data-day="${d}"] .page-db__cal-item`),
+    {},
+    otherCell,
+  )
   assert.deepEqual(errors, [])
   console.log('database e2e: ok')
 } catch (error) {
