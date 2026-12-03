@@ -14,9 +14,12 @@ import {
   type PropertyConfigs,
   type PropertyType,
   type PropertyValues,
+  type ActionStep,
+  type FilterNode,
   type SelectOption,
   type StatusGroup,
 } from './types'
+import type { JsonValue } from '../editor/core/json'
 
 export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }
 const good = <T>(value: T): Parsed<T> => ({ ok: true, value })
@@ -78,6 +81,48 @@ const textEmpty = (v: string | undefined) => v === undefined || v === ''
 const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'tel'])
 export const schemeOf = (text: string): string | null =>
   /^([a-z][a-z0-9+.-]*):/i.exec(text.trim())?.[1]?.toLowerCase() ?? null
+
+/** Parses stored action steps (button configs, automations), dropping anything malformed. */
+export function parseActionSteps(raw: unknown): readonly ActionStep[] {
+  if (!Array.isArray(raw)) return []
+  const out: ActionStep[] = []
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.do !== 'string') continue
+    switch (item.do) {
+      case 'editThisRow':
+        if (isRecord(item.values)) out.push({ do: 'editThisRow', values: item.values })
+        break
+      case 'addRowTo':
+        if (typeof item.database === 'string' && isRecord(item.values))
+          out.push({ do: 'addRowTo', database: item.database, values: item.values })
+        break
+      case 'editRowsIn':
+        if (typeof item.database === 'string' && isRecord(item.values))
+          out.push({
+            do: 'editRowsIn',
+            database: item.database,
+            values: item.values,
+            ...(isRecord(item.filter) ? { filter: item.filter as FilterNode } : {}),
+          })
+        break
+      case 'openThisPage':
+        out.push({ do: 'openThisPage' })
+        break
+      case 'openUrl':
+        if (typeof item.url === 'string') out.push({ do: 'openUrl', url: item.url })
+        break
+      case 'external':
+        if (typeof item.name === 'string')
+          out.push({
+            do: 'external',
+            name: item.name,
+            ...(item.payload !== undefined ? { payload: item.payload as JsonValue } : {}),
+          })
+        break
+    }
+  }
+  return out
+}
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/
 const PHONE = /^[0-9+()\-.\s#*xX]{1,40}$/
@@ -480,6 +525,28 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
     },
     parseValue: () => bad('A rollup is calculated.'),
     isEmpty: () => false,
+  },
+  button: {
+    type: 'button',
+    label: 'Button',
+    computed: false,
+    readOnly: false,
+    defaultConfig: () => ({ action: [] }),
+    parseConfig(raw) {
+      if (raw === undefined) return good({ action: [] })
+      if (!isRecord(raw)) return bad('Button settings must be an object.')
+      if (raw.label !== undefined && typeof raw.label !== 'string') return bad('A button label is text.')
+      if (raw.confirm !== undefined && typeof raw.confirm !== 'string') return bad('A confirmation is text.')
+      const label = (raw.label as string | undefined)?.trim() ?? ''
+      const confirm = (raw.confirm as string | undefined)?.trim() ?? ''
+      return good({
+        action: parseActionSteps(raw.action),
+        ...(label !== '' ? { label } : {}),
+        ...(confirm !== '' ? { confirm } : {}),
+      })
+    },
+    parseValue: (raw) => (raw === null || raw === undefined ? good(null) : bad('A button holds no value.')),
+    isEmpty: () => true,
   },
 }
 

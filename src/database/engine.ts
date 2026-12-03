@@ -1,5 +1,6 @@
 import { matchesFilter, queryView, QueryError, validateFilter, type CalcResult, type RowGroup } from './query'
-import { propertyType } from './properties'
+import { propertyType, parseActionSteps } from './properties'
+import { runActionSteps, type ActionHooks } from './actions'
 import { ensureReverse, relationConfig, removeReverse, selfReverse, syncRelations } from './relations'
 import { resolveComputed } from './computed'
 import {
@@ -21,11 +22,16 @@ import {
 } from './schema'
 import { DatabaseNotFoundError, StaleRecordError, type DatabaseStore } from './store'
 import type {
+  Automation,
+  AutomationTrigger,
   DatabaseSchema,
+  DatabaseTemplate,
   FilterNode,
   Property,
+  PropertyConfigs,
   PropertyType,
   PropertyValue,
+  RepeatInterval,
   RowWrite,
   StoredDatabase,
   StoredRow,
@@ -54,7 +60,12 @@ export type DatabaseStep =
     }
   | { readonly op: 'removeProperty'; readonly id: string }
   | { readonly op: 'reorderProperty'; readonly id: string; readonly toIndex: number }
-  | { readonly op: 'addRow'; readonly id?: string; readonly values?: Readonly<Record<string, unknown>> }
+  | {
+      readonly op: 'addRow'
+      readonly id?: string
+      readonly values?: Readonly<Record<string, unknown>>
+      readonly templateId?: string
+    }
   | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
   | { readonly op: 'deleteRow'; readonly id: string }
   /** Sets the same values on rows by id or by filter (all rows when neither is given). */
@@ -70,6 +81,33 @@ export type DatabaseStep =
   | { readonly op: 'duplicateView'; readonly id: string; readonly name?: string }
   | { readonly op: 'removeView'; readonly id: string }
   | { readonly op: 'reorderView'; readonly id: string; readonly toIndex: number }
+  | {
+      readonly op: 'addAutomation'
+      readonly id?: string
+      readonly name: string
+      readonly trigger: AutomationTrigger
+      readonly action: readonly unknown[]
+      readonly enabled?: boolean
+    }
+  | {
+      readonly op: 'updateAutomation'
+      readonly id: string
+      readonly changes: Partial<Omit<Automation, 'id'>>
+    }
+  | { readonly op: 'removeAutomation'; readonly id: string }
+  | {
+      readonly op: 'addTemplate'
+      readonly id?: string
+      readonly name: string
+      readonly values?: Readonly<Record<string, unknown>>
+      readonly repeat?: RepeatInterval | null
+    }
+  | {
+      readonly op: 'updateTemplate'
+      readonly id: string
+      readonly changes: Partial<Omit<DatabaseTemplate, 'id'>>
+    }
+  | { readonly op: 'removeTemplate'; readonly id: string }
 
 export type DatabaseEditErrorCode =
   | 'not_found'
@@ -102,6 +140,8 @@ export type DatabaseEditResult =
       readonly rowsDeleted: readonly string[]
       readonly propertyIds: readonly string[]
       readonly viewIds: readonly string[]
+      /** Properties touched per changed row (drives propertyEdited automations). */
+      readonly editedProperties?: Readonly<Record<string, readonly string[]>>
       readonly replayed?: true
     }
   | { readonly ok: false; readonly errors: readonly DatabaseEditError[] }
@@ -154,6 +194,7 @@ export interface DatabaseEngineOptions {
 }
 
 export interface DatabaseEngine {
+  readonly store: DatabaseStore
   createDatabase(options?: {
     readonly id?: string
     readonly title?: string
@@ -167,6 +208,15 @@ export interface DatabaseEngine {
   query(id: string, request?: QueryRequest): Promise<QueryResponse>
   row(id: string, rowId: string): Promise<StoredRow | null>
   undo(id: string): Promise<DatabaseEditResult>
+  /** Runs an automation's action (the host's scheduler calls this for recurring triggers). */
+  runAutomation(id: string, automationId: string, hooks?: ActionHooks): Promise<ActionRunResult>
+  /** Runs a button property's action for one row. */
+  runButton(id: string, rowId: string, propertyId: string, hooks?: ActionHooks): Promise<ActionRunResult>
+}
+
+export interface ActionRunResult {
+  readonly ok: boolean
+  readonly error?: string
 }
 
 const MAX_STEPS = 1000
@@ -243,6 +293,12 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const touchedSchema = { value: false }
       const propertyIds = new Set<string>()
       const viewIds = new Set<string>()
+      const editedProps = new Map<string, Set<string>>()
+      const noteEdit = (rowId: string, props: readonly string[]) => {
+        const set = editedProps.get(rowId) ?? new Set<string>()
+        for (const p of props) set.add(p)
+        editedProps.set(rowId, set)
+      }
       const currentValues = (rowId: string): Record<string, PropertyValue> | null => {
         if (work.has(rowId)) return work.get(rowId) ?? null
         const stored = rows.get(rowId)
@@ -431,7 +487,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           case 'addRow': {
             const rid = s.id ?? newId('r')
             if (currentValues(rid) !== null) throw new Refusal('duplicate_row', `Row "${rid}" already exists.`, index)
-            const parsed = parseRowValues(schema, s.values ?? {})
+            const template = s.templateId ? schema.templates.find((t) => t.id === s.templateId) : undefined
+            if (s.templateId && !template) throw new Refusal('invalid_step', `No template "${s.templateId}".`, index)
+            const parsed = parseRowValues(schema, { ...(template?.values ?? {}), ...(s.values ?? {}) })
             for (const property of schema.properties) {
               if (property.type === 'unique_id')
                 parsed[property.id] = (await store.allocateUniqueId(id, property.id)) as PropertyValue
@@ -444,6 +502,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             const current = currentValues(s.id)
             if (current === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
             touch(s.id, applyValues(schema, current, s.values))
+            noteEdit(s.id, Object.keys(s.values))
             break
           }
           case 'deleteRow':
@@ -451,8 +510,10 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             touch(s.id, null)
             break
           case 'bulkUpdate':
-            for (const rid of targets(s.ids, s.filter))
+            for (const rid of targets(s.ids, s.filter)) {
               touch(rid, applyValues(schema, currentValues(rid) ?? {}, s.values))
+              noteEdit(rid, Object.keys(s.values))
+            }
             break
           case 'bulkDelete':
             for (const rid of targets(s.ids, s.filter)) touch(rid, null)
@@ -497,6 +558,84 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             if (moved) list.splice(Math.max(0, Math.min(list.length, s.toIndex)), 0, moved)
             schema = { ...schema, views: list }
             viewIds.add(s.id)
+            touchedSchema.value = true
+            break
+          }
+          case 'addAutomation': {
+            schemaEditsLocked()
+            const automation: Automation = {
+              id: s.id ?? newId('au'),
+              name: s.name,
+              trigger: s.trigger,
+              action: parseActionSteps(s.action),
+              enabled: s.enabled !== false,
+            }
+            schema = validateSchema({ ...schema, automations: [...schema.automations, automation] })
+            touchedSchema.value = true
+            break
+          }
+          case 'updateAutomation': {
+            schemaEditsLocked()
+            if (!schema.automations.some((a) => a.id === s.id))
+              throw new Refusal('invalid_step', `No automation "${s.id}".`, index)
+            schema = validateSchema({
+              ...schema,
+              automations: schema.automations.map((a) =>
+                a.id === s.id
+                  ? {
+                      ...a,
+                      ...s.changes,
+                      ...(s.changes.action ? { action: parseActionSteps(s.changes.action) } : {}),
+                    }
+                  : a,
+              ),
+            })
+            touchedSchema.value = true
+            break
+          }
+          case 'removeAutomation': {
+            schemaEditsLocked()
+            schema = validateSchema({
+              ...schema,
+              automations: schema.automations.filter((a) => a.id !== s.id),
+            })
+            touchedSchema.value = true
+            break
+          }
+          case 'addTemplate': {
+            schemaEditsLocked()
+            const template: DatabaseTemplate = {
+              id: s.id ?? newId('tpl'),
+              name: s.name,
+              values: parseRowValues(schema, s.values ?? {}),
+              repeat: s.repeat ?? null,
+            }
+            schema = validateSchema({ ...schema, templates: [...schema.templates, template] })
+            touchedSchema.value = true
+            break
+          }
+          case 'updateTemplate': {
+            schemaEditsLocked()
+            if (!schema.templates.some((t) => t.id === s.id))
+              throw new Refusal('invalid_step', `No template "${s.id}".`, index)
+            schema = validateSchema({
+              ...schema,
+              templates: schema.templates.map((t) =>
+                t.id === s.id
+                  ? {
+                      ...t,
+                      ...s.changes,
+                      ...(s.changes.values ? { values: parseRowValues(schema, s.changes.values) } : {}),
+                    }
+                  : t,
+              ),
+            })
+            touchedSchema.value = true
+            break
+          }
+          case 'removeTemplate': {
+            schemaEditsLocked()
+            schema = validateSchema({ ...schema, templates: schema.templates.filter((t) => t.id !== s.id) })
             touchedSchema.value = true
             break
           }
@@ -563,6 +702,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         rowsDeleted: deletes,
         propertyIds: [...propertyIds],
         viewIds: [...viewIds],
+        ...(editedProps.size > 0
+          ? { editedProperties: Object.fromEntries([...editedProps].map(([k, v]) => [k, [...v]])) }
+          : {}),
       }
       if (!isUndo) {
         const stack = undoStacks.get(id) ?? []
@@ -645,7 +787,50 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
     return { id: row.id, values }
   }
 
-  return {
+  /** Chained automations stop at this depth so a loop cannot run away. */
+  const MAX_AUTOMATION_DEPTH = 3
+  let automationDepth = 0
+
+  /** Fires rowAdded and propertyEdited automations after a successful batch. Never fails the original edit. */
+  const dispatchTriggers = async (id: string, result: Extract<DatabaseEditResult, { ok: true }>): Promise<void> => {
+    if (automationDepth >= MAX_AUTOMATION_DEPTH) return
+    if (result.rowsAdded.length === 0 && result.editedProperties === undefined) return
+    const db = await store.getDatabase(id)
+    const automations = (db?.schema.automations ?? []).filter((a) => a.enabled)
+    if (automations.length === 0) return
+    automationDepth += 1
+    try {
+      for (const automation of automations) {
+        if (automation.trigger.type === 'rowAdded') {
+          for (const rid of result.rowsAdded) {
+            const row = await store.getRow(id, rid)
+            await runActionSteps(api, automation.action, {
+              databaseId: id,
+              rowId: rid,
+              ...(row ? { row } : {}),
+            })
+          }
+        } else if (automation.trigger.type === 'propertyEdited') {
+          for (const [rid, props] of Object.entries(result.editedProperties ?? {})) {
+            if (!props.includes(automation.trigger.property)) continue
+            const row = await store.getRow(id, rid)
+            await runActionSteps(api, automation.action, {
+              databaseId: id,
+              rowId: rid,
+              ...(row ? { row } : {}),
+            })
+          }
+        }
+      }
+    } catch {
+      // An automation must never fail the edit that fired it.
+    } finally {
+      automationDepth -= 1
+    }
+  }
+
+  const api: DatabaseEngine = {
+    store,
     async createDatabase(opts = {}) {
       const id = opts.id ?? newId('db')
       const schema = newDatabaseSchema(opts.title ?? '')
@@ -681,7 +866,11 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       })
     },
     schema: (id) => load(id),
-    edit: (id, request) => serial(id, () => applyBatch(id, request)),
+    edit: async (id, request) => {
+      const result = await serial(id, () => applyBatch(id, request))
+      if (result.ok && result.replayed !== true) await dispatchTriggers(id, result)
+      return result
+    },
     row: (id, rowId) => store.getRow(id, rowId),
     async query(id, request = {}) {
       const db = await load(id)
@@ -767,5 +956,26 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           return { ok: false as const, errors: [fromThrow(error)] }
         }
       }),
+    runAutomation: async (id, automationId, hooks = {}) => {
+      const db = await store.getDatabase(id)
+      const automation = db?.schema.automations.find((a) => a.id === automationId)
+      if (!automation) return { ok: false, error: `No automation "${automationId}".` }
+      automationDepth += 1
+      try {
+        return await runActionSteps(api, automation.action, { databaseId: id }, hooks)
+      } finally {
+        automationDepth -= 1
+      }
+    },
+    runButton: async (id, rowId, propertyId, hooks = {}) => {
+      const db = await store.getDatabase(id)
+      const property = db?.schema.properties.find((p) => p.id === propertyId && p.type === 'button')
+      if (!property) return { ok: false, error: 'No such button.' }
+      const row = await store.getRow(id, rowId)
+      if (!row) return { ok: false, error: `No row "${rowId}".` }
+      const config = property.config as PropertyConfigs['button']
+      return runActionSteps(api, config.action, { databaseId: id, rowId, row }, hooks, config.confirm)
+    },
   }
+  return api
 }

@@ -114,6 +114,9 @@ export function filterOps(type: PropertyType): readonly string[] {
     case 'relation':
     case 'rollup':
       return TEXT_OPS
+    // A button holds no value; it can only be empty.
+    case 'button':
+      return EMPTY_OPS
   }
 }
 

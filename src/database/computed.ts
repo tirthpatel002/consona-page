@@ -160,6 +160,8 @@ export async function resolveComputed(
       }
       case 'formula':
         return formulaValue(row, p)
+      case 'button':
+        return ''
     }
   }
 

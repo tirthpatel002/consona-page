@@ -1,7 +1,7 @@
 import type { JsonValue } from '../editor/core/json'
 
 /** Version of the stored database record. Bump it and add a step to `MIGRATIONS` in schema.ts. */
-export const DATABASE_FORMAT = 1
+export const DATABASE_FORMAT = 2
 /** Most properties one database may have. */
 export const MAX_PROPERTIES = 500
 /** Deepest AND/OR nesting a filter may have. */
@@ -41,6 +41,7 @@ export const PROPERTY_TYPES = [
   'relation',
   'rollup',
   'place',
+  'button',
 ] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
 
@@ -94,6 +95,14 @@ export interface PropertyConfigs {
     readonly property: string
     readonly calculation: RollupCalculation
   }
+  button: {
+    /** Button text; defaults to the property name. */
+    readonly label?: string
+    /** Ask for confirmation with this message before running. */
+    readonly confirm?: string
+    /** What the button does when clicked. */
+    readonly action: readonly ActionStep[]
+  }
 }
 
 export type FormulaResultType = 'text' | 'number' | 'checkbox' | 'date'
@@ -146,6 +155,7 @@ export interface PropertyValues {
   relation: readonly string[]
   rollup: never
   place: PlaceValue
+  button: null
 }
 
 export type PropertyOf<T extends PropertyType = PropertyType> = {
@@ -186,6 +196,54 @@ export interface FilterCondition {
 }
 export type FilterGroup = { readonly and: readonly FilterNode[] } | { readonly or: readonly FilterNode[] }
 export type FilterNode = FilterCondition | FilterGroup
+
+/**
+ * A local action a button property or an automation runs. Steps are JSON so they can live in a property
+ * config or the schema. `external` steps call a hook the host fills. Text values may carry
+ * `{{ Property name }}` variables, filled from the row the action started from.
+ */
+export type ActionStep =
+  | { readonly do: 'editThisRow'; readonly values: Readonly<Record<string, unknown>> }
+  | { readonly do: 'addRowTo'; readonly database: string; readonly values: Readonly<Record<string, unknown>> }
+  | {
+      readonly do: 'editRowsIn'
+      readonly database: string
+      readonly filter?: FilterNode
+      readonly values: Readonly<Record<string, unknown>>
+    }
+  | { readonly do: 'openThisPage' }
+  | { readonly do: 'openUrl'; readonly url: string }
+  | { readonly do: 'external'; readonly name: string; readonly payload?: JsonValue }
+
+/** What starts an automation. A recurring trigger is run by the host's scheduler calling the engine. */
+export type AutomationTrigger =
+  | { readonly type: 'rowAdded' }
+  | { readonly type: 'propertyEdited'; readonly property: string }
+  | { readonly type: 'recurring'; readonly every: 'day' | 'week' | 'month' | 'year' }
+
+export interface Automation {
+  readonly id: string
+  readonly name: string
+  readonly trigger: AutomationTrigger
+  readonly action: readonly ActionStep[]
+  readonly enabled: boolean
+}
+
+export const REPEAT_INTERVALS = ['day', 'week', 'month', 'year'] as const
+export type RepeatInterval = (typeof REPEAT_INTERVALS)[number]
+
+/**
+ * A database template: default values for new rows, plus a page body stored in the page store under the
+ * template id (a row is a page, and so is a template). A repeating template is instantiated by the host's
+ * scheduler; `lastRunAt` marks the last instantiation.
+ */
+export interface DatabaseTemplate {
+  readonly id: string
+  readonly name: string
+  readonly values: Readonly<Record<string, unknown>>
+  readonly repeat: RepeatInterval | null
+  readonly lastRunAt?: number
+}
 
 export interface SortRule {
   readonly property: string
@@ -270,6 +328,8 @@ export interface DatabaseSchema {
   readonly dataSourceId: string
   readonly properties: readonly Property[]
   readonly views: readonly View[]
+  readonly automations: readonly Automation[]
+  readonly templates: readonly DatabaseTemplate[]
   readonly locked: boolean
 }
 

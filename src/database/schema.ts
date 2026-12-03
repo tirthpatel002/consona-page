@@ -58,6 +58,8 @@ export function newDatabaseSchema(title = ''): DatabaseSchema {
     dataSourceId: newId('d'),
     properties: [{ id: 'title', name: 'Name', type: 'title', config: {} }],
     views: [defaultView('table')],
+    automations: [],
+    templates: [],
     locked: false,
   }
 }
@@ -378,6 +380,19 @@ export const MIGRATIONS: readonly DatabaseMigration[] = [
         locked: false,
         ...schema,
         views: Array.isArray(schema.views) && schema.views.length ? schema.views : [defaultView('table')],
+      },
+    }
+  },
+  // 1: records written before automations and templates existed carry neither.
+  (record) => {
+    const schema = (record.schema ?? {}) as Record<string, unknown>
+    return {
+      ...record,
+      format: 2,
+      schema: {
+        ...schema,
+        automations: Array.isArray(schema.automations) ? schema.automations : [],
+        templates: Array.isArray(schema.templates) ? schema.templates : [],
       },
     }
   },
