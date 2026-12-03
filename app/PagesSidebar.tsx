@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ellipsis, FilePlus, Plus } from 'lucide-react'
 import './PagesSidebar.css'
-import { MenuFlyout, searchPages, type PageRecord, type PageSearchResult } from '../src/editor/core'
+import { duplicatePage, MenuFlyout, searchPages, type PageRecord, type PageSearchResult } from '../src/editor/core'
 
 import { AiDialog } from './AiDialog'
 import { showToast } from './toast'
@@ -317,6 +317,16 @@ export function PagesSidebar({ currentId, onOpen, onCurrentTrashed, version, onC
                     renameActive.current = menuRecord.id
                     setDraft(menuRecord.title)
                     setRenaming(menuRecord.id)
+                  },
+                },
+                {
+                  id: 'duplicate',
+                  label: 'Duplicate',
+                  onSelect: () => {
+                    void run(async () => {
+                      const copy = await duplicatePage({ registry: demoRegistry, pages: demoPages }, menuRecord.id)
+                      if (copy) showToast(`Duplicated "${menuRecord.title}".`)
+                    })
                   },
                 },
                 {

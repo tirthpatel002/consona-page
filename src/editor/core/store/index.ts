@@ -62,3 +62,4 @@ export {
   type PageSettingsStore,
   type SettingsStorage,
 } from './settings'
+export { duplicatePage } from './duplicate'
