@@ -23,6 +23,14 @@ export interface ViewBodyProps {
   readonly onColumns: (columns: ReturnType<typeof moveColumn>) => void
   readonly onCalc: (propertyId: string, fn: Calculation) => void
   readonly onAddRow: (group?: string) => void
+  /** Sub-items: depth per row, which rows have children, which are open, and the actions. */
+  readonly nest?: {
+    readonly depth: ReadonlyMap<string, number>
+    readonly parents: ReadonlySet<string>
+    readonly expanded: ReadonlySet<string>
+    readonly toggle: (id: string) => void
+    readonly addChild: (id: string) => void
+  }
   readonly onAddRowValues?: (values: Record<string, unknown>) => void
   readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
   /** Stored rows (relation ids), worked-out titles, candidates per relation and formula errors. */
@@ -226,7 +234,29 @@ export function TableView(props: ViewBodyProps) {
               style={{ width: c.width, minWidth: c.width, ...(sticky === undefined ? {} : { left: sticky }) }}
             >
               {c.property.type === 'title' ? (
-                <span className="page-db__title-cell">
+                <span
+                  className="page-db__title-cell"
+                  style={
+                    props.nest ? { paddingLeft: `${String((props.nest.depth.get(r.id) ?? 0) * 1.25)}rem` } : undefined
+                  }
+                >
+                  {props.nest ? (
+                    props.nest.parents.has(r.id) ? (
+                      <button
+                        type="button"
+                        className="page-db__icon-btn page-db__expand"
+                        aria-expanded={props.nest.expanded.has(r.id)}
+                        aria-label={`${props.nest.expanded.has(r.id) ? 'Collapse' : 'Expand'} sub-items`}
+                        onClick={() => {
+                          props.nest?.toggle(r.id)
+                        }}
+                      >
+                        {props.nest.expanded.has(r.id) ? '▾' : '▸'}
+                      </button>
+                    ) : (
+                      <span className="page-db__expand-gap" />
+                    )
+                  ) : null}
                   <CellEditor
                     property={c.property}
                     row={r}
@@ -234,6 +264,18 @@ export function TableView(props: ViewBodyProps) {
                       props.onCell(r.id, c.property, v)
                     }}
                   />
+                  {props.nest && !locked ? (
+                    <button
+                      type="button"
+                      className="page-db__open"
+                      aria-label="Add sub-item"
+                      onClick={() => {
+                        props.nest?.addChild(r.id)
+                      }}
+                    >
+                      + Sub
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="page-db__open"

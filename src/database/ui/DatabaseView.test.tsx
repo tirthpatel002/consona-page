@@ -119,4 +119,40 @@ describe('DatabaseView', () => {
     expect(picked.length).toBe(1)
     act(() => root.unmount())
   })
+
+  it('nests sub-items under their parent and adds one', async () => {
+    const { host, unmount, el } = await setup()
+    const r = await host.engine.edit('d1', {
+      steps: [
+        {
+          op: 'addProperty',
+          id: 'par',
+          name: 'Parent',
+          type: 'relation',
+          config: { targetDatabaseId: 'd1', reverseId: 'subs', limitOne: true },
+        },
+        { op: 'updateRow', id: 'b', values: { par: ['a'] } },
+        {
+          op: 'updateView',
+          id: (await host.store.getDatabase('d1'))?.schema.views[0]?.id ?? '',
+          changes: { options: { subItems: 'par' } },
+        },
+      ],
+    })
+    expect(r.ok).toBe(true)
+    unmount()
+    const root = createRoot(el)
+    act(() => root.render(<DatabaseView databaseId="d1" host={host} />))
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(1)
+    const expand = el.querySelector<HTMLElement>('[aria-label="Expand sub-items"]')
+    expect(expand).not.toBeNull()
+    act(() => expand?.click())
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(2)
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add sub-item"]')?.click())
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(3)
+    act(() => root.unmount())
+  })
 })

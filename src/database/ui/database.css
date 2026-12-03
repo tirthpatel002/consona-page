@@ -925,3 +925,13 @@
   align-self: stretch;
   cursor: ew-resize;
 }
+
+.page-db__expand {
+  width: 1.25rem;
+  flex: none;
+}
+.page-db__expand-gap {
+  display: inline-block;
+  width: 1.25rem;
+  flex: none;
+}

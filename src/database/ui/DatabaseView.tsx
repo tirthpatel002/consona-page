@@ -15,6 +15,7 @@ import {
   type PanelProps,
 } from './panels'
 import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
+import { nestRows } from './nestModel'
 import { CalendarView } from './calendar'
 import { TimelineView } from './timeline'
 import { BoardView, valueForGroup, GalleryView } from './cards'
@@ -67,6 +68,7 @@ function Loaded({
   const [draftSorts, setDraftSorts] = useState<SortRule[] | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [peek, setPeek] = useState<{ rowId: string; mode: 'side' | 'center' | 'full' } | null>(null)
+  const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
 
   const [links, setLinks] = useState<LinkTargets | undefined>(undefined)
@@ -133,6 +135,9 @@ function Loaded({
     })
   }
   const panelProps: PanelProps = { schema, view, locked, edit }
+  const selfRelations = schema.properties.filter(
+    (p) => p.type === 'relation' && p.config.targetDatabaseId === databaseId && p.config.limitOne,
+  )
   const queryProps: PanelProps = { ...panelProps, schema: derived }
   const effective: View = {
     ...view,
@@ -151,7 +156,17 @@ function Loaded({
     const source = schema.properties.find((p) => p.id === c.property.id)
     return source && computedIds.has(source.id) ? { ...c, source } : c
   })
-  const shownRows = result.rows
+  const subProp = typeof view.options['subItems'] === 'string' ? view.options['subItems'] : ''
+  const subRel = schema.properties.find((p) => p.id === subProp && p.type === 'relation')
+  const nesting =
+    subRel && !result.groups && view.layout === 'table'
+      ? nestRows(
+          result.rows,
+          (r) => (storedById.get(r.id)?.values[subRel.id] as readonly string[] | undefined)?.[0],
+          openRows,
+        )
+      : null
+  const shownRows = nesting ? nesting.rows : result.rows
   const flat = flatConditions(view.filter)
   const filterConditions = draftFilter ?? flat ?? []
   const filterCount = (draftFilter ?? flat)?.length ?? 1
@@ -161,6 +176,24 @@ function Loaded({
   const bodyProps: ViewBodyProps = {
     schema: derived,
     stored: storedById,
+    nest:
+      nesting && subRel
+        ? {
+            depth: nesting.depth,
+            parents: nesting.parents,
+            expanded: openRows,
+            toggle: (id: string) => {
+              const next = new Set(openRows)
+              if (next.has(id)) next.delete(id)
+              else next.add(id)
+              setOpenRows(next)
+            },
+            addChild: (id: string) => {
+              setOpenRows(new Set([...openRows, id]))
+              edit([{ op: 'addRow', values: { [subRel.id]: [id] } }])
+            },
+          }
+        : undefined,
     titles: computed.titles,
     candidates: computed.candidates,
     errors: computed.errors,
@@ -487,7 +520,7 @@ function Loaded({
           ) : null}
           {panel === 'group' ? <GroupPanel {...queryProps} /> : null}
           {panel === 'props' ? <PropertiesPanel {...panelProps} links={links} /> : null}
-          {panel === 'settings' ? <SettingsPanel {...panelProps} /> : null}
+          {panel === 'settings' ? <SettingsPanel {...panelProps} selfRelations={selfRelations} /> : null}
         </div>
       ) : null}
 

@@ -753,7 +753,13 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
 
 // ---- view settings and colors -----------------------------------------------------------------------------------
 
-export function SettingsPanel({ schema, view, locked, edit }: PanelProps) {
+export function SettingsPanel({
+  schema,
+  view,
+  locked,
+  edit,
+  selfRelations = [],
+}: PanelProps & { readonly selfRelations?: readonly Property[] }) {
   const set = (changes: Partial<View>) => {
     edit([{ op: 'updateView', id: view.id, changes }])
   }
@@ -797,6 +803,26 @@ export function SettingsPanel({ schema, view, locked, edit }: PanelProps) {
           }}
         />
       </label>
+      {view.layout === 'table' ? (
+        <label className="page-db__field">
+          <span>Sub-items</span>
+          <select
+            aria-label="Sub-items property"
+            disabled={locked}
+            value={typeof view.options['subItems'] === 'string' ? view.options['subItems'] : ''}
+            onChange={(e) => {
+              set({ options: { ...view.options, subItems: e.currentTarget.value } })
+            }}
+          >
+            <option value="">Off</option>
+            {selfRelations.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       {view.layout === 'gallery' ? (
         <>
           <label className="page-db__field">
