@@ -100,3 +100,18 @@ Browser check: `npm run test:e2e` starts the dev server and drives the real UI (
 - **Map** (`map`): pins for rows whose place property (`options.mapProperty`, default the first place property) has coordinates, on a simple equirectangular plot with no tiles or external services. At most 100 pins; the rest are counted. Places without coordinates are listed below and open their row. Maths in `ui/mapModel.ts`.
 - **Form** (`form`): a builder stored in the view's options (`options.form`): questions bound to properties (the editable types: title, text, number, select, multi-select, status, date, checkbox, url, email, phone, place), each with optional description, required flag and a conditional show-if rule on another question's answer, plus the submit label and the submitted-screen text. Fill mode submits through the store (`addRow`), so a submission is a row. Hosting a public form URL is the host's job. Model in `ui/formModel.ts`.
 - **Dashboard** (`dashboard`): widgets stored in the view's options (`options.widgets`), each a database plus an optional pinned view at a row height (short 240px, medium 400px, tall 560px). A widget renders the full database view, so a chart, a board and a table from two databases can sit side by side and update when a row changes (each widget subscribes to the store). Edit mode adds, retargets, resizes and removes widgets. Dashboards cannot nest: a dashboard inside a dashboard shows a note. The nested view renders through a registered slot (`nestedDatabaseView` in `ui/host.tsx`) so the modules do not import each other. Model in `ui/dashboardModel.ts`.
+
+## Templates, buttons and automations
+
+- Database templates hold property values and a page body stored under the template id. The New menu lists templates; the default template applies to plain New. `engine.instantiateTemplate` creates the row; the host copies the body with `DatabaseHost.copyPageContent`.
+- A button property runs an action list. Local steps (`addRowTo`, set values, lock) run in the engine. External steps call `host.runExternalAction`, which the host fills. Recurring triggers need a host scheduler that calls `engine.runAutomation`.
+- Variables in action values use `{{Property}}`, matched by name or id.
+
+## CSV
+
+`exportCsv(schema, rows)` writes RFC 4180 CSV with property names as the header and plain-text values (select names, not ids). The Settings panel has an "Export as CSV" button. `importCsv(text, title)` returns a new schema (first column is the title, others are text properties) and row values. There is no import dialog yet; hosts call the helper and insert rows through the engine.
+
+## Known limits
+
+- Custom page layout for a database is not built.
+- Daily dates are UTC, so near midnight in other zones a day can differ.

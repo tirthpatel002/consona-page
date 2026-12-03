@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { calculationsFor, filterOps } from '../query'
 import { propertyType } from '../properties'
 import type { DatabaseStep } from '../engine'
+import { exportCsv } from '../csv'
 import {
   COLORS,
   PROPERTY_TYPES,
   REPEAT_INTERVALS,
   type Color,
   type DatabaseSchema,
+  type StoredRow,
   type FilterCondition,
   type Property,
   type PropertyType,
@@ -792,13 +794,28 @@ export function SettingsPanel({
   locked,
   edit,
   selfRelations = [],
-}: PanelProps & { readonly selfRelations?: readonly Property[] }) {
+  exportRows,
+}: PanelProps & { readonly selfRelations?: readonly Property[]; readonly exportRows?: readonly StoredRow[] }) {
   const set = (changes: Partial<View>) => {
     edit([{ op: 'updateView', id: view.id, changes }])
   }
   const rules = view.colors
+  const download = () => {
+    const blob = new Blob([exportCsv(schema, exportRows ?? [])], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${schema.title || 'database'}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
   return (
     <div className="page-db__conditions">
+      {exportRows ? (
+        <button type="button" className="page-db__btn" onClick={download}>
+          Export as CSV
+        </button>
+      ) : null}
       <label className="page-db__field">
         <span>Open pages in</span>
         <select

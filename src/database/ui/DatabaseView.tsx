@@ -599,7 +599,9 @@ function Loaded({
           ) : null}
           {panel === 'group' ? <GroupPanel {...queryProps} /> : null}
           {panel === 'props' ? <PropertiesPanel {...panelProps} links={links} /> : null}
-          {panel === 'settings' ? <SettingsPanel {...panelProps} selfRelations={selfRelations} /> : null}
+          {panel === 'settings' ? (
+            <SettingsPanel {...panelProps} selfRelations={selfRelations} exportRows={rows} />
+          ) : null}
           {panel === 'templates' ? (
             <TemplatesPanel {...panelProps} onEditValues={(id) => setEditingTemplate(id)} />
           ) : null}

@@ -95,3 +95,7 @@ Updated as each phase lands.
 | Custom page layout for a database                                                                      | Phase 7  |
 | AI Autofill, agents, meeting notes                                                                     | Excluded |
 | Column permissions, permission on who can create pages, synced databases from GitHub, Jira, Salesforce | Excluded |
+
+## Phase 7 additions
+
+Template button block, table of contents block, synced block, backlinks section, version restore, trash and restore, duplicate page (with subpages), CSV export. See docs/DATABASE.md for limits.
