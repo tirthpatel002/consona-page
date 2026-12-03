@@ -67,6 +67,6 @@ Limits in this version:
 - Manual row drag order is not stored; rows follow sort or creation order.
 - Long tables render every row. Virtualization is part of the hardening phase.
 - Layouts other than table and list are in the data model and arrive in later phases.
-- Without `renderRowPage` a peek shows properties only. The demo app does not supply one yet.
+- Without `renderRowPage` a peek shows properties only. The demo app supplies one (app/RowPage.tsx): the row body is a page saved under the row id.
 
 Browser check: `npm run test:e2e` starts the dev server and drives the real UI (Chrome, via puppeteer-core), writing screenshots to `$SHOTS` (default /tmp/shots).

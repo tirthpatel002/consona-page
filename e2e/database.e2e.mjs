@@ -145,6 +145,24 @@ try {
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !document.querySelector('.page-db__peek'))
 
+  // The row body is a page: write in it, reload, reopen the row.
+  await page.click('.page-db__row .page-db__open')
+  await page.waitForSelector('.page-db__peek-page .ProseMirror')
+  await page.click('.page-db__peek-page .ProseMirror')
+  await page.keyboard.type('Notes for the docs row')
+  await new Promise((r) => setTimeout(r, 2500))
+  await page.screenshot({ path: `${SHOTS}/db-peek-body.png` })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('.page-db__peek'))
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('.page-db__row .page-db__open')
+  await page.click('.page-db__row .page-db__open')
+  await page.waitForFunction(() =>
+    document.querySelector('.page-db__peek-page .ProseMirror')?.textContent.includes('Notes for the docs row'),
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('.page-db__peek'))
+
   // Lock: schema controls are disabled, rows still editable.
   await page.evaluate(() => [...document.querySelectorAll('.page-db__head button')][0].click())
   await page.waitForFunction(() => document.querySelector('.page-db__head button')?.textContent === 'Locked')
