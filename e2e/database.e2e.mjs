@@ -312,7 +312,9 @@ try {
   const beforeLeft = await page.$eval('.page-db__tl-bar', (e) => parseFloat(e.style.left))
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
   await page.mouse.down()
-  await page.mouse.move(before.x + before.width / 2 + 40 * 3, before.y + before.height / 2, { steps: 5 })
+  await new Promise((r) => setTimeout(r, 100))
+  await page.mouse.move(before.x + before.width / 2 + 40 * 3, before.y + before.height / 2, { steps: 15 })
+  await new Promise((r) => setTimeout(r, 100))
   await page.mouse.up()
   await new Promise((r) => setTimeout(r, 400))
   const leftOf = () => page.$eval('.page-db__tl-bar', (e) => parseFloat(e.style.left))
@@ -406,6 +408,28 @@ try {
   })
   await new Promise((r) => setTimeout(r, 300))
   await page.screenshot({ path: `${SHOTS}/db-dashboard.png` })
+
+  // In-editor blocks added in Phase 7: table of contents and template button, from the Insert block menu.
+  const insertBlock = async (label) => {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.$eval(
+      '[aria-label="Insert block"], select',
+      (sel, text) => {
+        const select = [...document.querySelectorAll('select')].find((s) =>
+          [...s.options].some((o) => o.textContent.trim() === text),
+        )
+        select.value = [...select.options].find((o) => o.textContent.trim() === text).value
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      },
+      label,
+    )
+  }
+  await insertBlock('Table of contents')
+  await page.waitForSelector('.page-toc')
+  await insertBlock('Template button')
+  await page.waitForSelector('.page-tplbtn__button')
+  await new Promise((r) => setTimeout(r, 300))
+  await page.screenshot({ path: `${SHOTS}/blocks-toc-button.png` })
   assert.deepEqual(errors, [])
   console.log('database e2e: ok')
 } catch (error) {

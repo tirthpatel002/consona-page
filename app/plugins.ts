@@ -9,6 +9,7 @@ import {
   mermaidPlugin,
   tablePlugin,
   tabsPlugin,
+  tocPlugin,
   togglePlugin,
 } from '../src/blocks'
 import { blockSelectionPlugin } from '../src/plugins/block-selection'
@@ -55,6 +56,7 @@ export const pagePlugins: readonly PagePlugin[] = [
   equationPlugin,
   mermaidPlugin,
   tabsPlugin,
+  tocPlugin,
   togglePlugin,
   cardPlugin,
   tablePlugin,
