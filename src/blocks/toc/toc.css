@@ -1,0 +1,13 @@
+.page-toc__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.page-toc__item {
+  padding: 0.15rem 0;
+  color: var(--page-fg);
+}
+.page-toc__empty {
+  margin: 0;
+  color: var(--page-muted-fg);
+}

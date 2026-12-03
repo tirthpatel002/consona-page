@@ -48,6 +48,23 @@ export function BlockView({ node, editor, getPos, updateAttributes, options }: B
             const current = getPos()
             if (typeof current === 'number') editor.chain().setNodeSelection(current).focus().run()
           },
+          docHeadings: () => {
+            const headings: { level: number; text: string }[] = []
+            editor.state.doc.descendants((node) => {
+              if (node.type.name === 'heading') {
+                const level = typeof node.attrs.level === 'number' ? node.attrs.level : 1
+                headings.push({ level, text: node.textContent })
+              }
+              return true
+            })
+            return headings
+          },
+          onDocChange: (listener) => {
+            editor.on('transaction', listener)
+            return () => {
+              editor.off('transaction', listener)
+            }
+          },
         })}
       </BlockErrorBoundary>
     )

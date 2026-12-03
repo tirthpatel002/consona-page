@@ -34,6 +34,10 @@ export interface BlockRenderContext<P> {
   readonly update: (next: P) => boolean
   /** Node-selects this block and focuses the editor (e.g. after inline editing, so ⌘Z works). */
   readonly selectBlock: () => void
+  /** Headings in the document, when the host editor can provide them (for a table of contents block). */
+  readonly docHeadings?: () => readonly DocHeading[]
+  /** Subscribes to document changes; returns an unsubscribe. */
+  readonly onDocChange?: (listener: () => void) => () => void
 }
 
 /**
@@ -72,6 +76,15 @@ export interface BlockHost {
   readonly editable: boolean
   readonly updateProps: (props: JsonObject) => void
   readonly selectBlock: () => void
+  /** Headings in the document, when the host editor can provide them (for a table of contents block). */
+  readonly docHeadings?: () => readonly DocHeading[]
+  /** Subscribes to document changes; returns an unsubscribe. */
+  readonly onDocChange?: (listener: () => void) => () => void
+}
+
+export interface DocHeading {
+  readonly level: number
+  readonly text: string
 }
 
 export type BlockValidation =

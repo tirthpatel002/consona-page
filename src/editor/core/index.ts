@@ -15,6 +15,7 @@ export type {
   BlockRenderContext,
   BlockTarget,
   BlockValidation,
+  DocHeading,
   ResolvedPropsAction,
 } from './block/types'
 export { defineBlock, formatIssues } from './block/defineBlock'

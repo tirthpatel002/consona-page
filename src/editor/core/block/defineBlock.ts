@@ -61,6 +61,8 @@ export function defineBlock<P>(definition: BlockDefinition<P>): BlockModule {
           render(props, {
             editable: host.editable,
             selectBlock: host.selectBlock,
+            ...(host.docHeadings ? { docHeadings: host.docHeadings } : {}),
+            ...(host.onDocChange ? { onDocChange: host.onDocChange } : {}),
             update: (next) => {
               const nextParsed = safeParse(schema, next)
               if (!nextParsed.success) {
