@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from 'react'
+import StarterKit from '@tiptap/starter-kit'
+import { Editor } from '@tiptap/core'
+import { EditorContent } from '@tiptap/react'
+import * as z from 'zod/mini'
+import { blockPlugin, defineBlock, type JsonObject, type PageStore } from '../../editor/core'
+import './synced.css'
+
+/** Where the shared body lives in the page store: one doc per sync id, outside any single page. */
+export const syncedKey = (syncId: string) => `synced:${syncId}`
+
+const syncedSchema = z.object({ syncId: z.string().check(z.minLength(1)) })
+
+type SyncedProps = z.infer<typeof syncedSchema>
+
+const newSyncId = () =>
+  `sync${typeof crypto === 'undefined' ? String(Date.now()) : crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
+
+/**
+ * One shared body shown in many places. Each copy is a small editor over the same stored doc; writes go
+ * through the page store, so every other copy refreshes from its subscription. Last writer wins per doc.
+ */
+function SyncedBody({
+  pages,
+  syncId,
+  editable,
+}: {
+  readonly pages: PageStore
+  readonly syncId: string
+  readonly editable: boolean
+}) {
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [failed, setFailed] = useState(false)
+  const lastWrite = useRef(0)
+  const selfWrites = useRef(0)
+  useEffect(() => {
+    let cancelled = false
+    let instance: Editor | null = null
+    void pages.get(syncedKey(syncId)).then(
+      (stored) => {
+        if (cancelled) return
+        instance = new Editor({
+          extensions: [StarterKit],
+          content: stored?.doc ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+          editable,
+          onUpdate: ({ editor: e }) => {
+            selfWrites.current += 1
+            void pages
+              .put(syncedKey(syncId), e.getJSON() as JsonObject)
+              .then((written) => {
+                lastWrite.current = written.revision
+                selfWrites.current -= 1
+              })
+              .catch(() => {
+                selfWrites.current -= 1
+              })
+          },
+        })
+        setEditor(instance)
+      },
+      () => {
+        if (!cancelled) setFailed(true)
+      },
+    )
+    return () => {
+      cancelled = true
+      instance?.destroy()
+      setEditor(null)
+    }
+  }, [pages, syncId, editable])
+  // Another copy (or another tab) wrote: pull the shared doc in, unless it is just our own echo.
+  useEffect(() => {
+    if (!pages.subscribe || !editor) return
+    return pages.subscribe((change) => {
+      if (change.id !== syncedKey(syncId) || change.revision === null) return
+      if (change.revision <= lastWrite.current || selfWrites.current > 0) return
+      void pages.get(syncedKey(syncId)).then((stored) => {
+        if (!stored || stored.revision <= lastWrite.current || editor.isDestroyed) return
+        if (JSON.stringify(stored.doc) === JSON.stringify(editor.getJSON())) {
+          lastWrite.current = stored.revision
+          return
+        }
+        lastWrite.current = stored.revision
+        editor.commands.setContent(stored.doc, { emitUpdate: false })
+      })
+    })
+  }, [pages, syncId, editor])
+  if (failed) return <p className="page-synced__problem">This synced block could not be loaded.</p>
+  return (
+    <div className="page-synced" data-sync={syncId}>
+      {editor ? <EditorContent editor={editor} /> : <p className="page-synced__loading">Loading…</p>}
+    </div>
+  )
+}
+
+export interface SyncedHost {
+  readonly pages: PageStore
+}
+
+export function createSyncedPlugin(host: SyncedHost) {
+  const block = defineBlock<SyncedProps>({
+    type: 'synced',
+    title: 'Synced block',
+    description: 'One body shared in many places',
+    keywords: ['sync', 'shared', 'mirror', 'reuse'],
+    schema: syncedSchema,
+    template: () => ({ syncId: newSyncId() }),
+    ops: { write: true, hint: 'syncId: shared body key; copies of the block stay in sync' },
+    render: (props, { editable }) => <SyncedBody pages={host.pages} syncId={props.syncId} editable={editable} />,
+  })
+  return blockPlugin(block)
+}
