@@ -86,6 +86,22 @@ export function formDef(properties: readonly Property[], options: Readonly<Recor
 
 const same = (a: JsonValue | undefined, b: JsonValue): boolean => JSON.stringify(a ?? null) === JSON.stringify(b)
 
+/** The definition as a JSON value for the view's options. Empty optional fields are left out. */
+export function formDefToJson(def: FormDef): JsonValue {
+  return {
+    questions: def.questions.map((q) => ({
+      id: q.id,
+      property: q.property,
+      ...(q.description ? { description: q.description } : {}),
+      ...(q.required ? { required: true } : {}),
+      ...(q.showIf ? { showIf: { question: q.showIf.question, equals: q.showIf.equals } } : {}),
+    })),
+    ...(def.submitLabel ? { submitLabel: def.submitLabel } : {}),
+    ...(def.submittedHeading ? { submittedHeading: def.submittedHeading } : {}),
+    ...(def.submittedBody ? { submittedBody: def.submittedBody } : {}),
+  }
+}
+
 /** Questions to show, given current answers: conditional questions wait for their condition. */
 export function visibleQuestions(
   def: FormDef,

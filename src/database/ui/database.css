@@ -1065,3 +1065,60 @@
   align-items: center;
   margin-top: 8px;
 }
+
+/* ---- form view ---- */
+.page-db__form {
+  max-width: 560px;
+  padding: 8px 0;
+}
+.page-db__form form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.page-db__form-q {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+}
+.page-db__form-q-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.page-db__form-label {
+  font-weight: 500;
+}
+.page-db__form-req {
+  color: #eb5757;
+  margin-left: 3px;
+}
+.page-db__form-multi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.page-db__form-showif {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.page-db__form-submit {
+  align-self: flex-start;
+  padding: 6px 18px;
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  background: var(--page-text);
+  color: var(--page-bg);
+  cursor: pointer;
+}
+.page-db__input--missing {
+  border-color: #eb5757;
+}
+.page-db__form-sent {
+  text-align: left;
+}
