@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import type { DatabaseEditResult, DatabaseEngine, DatabaseStep } from '../engine'
 import { resolveComputed, type ComputedResult } from '../computed'
 import type { DatabaseStore } from '../store'
@@ -35,6 +45,20 @@ let defaultHost: DatabaseHost | null = null
 export function setDefaultDatabaseHost(host: DatabaseHost | null): void {
   defaultHost = host
 }
+
+/** Props a nested database (a dashboard widget) is rendered with. */
+export interface NestedDatabaseProps {
+  readonly databaseId: string
+  readonly host?: DatabaseHost
+  readonly initialViewId?: string
+  readonly onViewChange?: (viewId: string | null) => void
+}
+
+/**
+ * The DatabaseView component, registered by its own module. Dashboard widgets render through this slot so the
+ * dashboard module never imports the view module (which would be an import cycle).
+ */
+export const nestedDatabaseView: { current: ComponentType<NestedDatabaseProps> | null } = { current: null }
 
 export function useDatabaseHost(): DatabaseHost | null {
   return useContext(HostContext) ?? defaultHost

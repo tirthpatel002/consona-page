@@ -1122,3 +1122,30 @@
 .page-db__form-sent {
   text-align: left;
 }
+
+/* ---- dashboard view ---- */
+.page-db__dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+  padding: 8px 0;
+}
+.page-db__dash-widget {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.page-db__dash-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--page-border);
+}
+.page-db__dash-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px;
+}

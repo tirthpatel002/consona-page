@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { DatabaseStep } from '../engine'
 import { QueryError, queryView } from '../query'
 import type { FilterCondition, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
-import { useDatabase, useDatabaseHost, type DatabaseHost } from './host'
+import { useDatabase, useDatabaseHost, nestedDatabaseView, DatabaseHostProvider, type DatabaseHost } from './host'
 import { RowPeek } from './peek'
 import { CellEditor } from './cells'
 import {
@@ -19,6 +19,7 @@ import { nestRows } from './nestModel'
 import { ChartView } from './chart'
 import { MapView } from './map'
 import { FormView } from './form'
+import { DashboardView } from './dashboard'
 import { CalendarView } from './calendar'
 import { TimelineView } from './timeline'
 import { BoardView, valueForGroup, GalleryView } from './cards'
@@ -38,6 +39,7 @@ export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
   'chart',
   'map',
   'form',
+  'dashboard',
 ]
 const SEARCH_FROM = 3
 const newViewId = (): string => `v${Math.random().toString(36).slice(2, 10)}`
@@ -276,7 +278,9 @@ function Loaded({
                   ? MapView
                   : view.layout === 'form'
                     ? FormView
-                    : TableView
+                    : view.layout === 'dashboard'
+                      ? DashboardView
+                      : TableView
 
   const toggle = (name: PanelName) => {
     setPanel(panel === name ? null : name)
@@ -411,7 +415,9 @@ function Loaded({
                               ? 'Chart'
                               : layout === 'map'
                                 ? 'Map'
-                                : 'Form'}
+                                : layout === 'form'
+                                  ? 'Form'
+                                  : 'Dashboard'}
               </button>
             ))}
             <span className="page-db__tab-actions">
@@ -580,7 +586,11 @@ function Loaded({
         />
       ) : null}
 
-      {peek && peekRow && peek.mode === 'full' ? null : <Body {...bodyProps} />}
+      {peek && peekRow && peek.mode === 'full' ? null : (
+        <DatabaseHostProvider host={host}>
+          <Body {...bodyProps} />
+        </DatabaseHostProvider>
+      )}
       {shownRows.length === 0 ? (
         <p className="page-db__empty">{rows.length === 0 ? 'No rows yet. Use New to add one.' : 'No rows match.'}</p>
       ) : null}
@@ -666,3 +676,6 @@ function BulkBar({
     </div>
   )
 }
+
+// Dashboard widgets render nested databases through this slot (avoids an import cycle).
+nestedDatabaseView.current = DatabaseView
