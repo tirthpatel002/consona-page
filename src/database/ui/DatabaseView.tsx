@@ -1,0 +1,485 @@
+import { useMemo, useState } from 'react'
+import type { DatabaseStep } from '../engine'
+import { QueryError, queryView } from '../query'
+import type { FilterCondition, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
+import { useDatabase, useDatabaseHost, type DatabaseHost } from './host'
+import { RowPeek } from './peek'
+import { CellEditor } from './cells'
+import { ConditionList, GroupPanel, PropertiesPanel, SettingsPanel, SortPanel, type PanelProps } from './panels'
+import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
+import { ListView, TableView, type ViewBodyProps } from './views'
+import './database.css'
+
+type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings'
+
+/** Layouts this version can draw. The others exist in the data model and arrive in later phases. */
+export const DRAWN_LAYOUTS: readonly ViewLayout[] = ['table', 'list']
+const SEARCH_FROM = 3
+const wallClock = (): number => Date.now()
+
+export function DatabaseView({
+  databaseId,
+  host: given,
+}: {
+  readonly databaseId: string
+  readonly host?: DatabaseHost
+}) {
+  const fromContext = useDatabaseHost()
+  const host = given ?? fromContext
+  if (!host) return <div className="page-db page-db--missing">No database host is set up.</div>
+  return <Loaded host={host} databaseId={databaseId} />
+}
+
+function Loaded({ host, databaseId }: { readonly host: DatabaseHost; readonly databaseId: string }) {
+  const handle = useDatabase(host, databaseId)
+  const { state } = handle
+  const [viewId, setViewId] = useState<string | null>(null)
+  const [panel, setPanel] = useState<PanelName | null>(null)
+  const [search, setSearch] = useState('')
+  const [draftFilter, setDraftFilter] = useState<FilterCondition[] | null>(null)
+  const [draftSorts, setDraftSorts] = useState<SortRule[] | null>(null)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [peek, setPeek] = useState<{ rowId: string; mode: 'side' | 'center' | 'full' } | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+
+  const selectView = (id: string | null) => {
+    setViewId(id)
+    setDraftFilter(null)
+    setDraftSorts(null)
+    setSelected(new Set())
+  }
+  const revision = state.status === 'ready' ? state.db.revision : 0
+  // The clock for date filters: fixed per stored revision so a render never reads a moving time.
+  const now = useMemo(() => (revision >= 0 ? wallClock() : 0), [revision])
+
+  if (state.status === 'loading') return <div className="page-db page-db--loading">Loading…</div>
+  if (state.status === 'missing') {
+    return (
+      <div className="page-db page-db--missing" role="alert">
+        This database no longer exists.
+      </div>
+    )
+  }
+
+  const { db, rows } = state
+  const schema = db.schema
+  const locked = schema.locked
+  const view: View = schema.views.find((v) => v.id === viewId) ?? (schema.views[0] as View)
+  const edit = (steps: readonly DatabaseStep[]) => {
+    void handle.edit(steps)
+  }
+  const panelProps: PanelProps = { schema, view, locked, edit }
+  const effective: View = {
+    ...view,
+    ...(draftFilter ? { filter: conditionsToFilter(draftFilter) } : {}),
+    ...(draftSorts ? { sorts: draftSorts } : {}),
+  }
+  let result: ReturnType<typeof queryView>
+  let queryProblem: string | null = null
+  try {
+    result = queryView(schema, searchRows(schema, rows, search), effective, { now })
+  } catch (error) {
+    queryProblem = error instanceof QueryError ? error.message : 'This view could not be shown.'
+    result = queryView(schema, [], { ...effective, filter: null, group: null, subGroup: null }, { now })
+  }
+  const columns = columnsFor(schema, view)
+  const shownRows = result.rows
+  const flat = flatConditions(view.filter)
+  const filterConditions = draftFilter ?? flat ?? []
+  const filterCount = (draftFilter ?? flat)?.length ?? 1
+  const dirtyFilter = draftFilter !== null
+  const peekRow = peek ? rows.find((r) => r.id === peek.rowId) : undefined
+
+  const bodyProps: ViewBodyProps = {
+    schema,
+    view,
+    rows: shownRows,
+    groups: result.groups,
+    columns,
+    calculations: result.calculations,
+    locked,
+    now,
+    selected,
+    onSelect: (id, on) => {
+      const next = new Set(selected)
+      if (on) next.add(id)
+      else next.delete(id)
+      setSelected(next)
+    },
+    onOpen: (id) => {
+      if (view.openPagesIn === 'full' && host.openRowPage) host.openRowPage(databaseId, id)
+      else setPeek({ rowId: id, mode: view.openPagesIn })
+    },
+    onDelete: (id) => {
+      edit([{ op: 'deleteRow', id }])
+    },
+    onCell: (rowId, property, value) => {
+      edit([{ op: 'updateRow', id: rowId, values: { [property.id]: value } }])
+    },
+    onColumns: (cols) => {
+      edit([{ op: 'updateView', id: view.id, changes: { columns: cols } }])
+    },
+    onCalc: (propertyId, fn) => {
+      edit([{ op: 'updateView', id: view.id, changes: { calculations: { ...view.calculations, [propertyId]: fn } } }])
+    },
+    onAddRow: () => {
+      edit([{ op: 'addRow' }])
+    },
+  }
+  const Body = view.layout === 'list' ? ListView : TableView
+
+  const toggle = (name: PanelName) => {
+    setPanel(panel === name ? null : name)
+  }
+  const tab = (label: string, name: PanelName, badge?: number) => (
+    <button
+      type="button"
+      className={`page-db__btn${panel === name ? ' is-active' : ''}`}
+      aria-expanded={panel === name}
+      onClick={() => {
+        toggle(name)
+      }}
+    >
+      {label}
+      {badge ? <span className="page-db__badge">{badge}</span> : null}
+    </button>
+  )
+
+  return (
+    <div className="page-db" data-database={databaseId} data-layout={view.layout}>
+      <div className="page-db__head">
+        <input
+          className="page-db__title"
+          aria-label="Database title"
+          placeholder="Untitled database"
+          defaultValue={schema.title}
+          key={`t:${String(db.revision)}`}
+          disabled={locked}
+          onBlur={(e) => {
+            if (e.currentTarget.value !== schema.title) edit([{ op: 'setTitle', title: e.currentTarget.value }])
+          }}
+        />
+        <button
+          type="button"
+          className={`page-db__btn${locked ? ' is-active' : ''}`}
+          aria-pressed={locked}
+          onClick={() => {
+            edit([{ op: 'lock', locked: !locked }])
+          }}
+        >
+          {locked ? 'Locked' : 'Lock'}
+        </button>
+      </div>
+
+      <div className="page-db__tabs" role="tablist" aria-label="Views">
+        {schema.views.map((v, i) =>
+          renaming === v.id ? (
+            <input
+              key={v.id}
+              className="page-db__input page-db__tab-input"
+              aria-label="View name"
+              defaultValue={v.name}
+              autoFocus
+              onBlur={(e) => {
+                const name = e.currentTarget.value.trim()
+                setRenaming(null)
+                if (name && name !== v.name) edit([{ op: 'updateView', id: v.id, changes: { name } }])
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') {
+                  e.currentTarget.value = v.name
+                  e.currentTarget.blur()
+                }
+              }}
+            />
+          ) : (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={v.id === view.id}
+              className={`page-db__tab${v.id === view.id ? ' is-active' : ''}`}
+              onClick={() => {
+                selectView(v.id)
+              }}
+              onDoubleClick={() => {
+                if (!locked) setRenaming(v.id)
+              }}
+              onKeyDown={(e) => {
+                if (locked || !e.altKey) return
+                if (e.key === 'ArrowLeft' && i > 0) edit([{ op: 'reorderView', id: v.id, toIndex: i - 1 }])
+                if (e.key === 'ArrowRight' && i < schema.views.length - 1)
+                  edit([{ op: 'reorderView', id: v.id, toIndex: i + 1 }])
+              }}
+            >
+              {v.name}
+            </button>
+          ),
+        )}
+        {locked ? null : (
+          <>
+            {DRAWN_LAYOUTS.map((layout) => (
+              <button
+                key={layout}
+                type="button"
+                className="page-db__tab page-db__tab--add"
+                aria-label={`Add ${layout} view`}
+                onClick={() => {
+                  edit([{ op: 'addView', layout }])
+                }}
+              >
+                + {layout === 'table' ? 'Table' : 'List'}
+              </button>
+            ))}
+            <span className="page-db__tab-actions">
+              <button
+                type="button"
+                className="page-db__link-btn"
+                onClick={() => {
+                  edit([{ op: 'duplicateView', id: view.id }])
+                }}
+              >
+                Duplicate view
+              </button>
+              <button
+                type="button"
+                className="page-db__link-btn"
+                disabled={schema.views.length < 2}
+                onClick={() => {
+                  edit([{ op: 'removeView', id: view.id }])
+                  selectView(null)
+                }}
+              >
+                Delete view
+              </button>
+            </span>
+          </>
+        )}
+      </div>
+
+      <div className="page-db__toolbar" role="toolbar" aria-label="Database tools">
+        {tab('Filter', 'filter', dirtyFilter || view.filter ? filterCount : 0)}
+        {tab('Sort', 'sort', (draftSorts ?? view.sorts).length)}
+        {tab('Group', 'group')}
+        {tab('Properties', 'props')}
+        {tab('View settings', 'settings')}
+        {rows.length >= SEARCH_FROM ? (
+          <input
+            className="page-db__search"
+            type="search"
+            aria-label="Search rows"
+            placeholder="Search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.currentTarget.value)
+            }}
+          />
+        ) : null}
+        <button
+          type="button"
+          className="page-db__btn page-db__btn--primary"
+          onClick={() => {
+            edit([{ op: 'addRow' }])
+          }}
+        >
+          New
+        </button>
+      </div>
+
+      {panel ? (
+        <div className="page-db__panel" role="region" aria-label={`${panel} settings`}>
+          {panel === 'filter' ? (
+            <>
+              {flat === null && draftFilter === null ? (
+                <p className="page-db__muted">
+                  This view has a nested filter. Edit it from the engine, or replace it by adding conditions here.
+                </p>
+              ) : null}
+              <ConditionList
+                schema={schema}
+                conditions={filterConditions}
+                addLabel="Add filter"
+                onChange={setDraftFilter}
+              />
+              {dirtyFilter ? (
+                <div className="page-db__actions">
+                  <button
+                    type="button"
+                    className="page-db__btn"
+                    disabled={locked}
+                    title={locked ? 'Unlock the database to save for everyone' : undefined}
+                    onClick={() => {
+                      edit([
+                        { op: 'updateView', id: view.id, changes: { filter: conditionsToFilter(filterConditions) } },
+                      ])
+                      setDraftFilter(null)
+                    }}
+                  >
+                    Save for everyone
+                  </button>
+                  <button
+                    type="button"
+                    className="page-db__btn"
+                    onClick={() => {
+                      setDraftFilter(null)
+                    }}
+                  >
+                    Reset
+                  </button>
+                  <span className="page-db__muted">Only you see this filter until you save it.</span>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+          {panel === 'sort' ? (
+            <>
+              <SortPanel schema={schema} sorts={draftSorts ?? view.sorts} onChange={setDraftSorts} />
+              {draftSorts ? (
+                <div className="page-db__actions">
+                  <button
+                    type="button"
+                    className="page-db__btn"
+                    disabled={locked}
+                    onClick={() => {
+                      edit([{ op: 'updateView', id: view.id, changes: { sorts: draftSorts } }])
+                      setDraftSorts(null)
+                    }}
+                  >
+                    Save for everyone
+                  </button>
+                  <button
+                    type="button"
+                    className="page-db__btn"
+                    onClick={() => {
+                      setDraftSorts(null)
+                    }}
+                  >
+                    Reset
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+          {panel === 'group' ? <GroupPanel {...panelProps} /> : null}
+          {panel === 'props' ? <PropertiesPanel {...panelProps} /> : null}
+          {panel === 'settings' ? <SettingsPanel {...panelProps} /> : null}
+        </div>
+      ) : null}
+
+      {handle.error ? (
+        <div className="page-db__notice" role="alert">
+          {handle.error}
+          <button type="button" className="page-db__link-btn" onClick={handle.clearError}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      {queryProblem ? (
+        <div className="page-db__notice" role="alert">
+          {queryProblem}
+        </div>
+      ) : null}
+
+      {selected.size > 0 ? (
+        <BulkBar
+          count={selected.size}
+          properties={schema.properties}
+          onClear={() => {
+            setSelected(new Set())
+          }}
+          onDelete={() => {
+            edit([{ op: 'bulkDelete', ids: [...selected] }])
+            setSelected(new Set())
+          }}
+          onSet={(property, value) => {
+            edit([{ op: 'bulkUpdate', ids: [...selected], values: { [property.id]: value } }])
+          }}
+        />
+      ) : null}
+
+      {peek && peekRow && peek.mode === 'full' ? null : <Body {...bodyProps} />}
+      {shownRows.length === 0 ? (
+        <p className="page-db__empty">{rows.length === 0 ? 'No rows yet. Use New to add one.' : 'No rows match.'}</p>
+      ) : null}
+      <p className="page-db__count" aria-live="polite">
+        {shownRows.length === rows.length
+          ? `${String(rows.length)} rows`
+          : `${String(shownRows.length)} of ${String(rows.length)} rows`}
+      </p>
+
+      {peek && peekRow ? (
+        <RowPeek
+          mode={peek.mode}
+          row={peekRow}
+          properties={schema.properties}
+          body={host.renderRowPage?.(databaseId, peekRow.id)}
+          onCell={(property, value) => {
+            edit([{ op: 'updateRow', id: peekRow.id, values: { [property.id]: value } }])
+          }}
+          onMode={(mode) => {
+            setPeek({ rowId: peekRow.id, mode })
+          }}
+          onClose={() => {
+            setPeek(null)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function BulkBar({
+  count,
+  properties,
+  onClear,
+  onDelete,
+  onSet,
+}: {
+  readonly count: number
+  readonly properties: readonly Property[]
+  readonly onClear: () => void
+  readonly onDelete: () => void
+  readonly onSet: (property: Property, value: unknown) => void
+}) {
+  const editable = useMemo(
+    () =>
+      properties.filter(
+        (p) =>
+          p.type !== 'title' && p.type !== 'created_time' && p.type !== 'last_edited_time' && p.type !== 'unique_id',
+      ),
+    [properties],
+  )
+  const [id, setId] = useState(editable[0]?.id ?? '')
+  const property = editable.find((p) => p.id === id)
+  const blank: StoredRow = { id: '', databaseId: '', values: {}, revision: 0, seq: 0, createdAt: 0, updatedAt: 0 }
+  return (
+    <div className="page-db__bulk" role="region" aria-label="Selected rows">
+      <span>{count} selected</span>
+      {property ? (
+        <>
+          <select
+            aria-label="Property to set"
+            value={id}
+            onChange={(e) => {
+              setId(e.currentTarget.value)
+            }}
+          >
+            {editable.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <CellEditor key={id} property={property} row={blank} onCommit={(v) => onSet(property, v)} />
+        </>
+      ) : null}
+      <button type="button" className="page-db__btn" onClick={onDelete}>
+        Delete
+      </button>
+      <button type="button" className="page-db__btn" onClick={onClear}>
+        Clear
+      </button>
+    </div>
+  )
+}

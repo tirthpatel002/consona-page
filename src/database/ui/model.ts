@@ -1,0 +1,208 @@
+import { cellValue, matchesFilter } from '../query'
+import { valueToText } from '../schema'
+import type {
+  Color,
+  DatabaseSchema,
+  FilterCondition,
+  FilterNode,
+  NumberFormat,
+  Property,
+  StoredRow,
+  View,
+  ViewColumn,
+} from '../types'
+
+export const DEFAULT_COLUMN_WIDTH = 180
+export const MIN_COLUMN_WIDTH = 60
+export const MAX_COLUMN_WIDTH = 800
+
+export interface ColumnState {
+  readonly property: Property
+  readonly visible: boolean
+  readonly width: number
+}
+
+/** Columns in view order: listed ones first, then properties the view does not mention (visible). The title is always visible. */
+export function columnsFor(schema: DatabaseSchema, view: View): ColumnState[] {
+  const byId = new Map(schema.properties.map((p) => [p.id, p]))
+  const seen = new Set<string>()
+  const out: ColumnState[] = []
+  for (const c of view.columns) {
+    const property = byId.get(c.property)
+    if (!property || seen.has(c.property)) continue
+    seen.add(c.property)
+    out.push({
+      property,
+      visible: property.type === 'title' ? true : c.visible,
+      width: clampWidth(c.width ?? DEFAULT_COLUMN_WIDTH),
+    })
+  }
+  for (const property of schema.properties) {
+    if (!seen.has(property.id)) out.push({ property, visible: true, width: DEFAULT_COLUMN_WIDTH })
+  }
+  // The title leads when the view does not say otherwise.
+  const titleAt = out.findIndex((c) => c.property.type === 'title')
+  if (titleAt > 0 && !view.columns.some((c) => c.property === out[titleAt]?.property.id)) {
+    const [title] = out.splice(titleAt, 1)
+    if (title) out.unshift(title)
+  }
+  return out
+}
+
+export const clampWidth = (width: number): number =>
+  Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(width)))
+
+const toViewColumns = (cols: readonly ColumnState[]): ViewColumn[] =>
+  cols.map((c) => ({ property: c.property.id, visible: c.visible, width: c.width }))
+
+export function setColumnWidth(cols: readonly ColumnState[], id: string, width: number): ViewColumn[] {
+  return toViewColumns(cols.map((c) => (c.property.id === id ? { ...c, width: clampWidth(width) } : c)))
+}
+
+export function setColumnVisible(cols: readonly ColumnState[], id: string, visible: boolean): ViewColumn[] {
+  return toViewColumns(cols.map((c) => (c.property.id === id && c.property.type !== 'title' ? { ...c, visible } : c)))
+}
+
+export function moveColumn(cols: readonly ColumnState[], id: string, toIndex: number): ViewColumn[] {
+  const next = [...cols]
+  const from = next.findIndex((c) => c.property.id === id)
+  if (from < 0) return toViewColumns(cols)
+  const [moved] = next.splice(from, 1)
+  if (moved) next.splice(Math.min(Math.max(toIndex, 0), next.length), 0, moved)
+  return toViewColumns(next)
+}
+
+// ---- search -------------------------------------------------------------------------------------------------
+
+/** Rows whose visible text contains every word of `term` (case-insensitive). */
+export function searchRows(schema: DatabaseSchema, rows: readonly StoredRow[], term: string): StoredRow[] {
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return [...rows]
+  return rows.filter((row) => {
+    const hay = schema.properties
+      .map((p) => valueToText(p, cellValue(p, row)))
+      .join('\n')
+      .toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}
+
+// ---- conditional color --------------------------------------------------------------------------------------
+
+export interface RowColors {
+  readonly row: Color | null
+  readonly cells: Readonly<Record<string, Color>>
+}
+
+/** Later rules win over earlier ones, so a rule listed last can override. */
+export function colorsFor(schema: DatabaseSchema, view: View, row: StoredRow, now: number): RowColors {
+  let rowColor: Color | null = null
+  const cells: Record<string, Color> = {}
+  for (const rule of view.colors) {
+    let matches: boolean
+    try {
+      matches = matchesFilter(schema, rule.filter, row, { now })
+    } catch {
+      matches = false
+    }
+    if (!matches) continue
+    if (rule.target === 'row') rowColor = rule.color
+    else cells[rule.target.property] = rule.color
+  }
+  return { row: rowColor, cells }
+}
+
+// ---- quick filters ------------------------------------------------------------------------------------------
+
+const isCondition = (node: FilterNode): node is FilterCondition => 'property' in node
+
+/** The flat list of conditions a view filter holds when it is a single AND of conditions (what the filter panel edits). */
+export function flatConditions(filter: FilterNode | null): FilterCondition[] | null {
+  if (!filter) return []
+  if (isCondition(filter)) return [filter]
+  if ('and' in filter && filter.and.every(isCondition)) return [...(filter.and as FilterCondition[])]
+  return null
+}
+
+export const conditionsToFilter = (conditions: readonly FilterCondition[]): FilterNode | null =>
+  conditions.length === 0 ? null : { and: conditions }
+
+const NO_VALUE_OPS = new Set([
+  'is_empty',
+  'is_not_empty',
+  'past_week',
+  'past_month',
+  'past_year',
+  'this_week',
+  'next_week',
+  'next_month',
+  'next_year',
+])
+export const opNeedsValue = (op: string): boolean => !NO_VALUE_OPS.has(op)
+
+export const OP_LABELS: Readonly<Record<string, string>> = {
+  equals: 'is',
+  not_equals: 'is not',
+  contains: 'contains',
+  not_contains: 'does not contain',
+  starts_with: 'starts with',
+  ends_with: 'ends with',
+  is_empty: 'is empty',
+  is_not_empty: 'is not empty',
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+  before: 'is before',
+  after: 'is after',
+  on_or_before: 'is on or before',
+  on_or_after: 'is on or after',
+  past_week: 'is in the past week',
+  past_month: 'is in the past month',
+  past_year: 'is in the past year',
+  this_week: 'is this week',
+  next_week: 'is next week',
+  next_month: 'is next month',
+  next_year: 'is next year',
+  in_group: 'is in group',
+  not_in_group: 'is not in group',
+}
+
+// ---- display ------------------------------------------------------------------------------------------------
+
+const SYMBOL: Partial<Record<NumberFormat, string>> = {
+  dollar: '$',
+  euro: '€',
+  pound: '£',
+  yen: '¥',
+  rupee: '₹',
+}
+
+/** Text for a number cell with the property's format. */
+export function formatNumber(value: number, property: Property): string {
+  if (property.type !== 'number') return String(value)
+  const { format } = property.config
+  const n = value
+  const body = (x: number) => (Number.isInteger(x) ? String(x) : String(Math.round(x * 1e6) / 1e6))
+  if (format === 'percent') return `${body(n)}%`
+  if (format === 'number_with_commas') return n.toLocaleString('en-US', { maximumFractionDigits: 6 })
+  const symbol = SYMBOL[format]
+  if (symbol) return `${symbol}${n.toLocaleString('en-US', { maximumFractionDigits: 6 })}`
+  return body(n)
+}
+
+/** Share of a number toward its bar or ring, 0 to 1. The property's divide-by value is the full mark. */
+export function progressOf(value: number, property: Property): number {
+  if (property.type !== 'number') return 0
+  const full = property.config.divideBy > 0 ? property.config.divideBy : 100
+  return Math.min(1, Math.max(0, value / full))
+}
+
+export function displayText(property: Property, row: StoredRow): string {
+  const value = cellValue(property, row)
+  if (property.type === 'number' && typeof value === 'number') return formatNumber(value, property)
+  if (property.type === 'created_time' || property.type === 'last_edited_time') {
+    return new Date(String(value)).toISOString().slice(0, 16).replace('T', ' ')
+  }
+  return valueToText(property, value)
+}

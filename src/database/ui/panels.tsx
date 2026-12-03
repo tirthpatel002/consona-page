@@ -1,0 +1,732 @@
+import { useState } from 'react'
+import { calculationsFor, filterOps } from '../query'
+import { propertyType } from '../properties'
+import type { DatabaseStep } from '../engine'
+import {
+  COLORS,
+  PROPERTY_TYPES,
+  type Color,
+  type DatabaseSchema,
+  type FilterCondition,
+  type Property,
+  type PropertyType,
+  type SelectOption,
+  type SortRule,
+  type View,
+} from '../types'
+import { OP_LABELS, columnsFor, moveColumn, opNeedsValue, setColumnVisible } from './model'
+
+export interface PanelProps {
+  readonly schema: DatabaseSchema
+  readonly view: View
+  /** Locked databases refuse schema and view edits. */
+  readonly locked: boolean
+  readonly edit: (steps: readonly DatabaseStep[]) => void
+}
+
+const typeLabel = (t: PropertyType) => propertyType(t).label
+
+// ---- conditions (shared by filters and color rules) ------------------------------------------------------------
+
+function defaultValue(property: Property): FilterCondition['value'] {
+  switch (property.type) {
+    case 'number':
+    case 'unique_id':
+      return 0
+    case 'checkbox':
+      return true
+    case 'select':
+    case 'multi_select':
+    case 'status':
+      return property.config.options[0]?.id ?? ''
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time':
+      return new Date().toISOString().slice(0, 10)
+    default:
+      return ''
+  }
+}
+
+export function newCondition(property: Property): FilterCondition {
+  const op = filterOps(property.type)[0] ?? 'equals'
+  return opNeedsValue(op) ? { property: property.id, op, value: defaultValue(property) } : { property: property.id, op }
+}
+
+function ValueInput({
+  property,
+  condition,
+  onChange,
+}: {
+  readonly property: Property
+  readonly condition: FilterCondition
+  readonly onChange: (value: FilterCondition['value']) => void
+}) {
+  const value = condition.value
+  if (condition.op === 'in_group' || condition.op === 'not_in_group') {
+    const groups = property.type === 'status' ? property.config.groups : []
+    return (
+      <select
+        aria-label="Group"
+        value={String(value ?? '')}
+        onChange={(e) => {
+          onChange(e.currentTarget.value)
+        }}
+      >
+        {groups.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+    )
+  }
+  switch (property.type) {
+    case 'select':
+    case 'multi_select':
+    case 'status':
+      return (
+        <select
+          aria-label="Value"
+          value={String(value ?? '')}
+          onChange={(e) => {
+            onChange(e.currentTarget.value)
+          }}
+        >
+          {property.config.options.map((o: SelectOption) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      )
+    case 'checkbox':
+      return (
+        <select
+          aria-label="Value"
+          value={value === false ? 'false' : 'true'}
+          onChange={(e) => {
+            onChange(e.currentTarget.value === 'true')
+          }}
+        >
+          <option value="true">Checked</option>
+          <option value="false">Unchecked</option>
+        </select>
+      )
+    case 'number':
+    case 'unique_id':
+      return (
+        <input
+          aria-label="Value"
+          type="number"
+          value={typeof value === 'number' ? value : ''}
+          onChange={(e) => {
+            onChange(e.currentTarget.value === '' ? 0 : Number(e.currentTarget.value))
+          }}
+        />
+      )
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time':
+      return (
+        <input
+          aria-label="Value"
+          type="date"
+          value={typeof value === 'string' ? value.slice(0, 10) : ''}
+          onChange={(e) => {
+            if (e.currentTarget.value) onChange(e.currentTarget.value)
+          }}
+        />
+      )
+    default:
+      return (
+        <input
+          aria-label="Value"
+          type="text"
+          value={typeof value === 'string' ? value : ''}
+          onChange={(e) => {
+            onChange(e.currentTarget.value)
+          }}
+        />
+      )
+  }
+}
+
+export function ConditionList({
+  schema,
+  conditions,
+  onChange,
+  addLabel,
+}: {
+  readonly schema: DatabaseSchema
+  readonly conditions: readonly FilterCondition[]
+  readonly onChange: (next: FilterCondition[]) => void
+  readonly addLabel: string
+}) {
+  const filterable = schema.properties
+  const set = (i: number, next: FilterCondition) => {
+    onChange(conditions.map((c, j) => (j === i ? next : c)))
+  }
+  return (
+    <div className="page-db__conditions">
+      {conditions.map((c, i) => {
+        const property = schema.properties.find((p) => p.id === c.property)
+        if (!property) return null
+        return (
+          <div key={i} className="page-db__condition">
+            <select
+              aria-label="Property"
+              value={c.property}
+              onChange={(e) => {
+                const next = schema.properties.find((p) => p.id === e.currentTarget.value)
+                if (next) set(i, newCondition(next))
+              }}
+            >
+              {filterable.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Operator"
+              value={c.op}
+              onChange={(e) => {
+                const op = e.currentTarget.value
+                set(
+                  i,
+                  opNeedsValue(op)
+                    ? { property: c.property, op, value: c.value ?? defaultValue(property) }
+                    : { property: c.property, op },
+                )
+              }}
+            >
+              {filterOps(property.type).map((op) => (
+                <option key={op} value={op}>
+                  {OP_LABELS[op] ?? op}
+                </option>
+              ))}
+            </select>
+            {opNeedsValue(c.op) ? (
+              <ValueInput
+                property={property}
+                condition={c}
+                onChange={(value) => {
+                  set(i, { ...c, value })
+                }}
+              />
+            ) : null}
+            <button
+              type="button"
+              className="page-db__icon-btn"
+              aria-label="Remove condition"
+              onClick={() => {
+                onChange(conditions.filter((_, j) => j !== i))
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        className="page-db__link-btn"
+        onClick={() => {
+          const first = schema.properties[0]
+          if (first) onChange([...conditions, newCondition(first)])
+        }}
+      >
+        + {addLabel}
+      </button>
+    </div>
+  )
+}
+
+// ---- sort -----------------------------------------------------------------------------------------------------
+
+export function SortPanel({
+  schema,
+  sorts,
+  onChange,
+}: {
+  readonly schema: DatabaseSchema
+  readonly sorts: readonly SortRule[]
+  readonly onChange: (next: SortRule[]) => void
+}) {
+  return (
+    <div className="page-db__conditions">
+      {sorts.map((s, i) => (
+        <div key={i} className="page-db__condition">
+          <select
+            aria-label="Sort property"
+            value={s.property}
+            onChange={(e) => {
+              onChange(sorts.map((x, j) => (j === i ? { ...x, property: e.currentTarget.value } : x)))
+            }}
+          >
+            {schema.properties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Sort direction"
+            value={s.direction}
+            onChange={(e) => {
+              onChange(
+                sorts.map((x, j) => (j === i ? { ...x, direction: e.currentTarget.value as 'asc' | 'desc' } : x)),
+              )
+            }}
+          >
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+          <button
+            type="button"
+            className="page-db__icon-btn"
+            aria-label="Move sort up"
+            disabled={i === 0}
+            onClick={() => {
+              const next = [...sorts]
+              const [m] = next.splice(i, 1)
+              if (m) next.splice(i - 1, 0, m)
+              onChange(next)
+            }}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="page-db__icon-btn"
+            aria-label="Remove sort"
+            onClick={() => {
+              onChange(sorts.filter((_, j) => j !== i))
+            }}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="page-db__link-btn"
+        onClick={() => {
+          const used = new Set(sorts.map((s) => s.property))
+          const next = schema.properties.find((p) => !used.has(p.id)) ?? schema.properties[0]
+          if (next) onChange([...sorts, { property: next.id, direction: 'asc' }])
+        }}
+      >
+        + Add sort
+      </button>
+    </div>
+  )
+}
+
+// ---- group ----------------------------------------------------------------------------------------------------
+
+export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
+  const rule = view.group
+  const groupable = schema.properties.filter((p) => p.type !== 'files')
+  return (
+    <div className="page-db__conditions">
+      <label className="page-db__field">
+        <span>Group by</span>
+        <select
+          aria-label="Group by"
+          disabled={locked}
+          value={rule?.property ?? ''}
+          onChange={(e) => {
+            const property = e.currentTarget.value
+            edit([
+              {
+                op: 'updateView',
+                id: view.id,
+                changes: {
+                  group: property ? { property, hideEmpty: rule?.hideEmpty ?? false, order: [], hidden: [] } : null,
+                },
+              },
+            ])
+          }}
+        >
+          <option value="">None</option>
+          {groupable.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {rule ? (
+        <label className="page-db__field">
+          <span>Hide empty groups</span>
+          <input
+            type="checkbox"
+            disabled={locked}
+            checked={rule.hideEmpty}
+            onChange={(e) => {
+              edit([
+                { op: 'updateView', id: view.id, changes: { group: { ...rule, hideEmpty: e.currentTarget.checked } } },
+              ])
+            }}
+          />
+        </label>
+      ) : null}
+      {rule && schema.properties.find((p) => p.id === rule.property)?.type === 'date' ? (
+        <label className="page-db__field">
+          <span>Date by</span>
+          <select
+            aria-label="Group dates by"
+            disabled={locked}
+            value={rule.by ?? 'month'}
+            onChange={(e) => {
+              edit([
+                {
+                  op: 'updateView',
+                  id: view.id,
+                  changes: { group: { ...rule, by: e.currentTarget.value as 'day' | 'week' | 'month' | 'year' } },
+                },
+              ])
+            }}
+          >
+            {(['day', 'week', 'month', 'year'] as const).map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+    </div>
+  )
+}
+
+// ---- properties -----------------------------------------------------------------------------------------------
+
+const NEXT_COLOR: readonly Color[] = COLORS.filter((c) => c !== 'default')
+
+export function PropertiesPanel({ schema, view, locked, edit }: PanelProps) {
+  const cols = columnsFor(schema, view)
+  const [name, setName] = useState('')
+  const [type, setType] = useState<PropertyType>('text')
+  const [option, setOption] = useState<Record<string, string>>({})
+  const addable = PROPERTY_TYPES.filter((t) => t !== 'title')
+  const changeView = (columns: ReturnType<typeof moveColumn>) => {
+    edit([{ op: 'updateView', id: view.id, changes: { columns } }])
+  }
+  return (
+    <div className="page-db__props">
+      {cols.map((c, i) => {
+        const p = c.property
+        const options =
+          p.type === 'select' || p.type === 'multi_select' || p.type === 'status' ? p.config.options : null
+        return (
+          <div key={p.id} className="page-db__prop" data-prop={p.name}>
+            <div className="page-db__prop-row">
+              <input
+                type="checkbox"
+                aria-label={`Show ${p.name}`}
+                checked={c.visible}
+                disabled={locked || p.type === 'title'}
+                onChange={(e) => {
+                  changeView(setColumnVisible(cols, p.id, e.currentTarget.checked))
+                }}
+              />
+              <input
+                className="page-db__input"
+                aria-label={`Rename ${p.name}`}
+                defaultValue={p.name}
+                disabled={locked}
+                onBlur={(e) => {
+                  const next = e.currentTarget.value.trim()
+                  if (next && next !== p.name) edit([{ op: 'renameProperty', id: p.id, name: next }])
+                  else e.currentTarget.value = p.name
+                }}
+              />
+              {p.type === 'title' ? (
+                <span className="page-db__muted">Title</span>
+              ) : (
+                <select
+                  aria-label={`Type of ${p.name}`}
+                  disabled={locked}
+                  value={p.type}
+                  onChange={(e) => {
+                    edit([{ op: 'changePropertyType', id: p.id, type: e.currentTarget.value as PropertyType }])
+                  }}
+                >
+                  {addable.map((t) => (
+                    <option key={t} value={t}>
+                      {typeLabel(t)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                className="page-db__icon-btn"
+                aria-label={`Move ${p.name} up`}
+                disabled={locked || i === 0}
+                onClick={() => {
+                  changeView(moveColumn(cols, p.id, i - 1))
+                }}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="page-db__icon-btn"
+                aria-label={`Move ${p.name} down`}
+                disabled={locked || i === cols.length - 1}
+                onClick={() => {
+                  changeView(moveColumn(cols, p.id, i + 1))
+                }}
+              >
+                ↓
+              </button>
+              {p.type === 'title' ? null : (
+                <button
+                  type="button"
+                  className="page-db__icon-btn"
+                  aria-label={`Delete ${p.name}`}
+                  disabled={locked}
+                  onClick={() => {
+                    edit([{ op: 'removeProperty', id: p.id }])
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            {options ? (
+              <div className="page-db__prop-options">
+                {options.map((o) => (
+                  <span key={o.id} className={`page-db__chip page-db__chip--${o.color}`}>
+                    {o.name}
+                  </span>
+                ))}
+                <input
+                  className="page-db__input page-db__input--add"
+                  aria-label={`Add option to ${p.name}`}
+                  placeholder="New option"
+                  disabled={locked}
+                  value={option[p.id] ?? ''}
+                  onChange={(e) => {
+                    setOption({ ...option, [p.id]: e.currentTarget.value })
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    const text = (option[p.id] ?? '').trim()
+                    if (!text) return
+                    const id = `o${Math.random().toString(36).slice(2, 10)}`
+                    const color = NEXT_COLOR[options.length % NEXT_COLOR.length] ?? 'gray'
+                    const next = [...options, { id, name: text, color }]
+                    const extra = p.type === 'status' ? { groups: p.config.groups } : {}
+                    edit([{ op: 'setPropertyConfig', id: p.id, config: { ...p.config, ...extra, options: next } }])
+                    setOption({ ...option, [p.id]: '' })
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+      <form
+        className="page-db__prop-add"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const trimmed = name.trim()
+          if (!trimmed) return
+          edit([{ op: 'addProperty', name: trimmed, type }])
+          setName('')
+        }}
+      >
+        <input
+          className="page-db__input"
+          aria-label="New property name"
+          placeholder="New property"
+          disabled={locked}
+          value={name}
+          onChange={(e) => {
+            setName(e.currentTarget.value)
+          }}
+        />
+        <select
+          aria-label="New property type"
+          disabled={locked}
+          value={type}
+          onChange={(e) => {
+            setType(e.currentTarget.value as PropertyType)
+          }}
+        >
+          {addable.map((t) => (
+            <option key={t} value={t}>
+              {typeLabel(t)}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="page-db__btn" disabled={locked || name.trim() === ''}>
+          Add
+        </button>
+      </form>
+    </div>
+  )
+}
+
+// ---- view settings and colors -----------------------------------------------------------------------------------
+
+export function SettingsPanel({ schema, view, locked, edit }: PanelProps) {
+  const set = (changes: Partial<View>) => {
+    edit([{ op: 'updateView', id: view.id, changes }])
+  }
+  const rules = view.colors
+  return (
+    <div className="page-db__conditions">
+      <label className="page-db__field">
+        <span>Open pages in</span>
+        <select
+          aria-label="Open pages in"
+          disabled={locked}
+          value={view.openPagesIn}
+          onChange={(e) => {
+            set({ openPagesIn: e.currentTarget.value as View['openPagesIn'] })
+          }}
+        >
+          <option value="side">Side peek</option>
+          <option value="center">Center peek</option>
+          <option value="full">Full page</option>
+        </select>
+      </label>
+      <label className="page-db__field">
+        <span>Wrap cells</span>
+        <input
+          type="checkbox"
+          disabled={locked}
+          checked={view.wrapCells}
+          onChange={(e) => {
+            set({ wrapCells: e.currentTarget.checked })
+          }}
+        />
+      </label>
+      <label className="page-db__field">
+        <span>Vertical lines</span>
+        <input
+          type="checkbox"
+          disabled={locked}
+          checked={view.showVerticalLines}
+          onChange={(e) => {
+            set({ showVerticalLines: e.currentTarget.checked })
+          }}
+        />
+      </label>
+      {view.layout === 'table' ? (
+        <label className="page-db__field">
+          <span>Freeze columns</span>
+          <input
+            type="number"
+            min={0}
+            max={Math.max(0, schema.properties.length - 1)}
+            aria-label="Freeze columns"
+            disabled={locked}
+            value={view.frozenColumns}
+            onChange={(e) => {
+              set({ frozenColumns: Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)) })
+            }}
+          />
+        </label>
+      ) : null}
+      <div className="page-db__section">Conditional color</div>
+      {rules.map((r) => {
+        const single: FilterCondition | null = 'property' in r.filter ? r.filter : null
+        return (
+          <div key={r.id} className="page-db__color-rule">
+            {single ? (
+              <ConditionList
+                schema={schema}
+                conditions={[single]}
+                addLabel=""
+                onChange={(next) => {
+                  const [c] = next
+                  if (c) set({ colors: rules.map((x) => (x.id === r.id ? { ...x, filter: c } : x)) })
+                }}
+              />
+            ) : null}
+            <div className="page-db__condition">
+              <select
+                aria-label="Color"
+                disabled={locked}
+                value={r.color}
+                onChange={(e) => {
+                  set({
+                    colors: rules.map((x) => (x.id === r.id ? { ...x, color: e.currentTarget.value as Color } : x)),
+                  })
+                }}
+              >
+                {COLORS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Color target"
+                disabled={locked}
+                value={r.target === 'row' ? 'row' : r.target.property}
+                onChange={(e) => {
+                  const v = e.currentTarget.value
+                  set({
+                    colors: rules.map((x) =>
+                      x.id === r.id ? { ...x, target: v === 'row' ? 'row' : { property: v } } : x,
+                    ),
+                  })
+                }}
+              >
+                <option value="row">Whole row</option>
+                {schema.properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Cell: {p.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="page-db__icon-btn"
+                aria-label="Remove color rule"
+                disabled={locked}
+                onClick={() => {
+                  set({ colors: rules.filter((x) => x.id !== r.id) })
+                }}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        className="page-db__link-btn"
+        disabled={locked}
+        onClick={() => {
+          const first = schema.properties[0]
+          if (!first) return
+          set({
+            colors: [
+              ...rules,
+              {
+                id: `c${Math.random().toString(36).slice(2, 10)}`,
+                color: 'yellow',
+                filter: newCondition(first),
+                target: 'row',
+              },
+            ],
+          })
+        }}
+      >
+        + Add color rule
+      </button>
+    </div>
+  )
+}
+
+export { calculationsFor }

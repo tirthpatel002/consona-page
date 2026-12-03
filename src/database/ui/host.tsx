@@ -1,0 +1,105 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { DatabaseEditResult, DatabaseEngine, DatabaseStep } from '../engine'
+import type { DatabaseStore } from '../store'
+import type { OpenPagesIn, StoredDatabase, StoredRow } from '../types'
+
+/** What the host gives every database on the page: the engine, the store behind it, and how to show a row as a page. */
+export interface DatabaseHost {
+  readonly engine: DatabaseEngine
+  readonly store: DatabaseStore
+  /** Shows the page body of a row (the host's editor). Without it the peek shows properties only. */
+  readonly renderRowPage?: (databaseId: string, rowId: string) => ReactNode
+  /** Called to open a row as a full page. Without it, "full" opens inside the database block. */
+  readonly openRowPage?: (databaseId: string, rowId: string) => void
+}
+
+const HostContext = createContext<DatabaseHost | null>(null)
+
+export function DatabaseHostProvider({
+  host,
+  children,
+}: {
+  readonly host: DatabaseHost
+  readonly children: ReactNode
+}) {
+  return <HostContext.Provider value={host}>{children}</HostContext.Provider>
+}
+
+let defaultHost: DatabaseHost | null = null
+/** A host for every database on the page when no provider is above it (blocks may render outside the app's React tree). */
+export function setDefaultDatabaseHost(host: DatabaseHost | null): void {
+  defaultHost = host
+}
+
+export function useDatabaseHost(): DatabaseHost | null {
+  return useContext(HostContext) ?? defaultHost
+}
+
+export type DatabaseState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'missing' }
+  | { readonly status: 'ready'; readonly db: StoredDatabase; readonly rows: readonly StoredRow[] }
+
+export interface DatabaseHandle {
+  readonly state: DatabaseState
+  /** Applies a batch. Resolves to the engine result; the state refreshes on success. */
+  edit(steps: readonly DatabaseStep[]): Promise<DatabaseEditResult>
+  undo(): Promise<DatabaseEditResult>
+  /** The last refused edit, for a small notice. */
+  readonly error: string | null
+  clearError(): void
+}
+
+/** Loads one database and its rows, keeps them current (store subscription plus a refresh after each own edit). */
+export function useDatabase(host: DatabaseHost, databaseId: string): DatabaseHandle {
+  const [state, setState] = useState<DatabaseState>({ status: 'loading' })
+  const [error, setError] = useState<string | null>(null)
+  const alive = useRef(true)
+  const seq = useRef(0)
+
+  const load = useCallback(async () => {
+    const mine = ++seq.current
+    const db = await host.store.getDatabase(databaseId)
+    if (!db) {
+      if (alive.current && mine === seq.current) setState({ status: 'missing' })
+      return
+    }
+    const rows = await host.store.listRows(databaseId)
+    if (alive.current && mine === seq.current) setState({ status: 'ready', db, rows })
+  }, [host.store, databaseId])
+
+  useEffect(() => {
+    alive.current = true
+    void load()
+    const unsubscribe = host.store.subscribe?.((change) => {
+      if (change.databaseId === databaseId) void load()
+    })
+    return () => {
+      alive.current = false
+      unsubscribe?.()
+    }
+  }, [host.store, databaseId, load])
+
+  const finish = useCallback(
+    async (result: DatabaseEditResult) => {
+      if (result.ok) setError(null)
+      else setError(result.errors[0]?.message ?? 'That change was not accepted.')
+      await load()
+      return result
+    },
+    [load],
+  )
+
+  const edit = useCallback(
+    (steps: readonly DatabaseStep[]) => host.engine.edit(databaseId, { steps }).then(finish),
+    [host.engine, databaseId, finish],
+  )
+  const undo = useCallback(() => host.engine.undo(databaseId).then(finish), [host.engine, databaseId, finish])
+  const clearError = useCallback(() => {
+    setError(null)
+  }, [])
+
+  return useMemo(() => ({ state, edit, undo, error, clearError }), [state, edit, undo, error, clearError])
+}
+
+export const DEFAULT_OPEN: OpenPagesIn = 'side'

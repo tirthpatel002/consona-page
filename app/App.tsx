@@ -30,6 +30,7 @@ import { openPageById, setOpenPageHandler } from './navigation'
 import { ChildPagePreviews } from '../src/blocks/page-preview'
 import { startTabResponder } from './tabCoordination'
 import { pagePlugins } from './plugins'
+import './databaseHost'
 import '../src/utils/banner/banner.css'
 
 // Composed once at module load: conflicts fail fast at startup, not mid-edit.

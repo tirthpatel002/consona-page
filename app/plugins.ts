@@ -3,6 +3,7 @@ import {
   breadcrumbPlugin,
   calloutPlugin,
   cardPlugin,
+  databasePlugin,
   equationPlugin,
   mermaidPlugin,
   tablePlugin,
@@ -54,6 +55,7 @@ export const pagePlugins: readonly PagePlugin[] = [
   togglePlugin,
   cardPlugin,
   tablePlugin,
+  databasePlugin,
   createPagePreviewPlugin({
     registry: demoRegistry,
     pages: demoPages,
