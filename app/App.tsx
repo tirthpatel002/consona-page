@@ -18,6 +18,7 @@ import {
 import { PagesSidebar } from './PagesSidebar'
 import { StorageTools } from './StorageTools'
 import { collectPageReferenceIds } from './pageRefs'
+import { BacklinksSection } from './Backlinks'
 import { AiTools, type AiToolsHandle } from './AiTools'
 import { PageToolbar } from './PageToolbar'
 import { SelectionHostBridge } from './selectionHost'
@@ -141,6 +142,13 @@ function Page({
         blobs={demoBlobs}
         parentId={documentId}
         excludeIds={bodyRefs}
+        version={previewVersion}
+        onOpen={openPageById}
+      />
+      <BacklinksSection
+        registry={demoRegistry}
+        pages={demoPages}
+        targetId={documentId}
         version={previewVersion}
         onOpen={openPageById}
       />
