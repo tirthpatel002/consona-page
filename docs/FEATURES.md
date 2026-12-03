@@ -52,15 +52,15 @@ Updated as each phase lands.
 | Multiple views per database, tabs, reorder, rename, duplicate, delete | Done    |
 | Table view                                                            | Done    |
 | List view                                                             | Done    |
-| Board view                                                            | Phase 4 |
-| Gallery view                                                          | Phase 4 |
+| Board view                                                            | Has     |
+| Gallery view                                                          | Has     |
 | Calendar view                                                         | Phase 5 |
 | Timeline view                                                         | Phase 5 |
 | Chart view                                                            | Phase 6 |
 | Map view                                                              | Phase 6 |
 | Form view                                                             | Phase 6 |
 | Dashboard view (Mar 2026)                                             | Phase 6 |
-| Linked database views, views over other data sources, mixed tabs      | Phase 4 |
+| Linked database views, views over other data sources, mixed tabs      | Partial |
 | How pages open: side peek, center peek, full page                     | Phase 3 |
 | Conditional color                                                     | Done    |
 | Database search and lock database                                     | Done    |
@@ -78,11 +78,11 @@ Updated as each phase lands.
 
 ## Relations, rollups and formulas
 
-| Capability                                                | Status  |
-| --------------------------------------------------------- | ------- |
-| Relations: one-way, two-way, to itself, limit to one page | Phase 4 |
-| Rollups                                                   | Phase 4 |
-| Formulas 2.0                                              | Phase 4 |
+| Capability                                                | Status |
+| --------------------------------------------------------- | ------ |
+| Relations: one-way, two-way, to itself, limit to one page | Has    |
+| Rollups                                                   | Has    |
+| Formulas 2.0                                              | Has    |
 
 ## Templates, buttons, automations
 

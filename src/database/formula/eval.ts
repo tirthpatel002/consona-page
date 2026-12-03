@@ -214,6 +214,20 @@ const median = (xs: number[]) => {
 }
 const checkLen = (n: number) => (n > MAX_LIST ? fail('That list would be too long.') : n)
 
+/**
+ * Regular expressions come from formula text, so they are limited: short patterns, no back-references, no
+ * lookaround, and no quantified groups (the usual cause of runaway matching).
+ */
+const safeRegex = (pattern: string, flags = ''): RegExp => {
+  if (pattern.length > 200) return fail('That pattern is too long.')
+  if (/\\[1-9]|\(\?[=!<]|\)[*+{]/.test(pattern)) return fail('That pattern uses a feature that is not allowed.')
+  try {
+    return new RegExp(pattern, flags)
+  } catch {
+    return fail('That is not a valid pattern.')
+  }
+}
+
 /** Functions with plain (already evaluated) arguments. */
 export const FUNCTIONS: Readonly<Record<string, Spec>> = {
   // logic
@@ -233,9 +247,33 @@ export const FUNCTIONS: Readonly<Record<string, Spec>> = {
   sqrt: f(1, 1, ([a]) => Math.sqrt(num(a as FValue))),
   cbrt: f(1, 1, ([a]) => Math.cbrt(num(a as FValue))),
   exp: f(1, 1, ([a]) => Math.exp(num(a as FValue))),
-  ln: f(1, 1, ([a]) => Math.log(num(a as FValue))),
   log10: f(1, 1, ([a]) => Math.log10(num(a as FValue))),
   log2: f(1, 1, ([a]) => Math.log2(num(a as FValue))),
+  add: f(2, 2, ([a, b]) => num(a as FValue) + num(b as FValue)),
+  subtract: f(2, 2, ([a, b]) => num(a as FValue) - num(b as FValue)),
+  multiply: f(2, 2, ([a, b]) => num(a as FValue) * num(b as FValue)),
+  divide: f(2, 2, ([a, b]) => {
+    const d = num(b as FValue)
+    return d === 0 ? fail('Cannot divide by zero.') : num(a as FValue) / d
+  }),
+  count: f(1, 1, ([xs]) => list(xs as FValue).length),
+  padStart: f(3, 3, ([a, n, p]) => str(a as FValue).padStart(checkLen(num(n as FValue)), str(p as FValue))),
+  padEnd: f(3, 3, ([a, n, p]) => str(a as FValue).padEnd(checkLen(num(n as FValue)), str(p as FValue))),
+  link: f(2, 2, ([label, url]) => `${str(label as FValue)} (${str(url as FValue)})`),
+  style: f(1, many, ([a]) => str(a as FValue)),
+  unstyle: f(1, 2, ([a]) => str(a as FValue)),
+  test: f(2, 2, ([a, p]) => safeRegex(str(p as FValue)).test(str(a as FValue).slice(0, 10_000))),
+  replaceRegex: f(3, 3, ([a, p, y]) =>
+    str(a as FValue)
+      .slice(0, 10_000)
+      .replace(safeRegex(str(p as FValue), 'g'), () => str(y as FValue)),
+  ),
+  dateRange: f(2, 2, ([a, b]) => [date(a as FValue), date(b as FValue)]),
+  dateStart: f(1, 1, ([a]) => (isList(a) ? (a[0] ?? null) : date(a as FValue))),
+  dateEnd: f(1, 1, ([a]) => (isList(a) ? (a[1] ?? null) : date(a as FValue))),
+  start: f(1, 1, ([a]) => (isList(a) ? (a[0] ?? null) : date(a as FValue))),
+  end: f(1, 1, ([a]) => (isList(a) ? (a[1] ?? null) : date(a as FValue))),
+  ln: f(1, 1, ([a]) => Math.log(num(a as FValue))),
   sign: f(1, 1, ([a]) => Math.sign(num(a as FValue))),
   pow: f(2, 2, ([a, b]) => num(a as FValue) ** num(b as FValue)),
   mod: f(2, 2, ([a, b]) => num(a as FValue) % num(b as FValue)),

@@ -114,4 +114,31 @@ describe('formula evaluation', () => {
     expect(run('toString(1)')).toContain('no function')
     expect(run('__proto__()')).toContain('no function')
   })
+
+  it('covers the math, text and date helpers', () => {
+    expect(run('log10(1000)')).toBe('3')
+    expect(run('log2(8)')).toBe('3')
+    expect(run('add(2, 3)')).toBe('5')
+    expect(run('subtract(5, 3)')).toBe('2')
+    expect(run('multiply(4, 3)')).toBe('12')
+    expect(run('divide(9, 3)')).toBe('3')
+    expect(run('divide(1, 0)')).toMatch(/^ERR/)
+    expect(run('count(prop("Tags"))')).toBe('3')
+    expect(run('padStart("7", 3, "0")')).toBe('007')
+    expect(run('padEnd("7", 3, "0")')).toBe('700')
+    expect(run('link("Docs", "https://example.com")')).toBe('Docs (https://example.com)')
+    expect(run('style("x", "b")')).toBe('x')
+    expect(run('test("abc123", "[0-9]+")')).toBe('true')
+    expect(run('test("abc", "[0-9]+")')).toBe('false')
+    expect(run('replaceRegex("a1b22", "[0-9]+", "#")')).toBe('a#b#')
+    expect(run('test("aaaa", "(a+)+$")')).toMatch(/^ERR/)
+    expect(run('test("aa", "(a)\\\\1")')).toMatch(/^ERR/)
+    expect(
+      run('formatDate(dateStart(dateRange(parseDate("2026-01-02"), parseDate("2026-02-03"))), "YYYY-MM-DD")'),
+    ).toBe('2026-01-02')
+    expect(run('formatDate(dateEnd(dateRange(parseDate("2026-01-02"), parseDate("2026-02-03"))), "YYYY-MM-DD")')).toBe(
+      '2026-02-03',
+    )
+    expect(run('formatDate(start(parseDate("2026-05-06")), "D/M/YYYY")')).toBe('6/5/2026')
+  })
 })
