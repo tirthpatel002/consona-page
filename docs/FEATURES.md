@@ -55,7 +55,7 @@ Updated as each phase lands.
 | Board view                                                            | Has     |
 | Gallery view                                                          | Has     |
 | Calendar view                                                         | Has     |
-| Timeline view                                                         | Phase 5 |
+| Timeline view                                                         | Has     |
 | Chart view                                                            | Phase 6 |
 | Map view                                                              | Phase 6 |
 | Form view                                                             | Phase 6 |

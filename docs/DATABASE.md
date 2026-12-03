@@ -83,3 +83,7 @@ Browser check: `npm run test:e2e` starts the dev server and drives the real UI (
 ## Calendar view (phase 5)
 
 `calendar` layout: month or week grid over a date property (`options.dateProperty`, default the first date property; `options.mode` is `month` or `week`; `options.weekStart` 0 or 1). A date range covers every day it spans. A card moves by drag (the range keeps its length and time of day), "+" on a day creates a row with that date, and rows without a date are listed under "No date" with a date input. Days are UTC calendar days, so "today" follows UTC. Pure layout and move logic is in `ui/calendarModel.ts`.
+
+## Timeline view (phase 5)
+
+`timeline` layout: one bar per row over a date property (a range is the bar, a single date is one day). Zoom is `options.zoom` (`day`, `week`, `month`). Drag a bar to move it, drag its edges to resize (bars under 40px have no edge handles), or focus it and use the arrow keys to move by a day. Moves write the date back, keeping the time of day. Rows without a date are listed under "No date". Layout maths is in `ui/timelineModel.ts`. Sub-items and dependency arrows are separate items of this phase.

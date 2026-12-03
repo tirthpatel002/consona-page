@@ -297,6 +297,29 @@ try {
     {},
     otherCell,
   )
+
+  // Timeline: the row dated in the calendar shows as a bar; dragging it moves the date.
+  await page.click('[aria-label="Add timeline view"]')
+  await page.waitForSelector('.page-db__tl-bar')
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__tl-head button, .page-db__cal-head button')]
+      .find((b) => b.textContent === 'Day')
+      ?.click(),
+  )
+  await page.waitForFunction(() => document.querySelector('.page-db__timeline')?.getAttribute('data-zoom') === 'day')
+  const barBox = async () => await (await page.$('.page-db__tl-bar')).boundingBox()
+  const before = await barBox()
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(before.x + before.width / 2 + 40 * 3, before.y + before.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await new Promise((r) => setTimeout(r, 400))
+  const after = await barBox()
+  assert.ok(
+    Math.abs(after.x - before.x - 120) < 10,
+    'bar moved right by three days (' + String(after.x - before.x) + ')',
+  )
+  await page.screenshot({ path: `${SHOTS}/db-timeline.png` })
   assert.deepEqual(errors, [])
   console.log('database e2e: ok')
 } catch (error) {

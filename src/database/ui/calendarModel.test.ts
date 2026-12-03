@@ -1,10 +1,11 @@
+import type { StoredRow } from '../types'
 import { describe, expect, it } from 'vitest'
 import { monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
 
-const row = (id: string, start?: string, end?: string) => ({
+const row = (id: string, start?: string, end?: string): StoredRow => ({
   id,
   databaseId: 'd',
-  values: start ? { due: { start, ...(end ? { end } : {}) } } : {},
+  values: start ? { due: end ? { start, end } : { start } } : {},
   revision: 1,
   seq: 1,
   createdAt: 0,
