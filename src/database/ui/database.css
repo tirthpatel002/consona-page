@@ -1022,3 +1022,46 @@
   font-size: 2.5rem;
   font-weight: 600;
 }
+
+/* ---- map view ---- */
+.page-db__map {
+  padding: 8px 0;
+}
+.page-db__map-svg {
+  width: 100%;
+  max-width: 720px;
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  background: var(--page-bg-soft, #fafafa);
+}
+.page-db__grid-lines line {
+  stroke: var(--page-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.page-db__pin {
+  cursor: pointer;
+  outline: none;
+}
+.page-db__pin-dot {
+  fill: rgba(35, 131, 226, 0.25);
+  stroke: rgb(35, 131, 226);
+}
+.page-db__pin:focus .page-db__pin-dot,
+.page-db__pin:hover .page-db__pin-dot {
+  fill: rgba(35, 131, 226, 0.45);
+}
+.page-db__pin-core {
+  fill: rgb(35, 131, 226);
+}
+.page-db__pin-label {
+  font-size: 10px;
+  fill: var(--page-text);
+}
+.page-db__map-unplaced {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}

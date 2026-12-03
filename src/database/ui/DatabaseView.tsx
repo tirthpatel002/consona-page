@@ -17,6 +17,7 @@ import {
 import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
 import { nestRows } from './nestModel'
 import { ChartView } from './chart'
+import { MapView } from './map'
 import { CalendarView } from './calendar'
 import { TimelineView } from './timeline'
 import { BoardView, valueForGroup, GalleryView } from './cards'
@@ -34,6 +35,7 @@ export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
   'calendar',
   'timeline',
   'chart',
+  'map',
 ]
 const SEARCH_FROM = 3
 const newViewId = (): string => `v${Math.random().toString(36).slice(2, 10)}`
@@ -268,7 +270,9 @@ function Loaded({
               ? TimelineView
               : view.layout === 'chart'
                 ? ChartView
-                : TableView
+                : view.layout === 'map'
+                  ? MapView
+                  : TableView
 
   const toggle = (name: PanelName) => {
     setPanel(panel === name ? null : name)
@@ -399,7 +403,9 @@ function Loaded({
                           ? 'Calendar'
                           : layout === 'timeline'
                             ? 'Timeline'
-                            : 'Chart'}
+                            : layout === 'chart'
+                              ? 'Chart'
+                              : 'Map'}
               </button>
             ))}
             <span className="page-db__tab-actions">
