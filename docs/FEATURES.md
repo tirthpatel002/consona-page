@@ -56,10 +56,10 @@ Updated as each phase lands.
 | Gallery view                                                          | Has     |
 | Calendar view                                                         | Has     |
 | Timeline view                                                         | Has     |
-| Chart view                                                            | Phase 6 |
-| Map view                                                              | Phase 6 |
-| Form view                                                             | Phase 6 |
-| Dashboard view (Mar 2026)                                             | Phase 6 |
+| Chart view                                                            | Done    |
+| Map view                                                              | Has     |
+| Form view                                                             | Has     |
+| Dashboard view (Mar 2026)                                             | Has     |
 | Linked database views, views over other data sources, mixed tabs      | Partial |
 | How pages open: side peek, center peek, full page                     | Phase 3 |
 | Conditional color                                                     | Done    |

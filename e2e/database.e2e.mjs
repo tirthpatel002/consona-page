@@ -318,6 +318,94 @@ try {
   const leftOf = () => page.$eval('.page-db__tl-bar', (e) => parseFloat(e.style.left))
   assert.equal((await leftOf()) - beforeLeft, 120, 'bar moved right by three days')
   await page.screenshot({ path: `${SHOTS}/db-timeline.png` })
+
+  const selectByText = async (selector, text) => {
+    await page.$eval(
+      selector,
+      (sel, t) => {
+        const opt = [...sel.options].find((o) => o.textContent.trim() === t)
+        sel.value = opt.value
+        sel.dispatchEvent(new Event('change', { bubbles: true }))
+      },
+      text,
+    )
+  }
+  const toolbarClick = async (startsWith) => {
+    await page.evaluate(
+      (s) =>
+        [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent.startsWith(s))?.click(),
+      startsWith,
+    )
+  }
+
+  // Place property and a place value on a row (the demo host has no geocoder, so no coordinates).
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__tab')].find((t) => t.textContent.startsWith('Table'))?.click(),
+  )
+  await page.waitForSelector('.page-db__row')
+  await page.evaluate(() => {
+    if (document.querySelector('[aria-label="New property name"]')) return
+    ;[...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => b.textContent.startsWith('Properties'))
+      .click()
+  })
+  await page.waitForSelector('[aria-label="New property name"]')
+  await addProp('Place', 'place')
+  const placeCell = (await page.$$('.page-db__row [aria-label="Place"]'))[0]
+  await placeCell.type('Paris')
+  await page.keyboard.press('Enter')
+  await new Promise((r) => setTimeout(r, 300))
+
+  // Chart view: bars grouped by State, summing Points.
+  await page.click('[aria-label="Add chart view"]')
+  await page.waitForSelector('.page-db__chart')
+  await toolbarClick('Group')
+  await page.waitForSelector('[aria-label="Group by"]')
+  await selectByText('[aria-label="Group by"]', 'State')
+  await page.waitForFunction(() => document.querySelectorAll('.page-db__bar').length >= 2)
+  await selectByText('[aria-label="Chart value property"]', 'Points')
+  await page.waitForFunction(() => document.querySelectorAll('.page-db__bar').length >= 2)
+  await page.screenshot({ path: `${SHOTS}/db-chart.png` })
+
+  // Map view: the place without coordinates is listed.
+  await page.click('[aria-label="Add map view"]')
+  await page.waitForSelector('.page-db__map')
+  await page.waitForFunction(() => document.querySelector('.page-db__map-unplaced')?.textContent.includes('Paris'))
+  await page.screenshot({ path: `${SHOTS}/db-map.png` })
+
+  // Form view: a submission becomes a row.
+  await page.click('[aria-label="Add form view"]')
+  await page.waitForSelector('.page-db__form form')
+  await page.type('[aria-label="Name answer"]', 'Form response row')
+  await page.type('[aria-label="Points answer"]', '4')
+  await page.click('.page-db__form-submit')
+  await page.waitForSelector('.page-db__form-sent')
+  await page.screenshot({ path: `${SHOTS}/db-form-sent.png` })
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.page-db__tab')].find((t) => t.textContent.startsWith('Table'))?.click(),
+  )
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.page-db__row [aria-label="Name"]')].some((i) => i.value === 'Form response row'),
+  )
+
+  // Dashboard view: a widget on this database, resized.
+  await page.click('[aria-label="Add dashboard view"]')
+  await page.waitForSelector('.page-db__dash')
+  await page.evaluate(() =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit dashboard')?.click(),
+  )
+  await page.waitForSelector('[aria-label="Add a widget"]')
+  await page.$eval('[aria-label="Add a widget"]', (sel) => {
+    sel.value = [...sel.options].find((o) => o.value !== '').value
+    sel.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await page.waitForSelector('.page-db__dash-widget .page-db__row')
+  await page.$eval('[aria-label^="Widget height for"]', (sel) => {
+    sel.value = 'tall'
+    sel.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await new Promise((r) => setTimeout(r, 300))
+  await page.screenshot({ path: `${SHOTS}/db-dashboard.png` })
   assert.deepEqual(errors, [])
   console.log('database e2e: ok')
 } catch (error) {
