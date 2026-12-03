@@ -39,6 +39,8 @@ export interface ViewBodyProps {
   }
   readonly onAddRowValues?: (values: Record<string, unknown>) => void
   readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
+  /** Runs a button property's action for a row. */
+  readonly onRunButton?: (rowId: string, property: Property) => void
   /** Stored rows (relation ids), worked-out titles, candidates per relation and formula errors. */
   readonly stored?: ReadonlyMap<string, StoredRow>
   readonly titles?: ReadonlyMap<string, string>
@@ -81,6 +83,19 @@ function BodyCell({
         </span>
       )
     return <CellDisplay property={column.property} row={row} />
+  }
+  if (column.property.type === 'button') {
+    const config = column.property.config
+    return (
+      <button
+        type="button"
+        className="page-db__btn page-db__btn-cell"
+        disabled={props.locked || config.action.length === 0}
+        onClick={() => props.onRunButton?.(row.id, column.property)}
+      >
+        {config.label ?? column.property.name}
+      </button>
+    )
   }
   return (
     <CellEditor

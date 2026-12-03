@@ -246,6 +246,17 @@ function Loaded({
     onAddRowValues: (values) => {
       edit([{ op: 'addRow', values }])
     },
+    onRunButton: (rowId, property) => {
+      void host.engine.runButton(databaseId, rowId, property.id, {
+        confirm: (message) => window.confirm(message),
+        openPage: (pageId) => {
+          if (storedRows.some((r) => r.id === pageId)) setPeek({ rowId: pageId, mode: 'side' })
+          else host.openRowPage?.(databaseId, pageId)
+        },
+        openUrl: (url) => window.open(url, '_blank', 'noopener'),
+        ...(host.runExternalAction ? { external: host.runExternalAction } : {}),
+      })
+    },
     onViewOptions: (options) => {
       edit([{ op: 'updateView', id: view.id, changes: { options } }])
     },

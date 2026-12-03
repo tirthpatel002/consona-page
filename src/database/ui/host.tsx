@@ -13,6 +13,7 @@ import type { DatabaseEditResult, DatabaseEngine, DatabaseStep } from '../engine
 import { resolveComputed, type ComputedResult } from '../computed'
 import type { DatabaseStore } from '../store'
 import type { OpenPagesIn, StoredDatabase, StoredRow } from '../types'
+import type { JsonValue } from '../../editor/core/json'
 
 /** What the host gives every database on the page: the engine, the store behind it, and how to show a row as a page. */
 export interface DatabaseHost {
@@ -26,6 +27,12 @@ export interface DatabaseHost {
     query: string,
   ) => Promise<readonly { name: string; address?: string; lat?: number; lng?: number }[]>
   readonly openRowPage?: (databaseId: string, rowId: string) => void
+  /** Runs an external action from a button or automation (a webhook, an integration) under the host's rules. */
+  readonly runExternalAction?: (
+    name: string,
+    payload: JsonValue | undefined,
+    context: { readonly databaseId: string; readonly rowId?: string },
+  ) => void | Promise<void>
 }
 
 const HostContext = createContext<DatabaseHost | null>(null)

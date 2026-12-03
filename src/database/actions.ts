@@ -33,7 +33,9 @@ const VAR = /\{\{\s*([^{}]+?)\s*\}\}/g
 export function resolveVariables(text: string, row: StoredRow | undefined, properties: readonly Property[]): string {
   if (!row) return text.replace(VAR, '')
   return text.replace(VAR, (_, name: string) => {
-    const property = properties.find((p) => p.name.toLowerCase() === name.trim().toLowerCase())
+    const key = name.trim().toLowerCase()
+    const property =
+      properties.find((p) => p.name.toLowerCase() === key) ?? properties.find((p) => p.id.toLowerCase() === key)
     if (!property) return ''
     const value = row.values[property.id]
     return value === undefined ? '' : valueToText(property, value)
