@@ -76,7 +76,9 @@ export const MediaBehavior = Extension.create({
           handleClickOn: (view, _pos, node, nodePos, event) => {
             if (node.type.name !== MEDIA_NODE || !(event.target instanceof Element)) return false
             if (!event.target.closest('.page-media__frame')) return false
-            if (event.target.closest('.page-media__resize, a, audio, button, .page-media__video-ui, .page-media__audio'))
+            if (
+              event.target.closest('.page-media__resize, a, audio, button, .page-media__video-ui, .page-media__audio')
+            )
               return false
             // The custom video control bar keeps its presses; the picture above it selects the block.
             const player = event.target.closest('video')

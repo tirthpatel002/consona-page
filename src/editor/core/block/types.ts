@@ -88,8 +88,7 @@ export interface ResolvedPropsAction {
 }
 
 export type ParsePropsResult =
-  | { readonly ok: true; readonly props: JsonObject }
-  | { readonly ok: false; readonly issues: readonly string[] }
+  { readonly ok: true; readonly props: JsonObject } | { readonly ok: false; readonly issues: readonly string[] }
 
 /** Type-erased, registry-ready block. Produced by `defineBlock`. */
 export interface BlockModule extends BlockMeta {

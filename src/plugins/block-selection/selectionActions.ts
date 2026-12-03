@@ -1,11 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
-import {
-  KEEP_PLUGIN_SELECTION_META,
-  blockSelectionPluginKey,
-  deleteRange,
-  moveBlocksTo,
-} from '../../editor/core'
+import { KEEP_PLUGIN_SELECTION_META, blockSelectionPluginKey, deleteRange, moveBlocksTo } from '../../editor/core'
 import { toDocx } from '../export/docx'
 import { downloadBlob, openPrintWindow } from '../export/download'
 import { prepareForExport } from '../export/host'
@@ -60,10 +55,7 @@ export function selectedBlocksJson(editor: Editor): JSONContent[] | null {
 export type SelectionDownloadFormat = 'markdown' | 'text' | 'docx' | 'pdf'
 
 /** Download the selected blocks in the chosen format (PDF opens the print dialog). */
-export async function downloadSelected(
-  editor: Editor,
-  format: SelectionDownloadFormat = 'markdown',
-): Promise<boolean> {
+export async function downloadSelected(editor: Editor, format: SelectionDownloadFormat = 'markdown'): Promise<boolean> {
   const blocks = selectedBlocksJson(editor)
   if (!blocks) return false
   const doc = await prepareForExport({ type: 'doc', content: blocks } as Doc)

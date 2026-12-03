@@ -121,7 +121,14 @@ export const AiTools = forwardRef<
     setMessages(
       preview
         ? [{ id: 'selection', role: 'selection', text: preview }]
-        : [{ id: 'empty', role: 'status', text: 'Nothing is selected yet. Select text or blocks, then open AI again.', tone: 'error' }],
+        : [
+            {
+              id: 'empty',
+              role: 'status',
+              text: 'Nothing is selected yet. Select text or blocks, then open AI again.',
+              tone: 'error',
+            },
+          ],
     )
     setSnapshot({ ...captured, revision: read.revision })
     setNeverAsk(false)
@@ -162,11 +169,12 @@ export const AiTools = forwardRef<
     }
   }
   useEffect(() => {
-    if (state.phase === 'review' && state.proposal) {
+    const summary = state.phase === 'review' ? state.proposal?.summary : undefined
+    if (summary !== undefined) {
       setMessages((previous) => {
         const last = previous[previous.length - 1]
-        if (last?.role === 'assistant' && last.text === state.proposal?.summary) return previous
-        return [...previous, { id: crypto.randomUUID(), role: 'assistant', text: state.proposal.summary }]
+        if (last?.role === 'assistant' && last.text === summary) return previous
+        return [...previous, { id: crypto.randomUUID(), role: 'assistant', text: summary }]
       })
     }
   }, [state.phase, state.proposal])
@@ -185,17 +193,18 @@ export const AiTools = forwardRef<
     )
   }, [state.phase])
   useEffect(() => {
-    if (!state.message || undone) return
+    const message = state.message
+    if (!message || undone) return
     setMessages((previous) => {
       const last = previous[previous.length - 1]
-      if (last?.role === 'status' && last.text === state.message) return previous
+      if (last?.role === 'status' && last.text === message) return previous
       return [
         ...previous,
         {
           id: crypto.randomUUID(),
-          role: 'status',
-          text: state.message,
-          tone: state.phase === 'error' ? 'error' : undefined,
+          role: 'status' as const,
+          text: message,
+          ...(state.phase === 'error' ? { tone: 'error' as const } : {}),
         },
       ]
     })
@@ -235,33 +244,34 @@ export const AiTools = forwardRef<
                   </div>
                 </div>
               ))}
-              {state.proposal && (state.phase === 'review' || state.phase === 'applying' || state.phase === 'error') && (
-                <div className="ai-chat__message ai-chat__message--assistant">
-                  <span className="ai-chat__eyebrow">Proposed edits</span>
-                  <div className="ai-chat__bubble">
-                    <details>
-                      <summary>Before (compact text)</summary>
-                      <pre>{state.proposal.before}</pre>
-                    </details>
-                    <ol className="ai-changes">
-                      {state.proposal.steps.map((step, index) => (
-                        <li key={index}>
-                          <small>
-                            {step.op === 'replaceMarkdown' ? 'Replace chosen text' : 'Add text after chosen block'}
-                          </small>
-                          <details>
-                            <summary>Technical details</summary>
+              {state.proposal &&
+                (state.phase === 'review' || state.phase === 'applying' || state.phase === 'error') && (
+                  <div className="ai-chat__message ai-chat__message--assistant">
+                    <span className="ai-chat__eyebrow">Proposed edits</span>
+                    <div className="ai-chat__bubble">
+                      <details>
+                        <summary>Before (compact text)</summary>
+                        <pre>{state.proposal.before}</pre>
+                      </details>
+                      <ol className="ai-changes">
+                        {state.proposal.steps.map((step, index) => (
+                          <li key={index}>
                             <small>
-                              {step.op} · {step.id}
+                              {step.op === 'replaceMarkdown' ? 'Replace chosen text' : 'Add text after chosen block'}
                             </small>
-                          </details>
-                          <pre>{'text' in step ? step.text : JSON.stringify(step)}</pre>
-                        </li>
-                      ))}
-                    </ol>
+                            <details>
+                              <summary>Technical details</summary>
+                              <small>
+                                {step.op} · {step.id}
+                              </small>
+                            </details>
+                            <pre>{'text' in step ? step.text : JSON.stringify(step)}</pre>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
               {undoMessage && (
                 <div className="ai-chat__message ai-chat__message--status">
                   <div className="ai-chat__bubble">
@@ -321,8 +331,7 @@ export const AiTools = forwardRef<
                               setUndone(true)
                               setMessages((previous) =>
                                 previous.filter(
-                                  (message) =>
-                                    !(message.role === 'status' && message.text === 'Changes applied.'),
+                                  (message) => !(message.role === 'status' && message.text === 'Changes applied.'),
                                 ),
                               )
                             }

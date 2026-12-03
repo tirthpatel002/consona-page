@@ -15,7 +15,11 @@ export const tabsBlock = defineBlock<TabsProps>({
   ops: {
     write: true,
     hint: 'tabs: array of { title, body }',
-    brief: (props) => `${props.tabs.length} tab(s): ${props.tabs.map((t) => t.title).join(', ').slice(0, 60)}`,
+    brief: (props) =>
+      `${props.tabs.length} tab(s): ${props.tabs
+        .map((t) => t.title)
+        .join(', ')
+        .slice(0, 60)}`,
   },
   render: (props, { editable, update }) => (
     <Tabs tabs={props.tabs} onEdit={editable ? (next) => update({ tabs: [...next] }) : undefined} />

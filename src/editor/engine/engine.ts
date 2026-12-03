@@ -754,9 +754,7 @@ const BLOCKED_PROP_KEY = /src|href|url|blob|link|html|script/i
 const MAX_PROP_CHARS = 200
 
 /** Reject oversized embed JSON or URL/file-ish keys in embed props. */
-function embedPropsProblem(
-  props: JsonObject,
-): { code: 'blocked_url' | 'too_large'; message: string } | null {
+function embedPropsProblem(props: JsonObject): { code: 'blocked_url' | 'too_large'; message: string } | null {
   const json = JSON.stringify(props)
   if (json.length > MAX_EMBED_JSON) {
     return { code: 'too_large', message: `Embed props exceed ${String(MAX_EMBED_JSON)} characters.` }

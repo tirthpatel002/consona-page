@@ -11,10 +11,16 @@ describe('page ops', () => {
       set: 'b3',
       props: { variant: 'warning' },
     })
-    const mapped = toEngine([{ md: 'b1', to: 'Hi **x**' }, { set: 'b3', variant: 'warning' }], {
-      rev: 'r1',
-      rid: 'req-1',
-    })
+    const mapped = toEngine(
+      [
+        { md: 'b1', to: 'Hi **x**' },
+        { set: 'b3', variant: 'warning' },
+      ],
+      {
+        rev: 'r1',
+        rid: 'req-1',
+      },
+    )
     expect(mapped).toEqual({
       ok: true,
       request: {
