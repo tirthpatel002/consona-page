@@ -66,6 +66,8 @@ export const TURN_INTO_UNSUPPORTED: Readonly<Record<string, string>> = {
     'items are structured {label, href} links; plain text has no meaningful mapping and a guessed href could send the wrong destination',
   database:
     'a database block only names a stored database; turning it into text would hide the rows and detach the data',
+  linked_database:
+    'a linked view only names a stored database and view; turning it into text would hide the rows and detach the link',
   tabs: 'tabs are structured titled panels; plain text has no meaningful mapping',
   pageReference:
     'a page reference holds only a page id; turning it into text would lose the link and a guessed title could go stale',
