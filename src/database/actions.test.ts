@@ -235,4 +235,21 @@ describe('templates', () => {
     schema = await engine.schema('d1')
     expect(schema.schema.templates).toEqual([])
   })
+
+  it('instantiateTemplate adds the row and stamps lastRunAt, and fails on an unknown template', async () => {
+    const { engine } = await setup()
+    await engine.edit('d1', {
+      steps: [{ op: 'addTemplate', id: 'tpl1', name: 'Bug', values: { title: 'Untitled bug', pts: 3 } }],
+    })
+    const miss = await engine.instantiateTemplate('d1', 'gone')
+    expect(miss.ok).toBe(false)
+    expect(miss.rowId).toBeUndefined()
+    const made = await engine.instantiateTemplate('d1', 'tpl1')
+    expect(made.ok).toBe(true)
+    if (!made.ok || !made.rowId) return
+    const row = await engine.row('d1', made.rowId)
+    expect(row?.values).toMatchObject({ title: 'Untitled bug', pts: 3 })
+    const schema = await engine.schema('d1')
+    expect(typeof schema.schema.templates[0]?.lastRunAt).toBe('number')
+  })
 })

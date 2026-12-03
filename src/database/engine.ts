@@ -212,6 +212,14 @@ export interface DatabaseEngine {
   runAutomation(id: string, automationId: string, hooks?: ActionHooks): Promise<ActionRunResult>
   /** Runs a button property's action for one row. */
   runButton(id: string, rowId: string, propertyId: string, hooks?: ActionHooks): Promise<ActionRunResult>
+  /**
+   * Adds a row from a template and stamps the template's lastRunAt (the host's scheduler calls this for
+   * repeating templates; the row's page body, if any, is copied by the host under the returned row id).
+   */
+  instantiateTemplate(
+    id: string,
+    templateId: string,
+  ): Promise<{ readonly ok: boolean; readonly rowId?: string; readonly error?: string }>
 }
 
 export interface ActionRunResult {
@@ -975,6 +983,20 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       if (!row) return { ok: false, error: `No row "${rowId}".` }
       const config = property.config as PropertyConfigs['button']
       return runActionSteps(api, config.action, { databaseId: id, rowId, row }, hooks, config.confirm)
+    },
+    instantiateTemplate: async (id, templateId) => {
+      const db = await store.getDatabase(id)
+      if (!db?.schema.templates.some((t) => t.id === templateId))
+        return { ok: false, error: `No template "${templateId}".` }
+      const added = await api.edit(id, { steps: [{ op: 'addRow', templateId }] })
+      if (!added.ok) return { ok: false, error: added.errors.map((e) => e.message).join(' ') }
+      const rowId = added.rowsAdded[0]
+      if (!rowId) return { ok: false, error: 'No row was added.' }
+      const stamped = await api.edit(id, {
+        steps: [{ op: 'updateTemplate', id: templateId, changes: { lastRunAt: Date.now() } }],
+      })
+      if (!stamped.ok) return { ok: false, error: stamped.errors.map((e) => e.message).join(' ') }
+      return { ok: true, rowId }
     },
   }
   return api
