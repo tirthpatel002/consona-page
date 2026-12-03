@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultFormDef, formDef, parseFormDef, submissionValues, visibleQuestions } from './formModel'
 import type { Property } from '../types'
+import type { JsonValue } from '../../editor/core/json'
 
 const props = [
   { id: 'title', name: 'Name', type: 'title', config: {} },
@@ -26,7 +27,7 @@ describe('formModel', () => {
         ],
         submitLabel: 'Send',
       },
-    }
+    } as unknown as Record<string, JsonValue>
     const def = formDef(props, stored)
     expect(def.questions.map((q) => q.id)).toEqual(['a'])
     expect(def.submitLabel).toBe('Send')
@@ -41,7 +42,7 @@ describe('formModel', () => {
           { id: 'b', property: 'n', required: true, showIf: { question: 'a', equals: 's1' } },
         ],
       },
-    })
+    } as unknown as Record<string, JsonValue>)
     expect(visibleQuestions(def, {}).map((q) => q.id)).toEqual(['a'])
     const shown = visibleQuestions(def, { a: 's1' })
     expect(shown.map((q) => q.id)).toEqual(['a', 'b'])
