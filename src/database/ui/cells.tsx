@@ -6,6 +6,7 @@ import { useDatabaseHost } from './host'
 import { TagPicker } from './tagPicker'
 import { displayText, formatNumber, progressOf } from './model'
 import { Select } from './select'
+import { DateInput } from './dateInput'
 
 const optionsOf = (property: Property): readonly SelectOption[] =>
   property.type === 'select' || property.type === 'multi_select' || property.type === 'status'
@@ -277,7 +278,6 @@ function DateEditor({
   readonly onCommit: (v: unknown) => void
 }) {
   const time = property.type === 'date' && property.config.includeTime
-  const kind = time ? 'datetime-local' : 'date'
   const [range, setRange] = useState(Boolean(value?.end))
   const fit = (s: string | undefined) => (s ? (time ? s.slice(0, 16) : s.slice(0, 10)) : '')
   const emit = (start: string, end: string) => {
@@ -292,25 +292,25 @@ function DateEditor({
   }
   return (
     <span className="page-db__date" key={JSON.stringify(value)}>
-      <input
-        type={kind}
+      <DateInput
         className="page-db__input"
         aria-label={`${property.name} start`}
-        defaultValue={fit(value?.start)}
+        withTime={time}
+        value={fit(value?.start)}
         disabled={disabled}
-        onChange={(e) => {
-          emit(e.currentTarget.value, fit(value?.end))
+        onChange={(v) => {
+          emit(v, fit(value?.end))
         }}
       />
       {range ? (
-        <input
-          type={kind}
+        <DateInput
           className="page-db__input"
           aria-label={`${property.name} end`}
-          defaultValue={fit(value?.end)}
+          withTime={time}
+          value={fit(value?.end)}
           disabled={disabled}
-          onChange={(e) => {
-            emit(fit(value?.start), e.currentTarget.value)
+          onChange={(v) => {
+            emit(fit(value?.start), v)
           }}
         />
       ) : null}

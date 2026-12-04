@@ -20,6 +20,7 @@ import {
 } from '../types'
 import { OP_LABELS, columnsFor, moveColumn, opNeedsValue, setColumnVisible } from './model'
 import { Select } from './select'
+import { DateInput } from './dateInput'
 
 export interface PanelProps {
   readonly schema: DatabaseSchema
@@ -134,12 +135,11 @@ function ValueInput({
     case 'created_time':
     case 'last_edited_time':
       return (
-        <input
+        <DateInput
           aria-label="Value"
-          type="date"
           value={typeof value === 'string' ? value.slice(0, 10) : ''}
-          onChange={(e) => {
-            if (e.currentTarget.value) onChange(e.currentTarget.value)
+          onChange={(v) => {
+            if (v) onChange(v)
           }}
         />
       )

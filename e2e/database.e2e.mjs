@@ -336,6 +336,17 @@ try {
     otherCell,
   )
   await page.screenshot({ path: `${SHOTS}/db-calendar.png` })
+  // Proof shot: the styled date picker on an undated row in the No date list.
+  await page.evaluate(() => {
+    const btn = document.querySelector('button[aria-label^="Set date for"]')
+    if (btn) btn.click()
+  })
+  const datePop = await page.waitForSelector('.page-db__datepop', { timeout: 3000 }).catch(() => null)
+  if (datePop) {
+    await new Promise((r) => setTimeout(r, 200))
+    await page.screenshot({ path: `${SHOTS}/db-datepop.png` })
+    await page.keyboard.press('Escape')
+  }
   await page.reload({ waitUntil: 'networkidle0' })
   await page.waitForSelector('.page-db__tab')
   await page.evaluate(() =>
@@ -447,6 +458,12 @@ try {
   })
   await new Promise((r) => setTimeout(r, 300))
   await page.screenshot({ path: `${SHOTS}/db-chart-tooltip.png` })
+  // Proof shot: the styled Chart type select with its floating card open.
+  await page.click('[aria-label="Chart type"]')
+  await page.waitForSelector('[role="listbox"]')
+  await new Promise((r) => setTimeout(r, 200))
+  await page.screenshot({ path: `${SHOTS}/db-select-open.png` })
+  await page.keyboard.press('Escape')
   await selectByText('[aria-label="Chart type"]', 'Donut')
   await page.waitForSelector('.page-db__slice')
   const sp = await page.evaluate(() => {

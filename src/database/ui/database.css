@@ -1962,3 +1962,146 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* Styled date field: quiet trigger plus a floating month grid (no native date control). */
+.page-db__dateinput {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: rgba(55, 53, 47, 0.05);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.1s ease,
+    border-color 0.1s ease;
+}
+.page-db__dateinput:hover:not(:disabled) {
+  background: rgba(55, 53, 47, 0.09);
+}
+.page-db__dateinput:focus-visible {
+  outline: none;
+  border-color: rgba(35, 131, 226, 0.5);
+  background: #fff;
+}
+.page-db__dateinput:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.page-db__datepop {
+  width: 240px;
+  padding: 10px;
+  z-index: 60;
+}
+.page-db__datepop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.page-db__datepop-head button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: rgba(55, 53, 47, 0.65);
+}
+.page-db__datepop-head button:hover {
+  background: rgba(55, 53, 47, 0.08);
+}
+.page-db__datepop-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.page-db__datepop-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.page-db__datepop-wd {
+  font-size: 10px;
+  text-align: center;
+  color: rgba(55, 53, 47, 0.45);
+  padding: 2px 0;
+}
+.page-db__datepop-day {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 0;
+  border-radius: 5px;
+  cursor: pointer;
+  text-align: center;
+}
+.page-db__datepop-day:hover {
+  background: rgba(55, 53, 47, 0.08);
+}
+.page-db__datepop-day[data-today] {
+  color: #2383e2;
+  font-weight: 600;
+}
+.page-db__datepop-day[data-selected] {
+  background: #2383e2;
+  color: #fff;
+}
+.page-db__datepop-time {
+  width: 100%;
+  margin-top: 8px;
+  box-sizing: border-box;
+}
+.page-db__datepop-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+/* Custom checkboxes: a soft rounded box with a blue fill and white tick, not the OS control. */
+.page-db input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+  vertical-align: middle;
+  border: 1.5px solid rgba(55, 53, 47, 0.35);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  position: relative;
+}
+.page-db input[type='checkbox']:checked {
+  background: #2383e2;
+  border-color: #2383e2;
+}
+.page-db input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.page-db input[type='checkbox']:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(35, 131, 226, 0.4);
+}
+.page-db input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

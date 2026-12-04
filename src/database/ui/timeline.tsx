@@ -14,6 +14,7 @@ import {
 } from './timelineModel'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
+import { DateInput } from './dateInput'
 
 export function TimelineView(props: ViewBodyProps) {
   const { view, schema, rows, locked, now } = props
@@ -219,11 +220,12 @@ export function TimelineView(props: ViewBodyProps) {
                 {name(r.id)}
               </button>
               {locked ? null : (
-                <input
-                  type="date"
+                <DateInput
                   aria-label={`Set date for ${name(r.id)}`}
-                  onChange={(e) => {
-                    if (e.currentTarget.value) props.onCell(r.id, dateProp, { start: e.currentTarget.value })
+                  value=""
+                  placeholder="Set date"
+                  onChange={(v) => {
+                    if (v) props.onCell(r.id, dateProp, { start: v })
                   }}
                 />
               )}

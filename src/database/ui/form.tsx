@@ -12,6 +12,7 @@ import type { JsonValue } from '../../editor/core/json'
 import type { Property, PropertyConfigs } from '../types'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
+import { DateInput } from './dateInput'
 
 const newQuestionId = (): string => `q${Math.random().toString(36).slice(2, 10)}`
 
@@ -97,12 +98,11 @@ function AnswerInput({
     }
     case 'date':
       return (
-        <input
-          type="date"
+        <DateInput
           className={cls}
           aria-label={label}
           value={typeof value === 'string' ? value : ''}
-          onChange={(e) => onChange(e.currentTarget.value === '' ? undefined : e.currentTarget.value)}
+          onChange={(v) => onChange(v === '' ? undefined : v)}
         />
       )
     default:

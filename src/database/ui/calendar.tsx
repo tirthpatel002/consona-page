@@ -3,6 +3,7 @@ import type { DateValue } from '../types'
 import { isoDay, monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
+import { DateInput } from './dateInput'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = [
@@ -184,11 +185,12 @@ export function CalendarView(props: ViewBodyProps) {
                 {name(r.id)}
               </button>
               {locked ? null : (
-                <input
-                  type="date"
+                <DateInput
                   aria-label={`Set date for ${name(r.id)}`}
-                  onChange={(e) => {
-                    if (e.currentTarget.value) props.onCell(r.id, dateProp, { start: e.currentTarget.value })
+                  value=""
+                  placeholder="Set date"
+                  onChange={(v) => {
+                    if (v) props.onCell(r.id, dateProp, { start: v })
                   }}
                 />
               )}

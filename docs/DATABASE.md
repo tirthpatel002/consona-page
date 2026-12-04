@@ -73,6 +73,8 @@ Browser check: `npm run test:e2e` starts the dev server and drives the real UI (
 
 ## Everyday UX
 
+No native-looking form controls. Every dropdown uses the shared `Select` (`ui/select.tsx`): a soft trigger that opens a portaled floating card with search on long lists and full keyboard support. Every date field uses `DateInput` (`ui/dateInput.tsx`): a month grid with Today and Clear, plus a time field for date-time properties. Checkboxes are restyled in CSS. Portaled cards never close the panel they were opened from.
+
 - Add a view from one popover (10 layouts with icons and plain descriptions). Tabs have icons and a menu (Rename, Duplicate view, Delete view).
 - Toolbar: Filter, Sort and Group open floating popovers; Properties, View settings, Templates and lock are icon buttons with tooltips. Escape or an outside click closes a popover.
 - Table: click a column header for rename, sort, insert left/right, hide, wrap and delete. The "+" after the last column adds a property from plain types. "New page" sits under the rows. The row checkbox shows on hover.
