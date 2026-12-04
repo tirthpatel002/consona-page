@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react'
 import { CHART_TYPES, chartData, donutSlices, type ChartType } from './chartModel'
 import type { Calculation } from '../types'
 import type { ViewBodyProps } from './views'
@@ -8,6 +9,32 @@ const H = 260
 const PAD = { l: 40, r: 12, t: 12, b: 40 }
 
 const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
+
+/** Shows a bubble next to the pointer with the text of the hovered mark's <title> (kept for screen readers). */
+function Tip({ children }: { readonly children: ReactNode }) {
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null)
+  return (
+    <div
+      className="page-db__chart-wrap"
+      onMouseMove={(e) => {
+        const mark = (e.target as Element).closest('rect.page-db__bar, circle, path.page-db__slice')
+        const text = [...(mark?.children ?? [])].find((c) => c.tagName.toLowerCase() === 'title')?.textContent
+        const box = e.currentTarget.getBoundingClientRect()
+        setTip(text ? { x: e.clientX - box.left, y: e.clientY - box.top, text } : null)
+      }}
+      onMouseLeave={() => {
+        setTip(null)
+      }}
+    >
+      {children}
+      {tip ? (
+        <div className="page-db__chart-tip" role="status" style={{ left: tip.x + 12, top: tip.y + 12 }}>
+          {tip.text}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 export function ChartView(props: ViewBodyProps) {
   const { view, schema, rows, groups, locked } = props
@@ -206,7 +233,7 @@ export function ChartView(props: ViewBodyProps) {
           <span className="page-db__muted">Showing the first 200 groups and 50 sub-groups.</span>
         ) : null}
       </div>
-      {body}
+      <Tip>{body}</Tip>
     </div>
   )
 }

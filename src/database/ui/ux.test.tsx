@@ -120,4 +120,27 @@ describe('database UX', () => {
     expect(tagged.length).toBe(1)
     unmount()
   })
+
+  it('hovering a chart mark shows a tooltip bubble', async () => {
+    const { el, store, unmount } = await setup()
+    await createDatabaseEngine({ store }).edit('d1', {
+      steps: [{ op: 'addView', id: 'ch', layout: 'chart', name: 'Chart' }],
+    })
+    await settle()
+    const tab = [...el.querySelectorAll<HTMLElement>('[role="tab"], a, button')].find((b) =>
+      b.textContent.trim().startsWith('Chart'),
+    )
+    act(() => tab?.click())
+    await settle()
+    const mark = q(
+      el,
+      '.page-db__chart-svg rect.page-db__bar, .page-db__chart-svg circle, .page-db__chart-svg path.page-db__slice',
+    )
+    expect(mark).not.toBeNull()
+    act(() => {
+      mark?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }))
+    })
+    expect(q(el, '.page-db__chart-tip')?.textContent).toMatch(/:\s*\d/)
+    unmount()
+  })
 })

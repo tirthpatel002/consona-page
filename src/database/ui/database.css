@@ -1741,3 +1741,20 @@
   outline: none;
   background: rgba(55, 53, 47, 0.06);
 }
+
+.page-db__chart-wrap {
+  position: relative;
+}
+.page-db__chart-tip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  background: #2b2a27;
+  color: #fff;
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(15, 15, 15, 0.25);
+  white-space: nowrap;
+  animation: page-db-fade 0.1s ease-out;
+}
