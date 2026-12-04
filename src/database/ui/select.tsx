@@ -114,10 +114,7 @@ export function Select({ value, onChange, children, disabled, className, title, 
     }
   }, [open])
   useEffect(() => {
-    if (open)
-      card.current
-        ?.querySelector<HTMLElement>('[data-active="true"]')
-        ?.scrollIntoView?.({ block: 'nearest' })
+    if (open) card.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [open, active])
 
   const onKeys = (e: KeyboardEvent) => {

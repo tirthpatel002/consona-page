@@ -62,8 +62,7 @@ try {
     await page.click(triggerSel)
     await page.waitForSelector('[role="listbox"]')
     await page.evaluate(
-      (t) =>
-        [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim() === t)?.click(),
+      (t) => [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim() === t)?.click(),
       text,
     )
   }
@@ -408,15 +407,12 @@ try {
       find.click()
     }, i)
     await page.waitForFunction(
-      (idx) =>
-        [...document.querySelectorAll('.page-db__row')][idx].querySelector('button[aria-label^="Matches for"]'),
+      (idx) => [...document.querySelectorAll('.page-db__row')][idx].querySelector('button[aria-label^="Matches for"]'),
       {},
       i,
     )
     await page.evaluate((idx) => {
-      ;[...document.querySelectorAll('.page-db__row')][idx]
-        .querySelector('button[aria-label^="Matches for"]')
-        .click()
+      ;[...document.querySelectorAll('.page-db__row')][idx].querySelector('button[aria-label^="Matches for"]').click()
     }, i)
     await page.waitForSelector('[role="listbox"]')
     await page.evaluate(() => document.querySelectorAll('[role="option"]')[1].click())
@@ -503,8 +499,8 @@ try {
   await page.waitForSelector('[aria-label="Add a widget"]')
   await page.click('[aria-label="Add a widget"]')
   await page.waitForSelector('[role="listbox"]')
-  await page.evaluate(
-    () => [...document.querySelectorAll('[role="option"]')].find((o) => o.getAttribute('data-value') !== '')?.click(),
+  await page.evaluate(() =>
+    [...document.querySelectorAll('[role="option"]')].find((o) => o.getAttribute('data-value') !== '')?.click(),
   )
   await page.waitForSelector('.page-db__dash-widget .page-db__row')
   await selPick('[aria-label^="Widget height for"]', 'tall')
