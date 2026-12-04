@@ -3,6 +3,7 @@ import * as z from 'zod/mini'
 import { blockPlugin, defineBlock } from '../../editor/core'
 import { DatabaseView } from '../../database/ui/DatabaseView'
 import { useDatabaseHost, type DatabaseHost } from '../../database/ui/host'
+import { Select } from '../../database/ui/select'
 
 export const linkedDatabaseSchema = z.object({
   /** The database shown. Empty until the writer picks one. */
@@ -37,8 +38,7 @@ function Picker({ host, onPick }: { readonly host: DatabaseHost; readonly onPick
       ) : choices.length === 0 ? (
         <span className="page-db__muted">There are no databases yet. Add a database block first.</span>
       ) : (
-        <select
-          className="page-db__select"
+        <Select
           aria-label="Database to link"
           value=""
           onChange={(e) => {
@@ -51,7 +51,7 @@ function Picker({ host, onPick }: { readonly host: DatabaseHost; readonly onPick
               {c.title || 'Untitled database'}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </div>
   )

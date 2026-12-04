@@ -19,6 +19,7 @@ import {
   type View,
 } from '../types'
 import { OP_LABELS, columnsFor, moveColumn, opNeedsValue, setColumnVisible } from './model'
+import { Select } from './select'
 
 export interface PanelProps {
   readonly schema: DatabaseSchema
@@ -70,7 +71,7 @@ function ValueInput({
   if (condition.op === 'in_group' || condition.op === 'not_in_group') {
     const groups = property.type === 'status' ? property.config.groups : []
     return (
-      <select
+      <Select
         aria-label="Group"
         value={String(value ?? '')}
         onChange={(e) => {
@@ -82,7 +83,7 @@ function ValueInput({
             {g.name}
           </option>
         ))}
-      </select>
+      </Select>
     )
   }
   switch (property.type) {
@@ -90,7 +91,7 @@ function ValueInput({
     case 'multi_select':
     case 'status':
       return (
-        <select
+        <Select
           aria-label="Value"
           value={String(value ?? '')}
           onChange={(e) => {
@@ -102,11 +103,11 @@ function ValueInput({
               {o.name}
             </option>
           ))}
-        </select>
+        </Select>
       )
     case 'checkbox':
       return (
-        <select
+        <Select
           aria-label="Value"
           value={value === false ? 'false' : 'true'}
           onChange={(e) => {
@@ -115,7 +116,7 @@ function ValueInput({
         >
           <option value="true">Checked</option>
           <option value="false">Unchecked</option>
-        </select>
+        </Select>
       )
     case 'number':
     case 'unique_id':
@@ -181,7 +182,7 @@ export function ConditionList({
         if (!property) return null
         return (
           <div key={i} className="page-db__condition">
-            <select
+            <Select
               aria-label="Property"
               value={c.property}
               onChange={(e) => {
@@ -194,8 +195,8 @@ export function ConditionList({
                   {p.name}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Operator"
               value={c.op}
               onChange={(e) => {
@@ -213,7 +214,7 @@ export function ConditionList({
                   {OP_LABELS[op] ?? op}
                 </option>
               ))}
-            </select>
+            </Select>
             {opNeedsValue(c.op) ? (
               <ValueInput
                 property={property}
@@ -265,7 +266,7 @@ export function SortPanel({
     <div className="page-db__conditions">
       {sorts.map((s, i) => (
         <div key={i} className="page-db__condition">
-          <select
+          <Select
             aria-label="Sort property"
             value={s.property}
             onChange={(e) => {
@@ -277,8 +278,8 @@ export function SortPanel({
                 {p.name}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="Sort direction"
             value={s.direction}
             onChange={(e) => {
@@ -289,7 +290,7 @@ export function SortPanel({
           >
             <option value="asc">Ascending</option>
             <option value="desc">Descending</option>
-          </select>
+          </Select>
           <button
             type="button"
             className="page-db__icon-btn"
@@ -340,7 +341,7 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
     <div className="page-db__conditions">
       <label className="page-db__field">
         <span>Group by</span>
-        <select
+        <Select
           aria-label="Group by"
           disabled={locked}
           value={rule?.property ?? ''}
@@ -363,7 +364,7 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
               {p.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {rule ? (
         <label className="page-db__field">
@@ -383,7 +384,7 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
       {rule ? (
         <label className="page-db__field">
           <span>Sub-group by</span>
-          <select
+          <Select
             aria-label="Sub-group by"
             disabled={locked}
             value={view.subGroup?.property ?? ''}
@@ -408,13 +409,13 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
                   {p.name}
                 </option>
               ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {rule && schema.properties.find((p) => p.id === rule.property)?.type === 'date' ? (
         <label className="page-db__field">
           <span>Date by</span>
-          <select
+          <Select
             aria-label="Group dates by"
             disabled={locked}
             value={rule.by ?? 'month'}
@@ -433,7 +434,7 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
                 {b}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
     </div>
@@ -521,7 +522,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
               {p.type === 'title' ? (
                 <span className="page-db__muted">Title</span>
               ) : (
-                <select
+                <Select
                   aria-label={`Type of ${p.name}`}
                   disabled={locked}
                   value={p.type}
@@ -534,7 +535,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                       {typeLabel(t)}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
               <button
                 type="button"
@@ -660,7 +661,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
             setName(e.currentTarget.value)
           }}
         />
-        <select
+        <Select
           aria-label="New property type"
           disabled={locked}
           value={type}
@@ -673,7 +674,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
               {typeLabel(t)}
             </option>
           ))}
-        </select>
+        </Select>
         {type === 'formula' ? (
           <>
             <input
@@ -685,7 +686,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                 setExpression(e.currentTarget.value)
               }}
             />
-            <select
+            <Select
               aria-label="Formula result"
               value={resultType}
               onChange={(e) => {
@@ -697,12 +698,12 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                   {t}
                 </option>
               ))}
-            </select>
+            </Select>
           </>
         ) : null}
         {type === 'relation' ? (
           <>
-            <select
+            <Select
               aria-label="Related database"
               value={target || (links?.databases[0]?.id ?? '')}
               onChange={(e) => {
@@ -714,7 +715,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                   {d.title || 'Untitled'}
                 </option>
               ))}
-            </select>
+            </Select>
             <label>
               <input
                 type="checkbox"
@@ -739,7 +740,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
         ) : null}
         {type === 'rollup' ? (
           <>
-            <select
+            <Select
               aria-label="Rollup relation"
               value={rollupRelation || (relations[0]?.id ?? '')}
               onChange={(e) => {
@@ -752,8 +753,8 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                   {r.name}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Rollup property"
               value={rollupProp || (rollupDb?.properties[0]?.id ?? '')}
               onChange={(e) => {
@@ -765,8 +766,8 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                   {r.name}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Rollup calculation"
               value={rollupCalc}
               onChange={(e) => {
@@ -778,7 +779,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                   {c.replace(/_/g, ' ')}
                 </option>
               ))}
-            </select>
+            </Select>
           </>
         ) : null}
         <button type="submit" className="page-db__btn" disabled={locked || name.trim() === ''}>
@@ -821,7 +822,7 @@ export function SettingsPanel({
       ) : null}
       <label className="page-db__field">
         <span>Open pages in</span>
-        <select
+        <Select
           aria-label="Open pages in"
           disabled={locked}
           value={view.openPagesIn}
@@ -832,7 +833,7 @@ export function SettingsPanel({
           <option value="side">Side peek</option>
           <option value="center">Center peek</option>
           <option value="full">Full page</option>
-        </select>
+        </Select>
       </label>
       <label className="page-db__field">
         <span>Wrap cells</span>
@@ -859,7 +860,7 @@ export function SettingsPanel({
       {view.layout === 'table' ? (
         <label className="page-db__field">
           <span>Sub-items</span>
-          <select
+          <Select
             aria-label="Sub-items property"
             disabled={locked}
             value={typeof view.options['subItems'] === 'string' ? view.options['subItems'] : ''}
@@ -873,13 +874,13 @@ export function SettingsPanel({
                 {x.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {view.layout === 'timeline' ? (
         <label className="page-db__field">
           <span>Dependencies</span>
-          <select
+          <Select
             aria-label="Dependencies property"
             disabled={locked}
             value={typeof view.options['dependencies'] === 'string' ? view.options['dependencies'] : ''}
@@ -895,14 +896,14 @@ export function SettingsPanel({
                   {x.name} (blocked by)
                 </option>
               ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {view.layout === 'gallery' ? (
         <>
           <label className="page-db__field">
             <span>Card size</span>
-            <select
+            <Select
               aria-label="Card size"
               disabled={locked}
               value={typeof view.options['cardSize'] === 'string' ? view.options['cardSize'] : 'medium'}
@@ -913,11 +914,11 @@ export function SettingsPanel({
               <option value="small">Small</option>
               <option value="medium">Medium</option>
               <option value="large">Large</option>
-            </select>
+            </Select>
           </label>
           <label className="page-db__field">
             <span>Cover</span>
-            <select
+            <Select
               aria-label="Card cover"
               disabled={locked}
               value={typeof view.options['cover'] === 'string' ? view.options['cover'] : ''}
@@ -933,7 +934,7 @@ export function SettingsPanel({
                     {x.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
         </>
       ) : null}
@@ -970,7 +971,7 @@ export function SettingsPanel({
               />
             ) : null}
             <div className="page-db__condition">
-              <select
+              <Select
                 aria-label="Color"
                 disabled={locked}
                 value={r.color}
@@ -985,8 +986,8 @@ export function SettingsPanel({
                     {c}
                   </option>
                 ))}
-              </select>
-              <select
+              </Select>
+              <Select
                 aria-label="Color target"
                 disabled={locked}
                 value={r.target === 'row' ? 'row' : r.target.property}
@@ -1005,7 +1006,7 @@ export function SettingsPanel({
                     Cell: {p.name}
                   </option>
                 ))}
-              </select>
+              </Select>
               <button
                 type="button"
                 className="page-db__icon-btn"
@@ -1076,7 +1077,7 @@ export function TemplatesPanel({
                 if (name && name !== t.name) edit([{ op: 'updateTemplate', id: t.id, changes: { name } }])
               }}
             />
-            <select
+            <Select
               aria-label={`Repeat ${t.name}`}
               value={t.repeat ?? ''}
               disabled={locked}
@@ -1095,7 +1096,7 @@ export function TemplatesPanel({
               {REPEAT_INTERVALS.map((r) => (
                 <option key={r} value={r}>{`Every ${r}`}</option>
               ))}
-            </select>
+            </Select>
             <button
               type="button"
               className="page-db__btn"

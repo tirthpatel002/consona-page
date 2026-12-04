@@ -10,6 +10,7 @@ import {
 import { nestedDatabaseView, useDatabaseHost } from './host'
 import type { DatabaseSummary } from '../types'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 /** How deep dashboards can nest. A dashboard inside a dashboard shows a note instead of recursing. */
 const DashboardDepth = createContext(0)
@@ -67,7 +68,7 @@ export function DashboardView(props: ViewBodyProps) {
           <section key={w.id} className="page-db__dash-widget" style={{ height: widgetHeight(w) }}>
             {editing ? (
               <div className="page-db__dash-tools">
-                <select
+                <Select
                   aria-label={`Widget database for ${titleOf(w.databaseId)}`}
                   value={w.databaseId}
                   onChange={(e) => patch(w.id, { databaseId: e.currentTarget.value, viewId: undefined })}
@@ -77,8 +78,8 @@ export function DashboardView(props: ViewBodyProps) {
                       {d.id}
                     </option>
                   ))}
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label={`Widget height for ${titleOf(w.databaseId)}`}
                   value={w.height ?? 'medium'}
                   onChange={(e) => patch(w.id, { height: e.currentTarget.value as WidgetHeight })}
@@ -88,7 +89,7 @@ export function DashboardView(props: ViewBodyProps) {
                       {h}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   className="page-db__link-btn"
@@ -113,7 +114,7 @@ export function DashboardView(props: ViewBodyProps) {
         ))}
       </div>
       {editing && databases.length > 0 ? (
-        <select
+        <Select
           aria-label="Add a widget"
           value=""
           onChange={(e) => {
@@ -128,7 +129,7 @@ export function DashboardView(props: ViewBodyProps) {
               {d.id}
             </option>
           ))}
-        </select>
+        </Select>
       ) : null}
       {widgets.length === 0 && !editing ? (
         <p className="page-db__muted">No widgets yet. Edit the dashboard to add one.</p>

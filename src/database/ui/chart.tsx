@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { CHART_TYPES, chartData, donutSlices, type ChartType } from './chartModel'
 import type { Calculation } from '../types'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 const AGGREGATES: readonly Calculation[] = ['count', 'sum', 'average', 'median', 'min', 'max']
 const W = 560
@@ -182,7 +183,7 @@ export function ChartView(props: ViewBodyProps) {
   return (
     <div className="page-db__chart" data-type={type}>
       <div className="page-db__cal-head">
-        <select
+        <Select
           aria-label="Chart type"
           value={type}
           disabled={locked}
@@ -193,8 +194,8 @@ export function ChartView(props: ViewBodyProps) {
               {t === 'hbar' ? 'Horizontal bar' : t[0]?.toUpperCase() + t.slice(1)}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Chart value"
           value={valueProp ? fn : 'count'}
           disabled={locked || numbers.length === 0}
@@ -205,9 +206,9 @@ export function ChartView(props: ViewBodyProps) {
               {a}
             </option>
           ))}
-        </select>
+        </Select>
         {numbers.length ? (
-          <select
+          <Select
             aria-label="Chart value property"
             value={valueProp?.id ?? ''}
             disabled={locked}
@@ -224,7 +225,7 @@ export function ChartView(props: ViewBodyProps) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
         {!view.group ? (
           <span className="page-db__muted">Group by a property (Group tab) to split the chart.</span>

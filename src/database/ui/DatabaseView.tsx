@@ -44,6 +44,7 @@ import { TimelineView } from './timeline'
 import { BoardView, valueForGroup, GalleryView } from './cards'
 import { ListView, TableView, type ViewBodyProps } from './views'
 import './database.css'
+import { Select } from './select'
 
 type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings' | 'templates'
 
@@ -844,7 +845,7 @@ function BulkBar({
       <span>{count} selected</span>
       {property ? (
         <>
-          <select
+          <Select
             aria-label="Property to set"
             value={id}
             onChange={(e) => {
@@ -856,7 +857,7 @@ function BulkBar({
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
           <CellEditor key={id} property={property} row={blank} onCommit={(v) => onSet(property, v)} />
         </>
       ) : null}

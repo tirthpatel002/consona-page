@@ -5,6 +5,7 @@ import type { DateValue, FileValue, Property, SelectOption, StoredRow } from '..
 import { useDatabaseHost } from './host'
 import { TagPicker } from './tagPicker'
 import { displayText, formatNumber, progressOf } from './model'
+import { Select } from './select'
 
 const optionsOf = (property: Property): readonly SelectOption[] =>
   property.type === 'select' || property.type === 'multi_select' || property.type === 'status'
@@ -427,8 +428,7 @@ export function RelationCell({
         </span>
       ))}
       {disabled || free.length === 0 ? null : (
-        <select
-          className="page-db__select page-db__relation-add"
+        <Select
           aria-label={`Add to ${property.name}`}
           value=""
           onChange={(e) => {
@@ -442,7 +442,7 @@ export function RelationCell({
               {o.title || 'Untitled'}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </span>
   )
@@ -513,7 +513,7 @@ function PlaceCell({
         found.length === 0 ? (
           <span className="page-db__muted">No match</span>
         ) : (
-          <select
+          <Select
             aria-label={`Matches for ${label}`}
             value=""
             onChange={(e) => {
@@ -528,7 +528,7 @@ function PlaceCell({
                 {[f.name, f.address].filter(Boolean).join(', ')}
               </option>
             ))}
-          </select>
+          </Select>
         )
       ) : null}
     </span>

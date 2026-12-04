@@ -1,6 +1,7 @@
 import { MAX_ITEMS, mapData } from './mapModel'
 import { useDatabaseHost } from './host'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 const W = 640
 const H = 360
@@ -25,7 +26,7 @@ export function MapView(props: ViewBodyProps) {
         {places.length === 0 ? (
           <span className="page-db__muted">Add a place property to put rows on the map.</span>
         ) : (
-          <select
+          <Select
             aria-label="Map place property"
             value={property?.id ?? ''}
             disabled={locked}
@@ -36,7 +37,7 @@ export function MapView(props: ViewBodyProps) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         )}
         {data.overCap > 0 ? (
           <span className="page-db__muted">

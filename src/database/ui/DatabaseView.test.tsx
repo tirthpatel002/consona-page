@@ -53,14 +53,16 @@ describe('DatabaseView', () => {
 
   it('computes a column calculation over the shown rows', async () => {
     const { el, unmount } = await setup()
-    const select = el.querySelector<HTMLSelectElement>('[aria-label="Calculate Points"]')
+    const select = el.querySelector<HTMLElement>('button[aria-label="Calculate Points"]')
     expect(select).not.toBeNull()
-    await act(async () => {
-      if (!select) return
-      select.value = 'sum'
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    await settle()
+    if (select) {
+      act(() => select.click())
+      await settle()
+      const option = document.body.querySelector<HTMLElement>('[role="option"][data-value="sum"]')
+      expect(option).not.toBeNull()
+      act(() => option?.click())
+      await settle()
+    }
     expect(el.querySelector('.page-db__calc-value')?.textContent).toBe('12')
     unmount()
   })

@@ -11,6 +11,7 @@ import {
 import type { JsonValue } from '../../editor/core/json'
 import type { Property, PropertyConfigs } from '../types'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 const newQuestionId = (): string => `q${Math.random().toString(36).slice(2, 10)}`
 
@@ -59,7 +60,7 @@ function AnswerInput({
     case 'select':
     case 'status':
       return (
-        <select
+        <Select
           className={cls}
           aria-label={label}
           value={typeof value === 'string' ? value : ''}
@@ -71,7 +72,7 @@ function AnswerInput({
               {o.name}
             </option>
           ))}
-        </select>
+        </Select>
       )
     case 'multi_select': {
       const picked = Array.isArray(value) ? value : []
@@ -178,7 +179,7 @@ function QuestionEditor({
         }}
       />
       <span className="page-db__form-showif">
-        <select
+        <Select
           aria-label={`${property.name} show-if question`}
           value={showIf?.question ?? ''}
           onChange={(e) => {
@@ -192,10 +193,10 @@ function QuestionEditor({
               {`Show if ${byId.get(q.property)?.name ?? 'another answer'} matches`}
             </option>
           ))}
-        </select>
+        </Select>
         {showIf ? (
           showIfOptions.length > 0 ? (
-            <select
+            <Select
               aria-label={`${property.name} show-if value`}
               value={typeof showIf.equals === 'string' ? showIf.equals : ''}
               onChange={(e) => patch({ showIf: { question: showIf.question, equals: e.currentTarget.value } })}
@@ -206,7 +207,7 @@ function QuestionEditor({
                   {o.name}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             <input
               type="text"
@@ -258,7 +259,7 @@ export function FormView(props: ViewBodyProps) {
           ) : null
         })}
         {unused.length > 0 ? (
-          <select
+          <Select
             aria-label="Add a question"
             value=""
             onChange={(e) => {
@@ -273,7 +274,7 @@ export function FormView(props: ViewBodyProps) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
         <div className="page-db__form-q">
           <input

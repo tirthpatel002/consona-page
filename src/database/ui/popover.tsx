@@ -20,7 +20,10 @@ export function Popover({ open, onOpenChange, label, trigger, children, align = 
   useEffect(() => {
     if (!open) return
     const onDown = (event: MouseEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) onOpenChange(false)
+      const t = event.target as HTMLElement
+      // Portaled floating cards (select options, tag picker) live outside this root but belong to it.
+      if (t.closest?.('.page-db__sel-card, .page-db__tagpop')) return
+      if (root.current && !root.current.contains(t)) onOpenChange(false)
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return

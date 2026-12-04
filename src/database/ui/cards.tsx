@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Property, StoredRow } from '../types'
 import { CellDisplay } from './cells'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 /** The value a card takes when it moves into a group, or `undefined` when the property cannot be set by moving. */
 export function valueForGroup(property: Property | undefined, key: string): { value: unknown } | null {
@@ -132,7 +133,7 @@ export function BoardView(props: ViewBodyProps) {
             <div key={r.id} className="page-db__card-wrap">
               <Card props={props} row={r} />
               {settable && !locked ? (
-                <select
+                <Select
                   className="page-db__card-move"
                   aria-label={`Move ${String(r.values[props.columns.find((c) => c.property.type === 'title')?.property.id ?? ''] ?? 'card')}`}
                   value={g.key}
@@ -145,7 +146,7 @@ export function BoardView(props: ViewBodyProps) {
                       {o.label || 'No value'}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : null}
             </div>
           ))}

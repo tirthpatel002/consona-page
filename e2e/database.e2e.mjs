@@ -50,6 +50,23 @@ try {
     await page.waitForSelector(sel)
     await page.click(sel)
   }
+  // Styled Select: open the trigger button, then click the option in the portaled listbox.
+  const selPick = async (triggerSel, value) => {
+    await page.waitForSelector(triggerSel)
+    await page.click(triggerSel)
+    await page.waitForSelector('[role="listbox"]')
+    await page.click(`[role="option"][data-value="${value}"]`)
+  }
+  const selPickText = async (triggerSel, text) => {
+    await page.waitForSelector(triggerSel)
+    await page.click(triggerSel)
+    await page.waitForSelector('[role="listbox"]')
+    await page.evaluate(
+      (t) =>
+        [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim() === t)?.click(),
+      text,
+    )
+  }
   // Properties: add a number, a select and a checkbox.
   await page.evaluate(() =>
     [...document.querySelectorAll('.page-db__toolbar button')]
@@ -58,7 +75,8 @@ try {
   )
   const addProp = async (name, type) => {
     await page.type('[aria-label="New property name"]', name)
-    await page.select('[aria-label="New property type"]', type)
+    await selPick('[aria-label="New property type"]', type)
+    await page.focus('[aria-label="New property name"]')
     await page.keyboard.press('Enter')
     await page.waitForFunction((n) => document.querySelector(`.page-db__prop[data-prop="${n}"]`), {}, name)
   }
@@ -134,9 +152,8 @@ try {
     [...document.querySelectorAll('.page-db__pop-card button')].find((b) => b.textContent.includes('Add sort')).click(),
   )
   await page.waitForSelector('[aria-label="Sort property"]')
-  const props = await page.$$eval('[aria-label="Sort property"] option', (o) => o.map((x) => [x.value, x.textContent]))
-  await page.select('[aria-label="Sort property"]', props.find((p) => p[1] === 'Points')[0])
-  await page.select('[aria-label="Sort direction"]', 'desc')
+  await selPickText('[aria-label="Sort property"]', 'Points')
+  await selPick('[aria-label="Sort direction"]', 'desc')
   await new Promise((r) => setTimeout(r, 200))
   const sorted = await page.$$eval('.page-db__row [aria-label="Name"]', (els) => els.map((e) => e.value))
   assert.deepEqual(sorted, ['Fix bug', 'Write docs', 'Ship it'])
@@ -153,10 +170,8 @@ try {
       .click(),
   )
   await page.waitForSelector('[aria-label="Operator"]')
-  const fprops = await page.$$eval('[aria-label="Property"] option', (o) => o.map((x) => [x.value, x.textContent]))
-  await page.select('[aria-label="Property"]', fprops.find((p) => p[1] === 'State')[0])
-  await page.waitForSelector('select[aria-label="Value"]')
-  await page.select('select[aria-label="Value"]', open)
+  await selPickText('[aria-label="Property"]', 'State')
+  await selPick('[aria-label="Value"]', open)
   await new Promise((r) => setTimeout(r, 200))
   const filtered = await page.$$eval('.page-db__row [aria-label="Name"]', (els) => els.map((e) => e.value))
   assert.deepEqual(filtered, ['Write docs', 'Ship it'])
@@ -164,7 +179,7 @@ try {
 
   await page.keyboard.press('Escape')
   // Calculation: sum of Points over the filtered rows (5 + 2).
-  await page.select('[aria-label="Calculate Points"]', 'sum')
+  await selPick('[aria-label="Calculate Points"]', 'sum')
   await page.waitForFunction(() => document.querySelector('.page-db__calc-value')?.textContent === '7')
 
   // Open a row in the side peek, edit, close.
@@ -228,10 +243,11 @@ try {
     throw new Error('no property form')
   })
   await page.type('[aria-label="New property name"]', 'Double')
-  await page.select('[aria-label="New property type"]', 'formula')
+  await selPick('[aria-label="New property type"]', 'formula')
   await page.waitForSelector('[aria-label="Formula"]')
   await page.type('[aria-label="Formula"]', 'prop("Points") * 2')
-  await page.select('[aria-label="Formula result"]', 'number')
+  await selPick('[aria-label="Formula result"]', 'number')
+  await page.focus('[aria-label="Formula"]')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.querySelector('.page-db__prop[data-prop="Double"]'))
 
@@ -249,7 +265,7 @@ try {
   let cols = await colTitles()
   assert.ok(cols.find((c) => c[0] === open)[1].includes('Write docs'))
   await page.screenshot({ path: `${SHOTS}/db-board.png` })
-  await page.select('[aria-label="Move Write docs"]', shut)
+  await selPick('[aria-label="Move Write docs"]', shut)
   await page.waitForFunction(
     (k) =>
       [...document.querySelectorAll(`.page-db__column[data-group="${k}"] .page-db__card-title`)].some(
@@ -284,7 +300,8 @@ try {
   })
   await page.waitForSelector('[aria-label="New property name"]')
   await page.type('[aria-label="New property name"]', 'Due')
-  await page.select('[aria-label="New property type"]', 'date')
+  await selPick('[aria-label="New property type"]', 'date')
+  await page.focus('[aria-label="New property name"]')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.querySelector('.page-db__prop[data-prop="Due"]'))
   await addView('calendar')
@@ -354,17 +371,7 @@ try {
   assert.equal((await leftOf()) - beforeLeft, 120, 'bar moved right by three days')
   await page.screenshot({ path: `${SHOTS}/db-timeline.png` })
 
-  const selectByText = async (selector, text) => {
-    await page.$eval(
-      selector,
-      (sel, t) => {
-        const opt = [...sel.options].find((o) => o.textContent.trim() === t)
-        sel.value = opt.value
-        sel.dispatchEvent(new Event('change', { bubbles: true }))
-      },
-      text,
-    )
-  }
+  const selectByText = selPickText
   const toolbarClick = async (startsWith) => {
     await page.evaluate(
       (s) =>
@@ -401,17 +408,18 @@ try {
       find.click()
     }, i)
     await page.waitForFunction(
-      (idx) => [...document.querySelectorAll('.page-db__row')][idx].querySelector('select[aria-label^="Matches for"]'),
+      (idx) =>
+        [...document.querySelectorAll('.page-db__row')][idx].querySelector('button[aria-label^="Matches for"]'),
       {},
       i,
     )
     await page.evaluate((idx) => {
-      const sel = [...document.querySelectorAll('.page-db__row')][idx].querySelector(
-        'select[aria-label^="Matches for"]',
-      )
-      sel.value = sel.options[1].value
-      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      ;[...document.querySelectorAll('.page-db__row')][idx]
+        .querySelector('button[aria-label^="Matches for"]')
+        .click()
     }, i)
+    await page.waitForSelector('[role="listbox"]')
+    await page.evaluate(() => document.querySelectorAll('[role="option"]')[1].click())
     await new Promise((r) => setTimeout(r, 300))
   }
 
@@ -493,15 +501,13 @@ try {
     [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit dashboard')?.click(),
   )
   await page.waitForSelector('[aria-label="Add a widget"]')
-  await page.$eval('[aria-label="Add a widget"]', (sel) => {
-    sel.value = [...sel.options].find((o) => o.value !== '').value
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  await page.click('[aria-label="Add a widget"]')
+  await page.waitForSelector('[role="listbox"]')
+  await page.evaluate(
+    () => [...document.querySelectorAll('[role="option"]')].find((o) => o.getAttribute('data-value') !== '')?.click(),
+  )
   await page.waitForSelector('.page-db__dash-widget .page-db__row')
-  await page.$eval('[aria-label^="Widget height for"]', (sel) => {
-    sel.value = 'tall'
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  await selPick('[aria-label^="Widget height for"]', 'tall')
   await new Promise((r) => setTimeout(r, 300))
   await page.screenshot({ path: `${SHOTS}/db-dashboard.png` })
 

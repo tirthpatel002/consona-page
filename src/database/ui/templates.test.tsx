@@ -63,13 +63,14 @@ describe('Database templates', () => {
       })
       await settle()
     }
-    const repeat = el.querySelector<HTMLSelectElement>('select[aria-label^="Repeat"]')
+    const repeat = el.querySelector<HTMLElement>('button[aria-label^="Repeat"]')
     expect(repeat).not.toBeNull()
     if (repeat) {
-      await act(async () => {
-        repeat.value = 'week'
-        repeat.dispatchEvent(new Event('change', { bubbles: true }))
-      })
+      act(() => repeat.click())
+      await settle()
+      const option = document.body.querySelector<HTMLElement>('[role="option"][data-value="week"]')
+      expect(option).not.toBeNull()
+      act(() => option?.click())
       await settle()
     }
     templates = (await host.store.getDatabase('d1'))?.schema.templates ?? []

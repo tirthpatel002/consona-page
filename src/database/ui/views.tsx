@@ -8,6 +8,7 @@ import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
 import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
+import { Select } from './select'
 
 export interface ViewBodyProps {
   readonly schema: DatabaseSchema
@@ -485,7 +486,7 @@ export function TableView(props: ViewBodyProps) {
                 <td key={c.property.id} className="page-db__td">
                   {offered ? (
                     <label className="page-db__calc-cell">
-                      <select
+                      <Select
                         aria-label={`Calculate ${c.property.name}`}
                         disabled={locked}
                         value={fn}
@@ -498,7 +499,7 @@ export function TableView(props: ViewBodyProps) {
                             {CALC_LABEL[f] ?? f}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                       {fn === 'none' ? null : (
                         <span className="page-db__calc-value">{calcText(fn, props.calculations[c.property.id])}</span>
                       )}

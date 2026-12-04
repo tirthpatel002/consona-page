@@ -73,15 +73,16 @@ describe('DashboardView', () => {
       ;[...el.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit dashboard')?.click()
     })
     await settle()
-    const height = el.querySelector<HTMLSelectElement>('[aria-label="Widget height for d2"]')
+    const height = el.querySelector<HTMLElement>('button[aria-label="Widget height for d2"]')
     expect(height).not.toBeNull()
-    await act(async () => {
-      if (height) {
-        height.value = 'tall'
-        height.dispatchEvent(new Event('change', { bubbles: true }))
-      }
-    })
-    await settle()
+    if (height) {
+      act(() => height.click())
+      await settle()
+      const option = document.body.querySelector<HTMLElement>('[role="option"][data-value="tall"]')
+      expect(option).not.toBeNull()
+      act(() => option?.click())
+      await settle()
+    }
     act(() => el.querySelector<HTMLElement>('[aria-label="Remove widget for d1"]')?.click())
     await settle()
     const db = await host.store.getDatabase('d1')

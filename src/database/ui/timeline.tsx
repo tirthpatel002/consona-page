@@ -13,6 +13,7 @@ import {
   type Zoom,
 } from './timelineModel'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 export function TimelineView(props: ViewBodyProps) {
   const { view, schema, rows, locked, now } = props
@@ -78,7 +79,7 @@ export function TimelineView(props: ViewBodyProps) {
           </button>
         ))}
         {dateProps.length > 1 ? (
-          <select
+          <Select
             aria-label="Timeline date property"
             value={dateProp.id}
             disabled={locked}
@@ -89,7 +90,7 @@ export function TimelineView(props: ViewBodyProps) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
       </div>
       <div className="page-db__tl-scroll">

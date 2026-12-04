@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { DateValue } from '../types'
 import { isoDay, monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
 import type { ViewBodyProps } from './views'
+import { Select } from './select'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = [
@@ -99,7 +100,7 @@ export function CalendarView(props: ViewBodyProps) {
           ))}
         </span>
         {dateProps.length > 1 ? (
-          <select
+          <Select
             aria-label="Calendar date property"
             value={dateProp.id}
             disabled={locked}
@@ -110,7 +111,7 @@ export function CalendarView(props: ViewBodyProps) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null}
       </div>
       <div className="page-db__cal-grid" role="grid" aria-label={label}>
