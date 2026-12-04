@@ -326,7 +326,7 @@ function Loaded({
         <>
           {flat === null && draftFilter === null ? (
             <p className="page-db__muted">
-              This view has a nested filter. Edit it from the engine, or replace it by adding conditions here.
+              This view uses a grouped filter that can't be edited here. Add a filter below to replace it.
             </p>
           ) : null}
           <ConditionList

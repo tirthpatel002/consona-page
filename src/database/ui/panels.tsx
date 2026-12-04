@@ -173,6 +173,9 @@ export function ConditionList({
   }
   return (
     <div className="page-db__conditions">
+      {conditions.length === 0 && addLabel ? (
+        <p className="page-db__muted">Nothing here yet. Pick a property, then say what it should be.</p>
+      ) : null}
       {conditions.map((c, i) => {
         const property = schema.properties.find((p) => p.id === c.property)
         if (!property) return null
