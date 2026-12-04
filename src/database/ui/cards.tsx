@@ -127,6 +127,7 @@ export function BoardView(props: ViewBodyProps) {
           <header className="page-db__column-head">
             {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
           </header>
+          {g.rows.length === 0 ? <p className="page-db__col-empty">Drop cards here</p> : null}
           {g.rows.map((r) => (
             <div key={r.id} className="page-db__card-wrap">
               <Card props={props} row={r} />
@@ -151,7 +152,7 @@ export function BoardView(props: ViewBodyProps) {
           {locked ? null : (
             <button
               type="button"
-              className="page-db__link-btn"
+              className="page-db__link-btn page-db__col-new"
               onClick={() => {
                 props.onAddRow(g.key)
               }}
