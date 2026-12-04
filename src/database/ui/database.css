@@ -1469,3 +1469,73 @@
 .page-db__tool:not(:has(.page-db__tool-text)) .page-db__badge {
   margin-left: 0.125rem;
 }
+
+/* table chrome: header menus, add column, add row */
+.page-db__th-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.125rem 0.25rem;
+  margin: 0 -0.25rem;
+  border-radius: var(--page-r-atom);
+  cursor: pointer;
+  text-align: left;
+}
+.page-db__th-btn:hover,
+.page-db__th-btn[aria-expanded='true'] {
+  background: var(--page-hover-fill);
+}
+.page-db__th-icon {
+  display: inline-flex;
+  opacity: 0.6;
+}
+.page-db__th-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-db__add-col {
+  padding: 0.25rem;
+}
+.page-db__end {
+  width: 2.5rem;
+  text-align: right;
+}
+.page-db__pop-input {
+  width: 100%;
+  margin-bottom: 0.25rem;
+}
+.page-db__newrow td {
+  border-bottom: var(--page-border-width) solid var(--page-border);
+  padding: 0;
+}
+.page-db__newrow-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--page-muted-fg);
+  padding: 0.375rem 0.5rem;
+  cursor: pointer;
+  text-align: left;
+}
+.page-db__newrow-btn:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+/* row selection box and open button appear on hover, like a spreadsheet you can trust */
+.page-db__row .page-db__gutter input[type='checkbox'] {
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+.page-db__row:hover .page-db__gutter input[type='checkbox'],
+.page-db__row .page-db__gutter input[type='checkbox']:checked,
+.page-db__row .page-db__gutter input[type='checkbox']:focus-visible {
+  opacity: 1;
+}

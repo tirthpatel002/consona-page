@@ -28,6 +28,7 @@ try {
 
   const db = '.page-db'
   const addView = async (layout) => {
+    await page.keyboard.press('Escape')
     await page.click('[aria-label="Add a view"]')
     await page.waitForSelector(`[aria-label="Add ${layout} view"]`)
     await page.click(`[aria-label="Add ${layout} view"]`)

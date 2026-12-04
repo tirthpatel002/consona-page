@@ -1,9 +1,12 @@
+import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, Property, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
+import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
+import type { DatabaseStep } from '../engine'
 import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
 
 export interface ViewBodyProps {
@@ -30,6 +33,9 @@ export interface ViewBodyProps {
   readonly onColumns: (columns: ReturnType<typeof moveColumn>) => void
   readonly onCalc: (propertyId: string, fn: Calculation) => void
   readonly onAddRow: (group?: string) => void
+  /** Schema edits from header menus (rename, sort, insert, hide, delete, add property). */
+  readonly onEdit?: (steps: readonly DatabaseStep[]) => void
+  readonly onMoreProperties?: () => void
   /** Sub-items: depth per row, which rows have children, which are open, and the actions. */
   readonly nest?: {
     readonly depth: ReadonlyMap<string, number>
@@ -149,7 +155,9 @@ function Header({
   view,
   locked,
   onColumns,
+  props,
 }: {
+  readonly props: ViewBodyProps
   readonly column: ColumnState
   readonly index: number
   readonly columns: readonly ColumnState[]
@@ -184,7 +192,23 @@ function Header({
         if (id && id !== column.property.id && !locked) onColumns(moveColumn(columns, id, index))
       }}
     >
-      <span className="page-db__th-name">{column.property.name}</span>
+      {props.onEdit ? (
+        <PropertyHeaderMenu
+          column={column}
+          columns={columns}
+          properties={props.schema.properties}
+          view={view}
+          locked={locked}
+          onEdit={props.onEdit}
+        >
+          <span className="page-db__th-icon" aria-hidden="true">
+            {PROPERTY_ICON[column.property.type]}
+          </span>
+          <span className="page-db__th-name">{column.property.name}</span>
+        </PropertyHeaderMenu>
+      ) : (
+        <span className="page-db__th-name">{column.property.name}</span>
+      )}
       {locked ? null : (
         <span
           className="page-db__resize"
@@ -372,6 +396,7 @@ export function TableView(props: ViewBodyProps) {
                 columns={shown}
                 view={view}
                 locked={locked}
+                props={props}
                 onColumns={(cols) => {
                   // Reordering inside the visible list must keep hidden ones; rebuild from all columns.
                   const hidden = columns.filter((x) => !x.visible)
@@ -383,7 +408,15 @@ export function TableView(props: ViewBodyProps) {
                 }}
               />
             ))}
-            <th className="page-db__end" aria-label="Actions" />
+            <th className="page-db__end">
+              {props.onEdit && !locked ? (
+                <AddPropertyMenu
+                  properties={props.schema.properties}
+                  onEdit={props.onEdit}
+                  onMore={props.onMoreProperties}
+                />
+              ) : null}
+            </th>
           </tr>
         </thead>
         {groupsOrAll.map((g) => (
@@ -402,6 +435,23 @@ export function TableView(props: ViewBodyProps) {
             )}
           </tbody>
         ))}
+        {locked ? null : (
+          <tbody className="page-db__newrow">
+            <tr>
+              <td colSpan={shown.length + 2}>
+                <button
+                  type="button"
+                  className="page-db__newrow-btn"
+                  onClick={() => {
+                    props.onAddRow()
+                  }}
+                >
+                  <Plus size={15} /> New page
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        )}
         <tfoot>
           <tr className="page-db__calc">
             <td className="page-db__gutter" />

@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDatabaseEngine } from '../engine'
+import { createMemoryDatabaseStore } from '../memoryStore'
+import { DatabaseView } from './DatabaseView'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)))
+
+async function setup() {
+  const store = createMemoryDatabaseStore()
+  const engine = createDatabaseEngine({ store })
+  await engine.createDatabase({ id: 'd1', title: 'Tasks' })
+  await engine.edit('d1', {
+    steps: [
+      { op: 'addProperty', id: 'pts', name: 'Points', type: 'number' },
+      { op: 'addRow', id: 'a', values: { title: 'Alpha', pts: 3 } },
+      { op: 'addRow', id: 'b', values: { title: 'Beta', pts: 9 } },
+    ],
+  })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<DatabaseView databaseId="d1" host={{ store, engine }} />))
+  await settle()
+  return { el, store, unmount: () => act(() => root.unmount()) }
+}
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+const q = (el: HTMLElement, sel: string) => el.querySelector<HTMLElement>(sel)
+const byText = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent.trim() === text)
+
+describe('database UX', () => {
+  it('the add-view menu explains each view and Escape closes it', async () => {
+    const { el, unmount } = await setup()
+    act(() => q(el, '[aria-label="Add a view"]')?.click())
+    const card = q(el, '[aria-label="New view"]')
+    expect(card?.textContent).toContain('Cards in columns')
+    expect(card?.querySelectorAll('[role="menuitem"]').length).toBe(10)
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(q(el, '[aria-label="New view"]')).toBeNull()
+    unmount()
+  })
+
+  it('clicking outside closes a floating panel', async () => {
+    const { el, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    expect(q(el, '[aria-label="Filter settings"]')).not.toBeNull()
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    })
+    expect(q(el, '[aria-label="Filter settings"]')).toBeNull()
+    unmount()
+  })
+
+  it('the New page row at the bottom of a table adds a row', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => byText(el, 'New page')?.click())
+    await settle()
+    expect((await store.listRows('d1')).length).toBe(3)
+    unmount()
+  })
+
+  it('the plus at the end of the header adds a typed property named after its type', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => q(el, '[aria-label="Add a property"]')?.click())
+    act(() => byText(el, 'Checkbox')?.click())
+    await settle()
+    const names = (await store.getDatabase('d1'))?.schema.properties.map((p) => p.name)
+    expect(names).toContain('Checkbox')
+    unmount()
+  })
+
+  it('a column header menu sorts the view and inserts a column to the left', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => q(el, '[aria-label="Points column options"]')?.click())
+    act(() => byText(el, 'Sort descending')?.click())
+    await settle()
+    const view = (await store.getDatabase('d1'))?.schema.views[0]
+    expect(view?.sorts).toEqual([{ property: 'pts', direction: 'desc' }])
+    act(() => q(el, '[aria-label="Points column options"]')?.click())
+    act(() => byText(el, 'Insert left')?.click())
+    await settle()
+    const props = (await store.getDatabase('d1'))?.schema.properties.map((p) => p.name)
+    expect(props).toEqual(['Name', 'Property', 'Points'])
+    unmount()
+  })
+})

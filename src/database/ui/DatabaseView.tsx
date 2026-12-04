@@ -213,6 +213,10 @@ function Loaded({
 
   const bodyProps: ViewBodyProps = {
     schema: derived,
+    onEdit: edit,
+    onMoreProperties: () => {
+      setPanel('props')
+    },
     stored: storedById,
     nest:
       nesting && subRel
