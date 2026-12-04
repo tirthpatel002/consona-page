@@ -90,6 +90,50 @@ export interface CellEditorProps {
   readonly row: StoredRow
   readonly disabled?: boolean
   readonly onCommit: (value: unknown) => void
+  /** Creates a new select option by name and sets it on the row in one step. Without it, tags can only be picked. */
+  readonly onCreateOption?: (options: readonly SelectOption[], value: unknown) => void
+}
+
+const TAG_COLORS: readonly Color[] = ['blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'red', 'brown', 'gray']
+
+/** A type-to-add field: Enter picks the option with that name, or creates it with the next color. */
+function TagInput({
+  property,
+  current,
+  multi,
+  onCommit,
+  onCreateOption,
+}: {
+  readonly property: Property
+  readonly current: readonly string[]
+  readonly multi: boolean
+  readonly onCommit: (v: unknown) => void
+  readonly onCreateOption?: CellEditorProps['onCreateOption']
+}) {
+  const options = optionsOf(property)
+  return (
+    <input
+      className="page-db__tag-input"
+      aria-label={`Add ${property.name} tag`}
+      placeholder={onCreateOption ? 'Type to add or create' : 'Type to add'}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return
+        const name = e.currentTarget.value.trim().replace(/,/g, ' ')
+        if (!name) return
+        e.preventDefault()
+        const found = options.find((o) => o.name.toLowerCase() === name.toLowerCase())
+        e.currentTarget.value = ''
+        if (found) {
+          if (!current.includes(found.id)) onCommit(multi ? [...current, found.id] : found.id)
+          return
+        }
+        if (!onCreateOption || name.length > 100) return
+        const id = `opt${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+        const color = TAG_COLORS[options.length % TAG_COLORS.length] ?? 'default'
+        onCreateOption([...options, { id, name, color }], multi ? [...current, id] : id)
+      }}
+    />
+  )
 }
 
 const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -101,7 +145,7 @@ const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
 }
 
 /** An inline editor for one cell. Read-only types fall back to the display. */
-export function CellEditor({ property, row, disabled, onCommit }: CellEditorProps) {
+export function CellEditor({ property, row, disabled, onCommit, onCreateOption }: CellEditorProps) {
   const def = propertyType(property.type)
   const value = cellValue(property, row)
   const label = property.name
@@ -167,29 +211,40 @@ export function CellEditor({ property, row, disabled, onCommit }: CellEditorProp
     case 'select':
     case 'status':
       return (
-        <select
-          className={`page-db__select${typeof value === 'string' ? ` page-db__select--${colorOf(property, value)}` : ''}`}
-          aria-label={label}
-          value={typeof value === 'string' ? value : ''}
-          disabled={disabled}
-          onChange={(e) => {
-            onCommit(e.currentTarget.value === '' ? null : e.currentTarget.value)
-          }}
-        >
-          <option value=""></option>
-          {optionsOf(property).map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+        <span className="page-db__tagcell">
+          <select
+            className={`page-db__select${typeof value === 'string' ? ` page-db__select--${colorOf(property, value)}` : ''}`}
+            aria-label={label}
+            value={typeof value === 'string' ? value : ''}
+            disabled={disabled}
+            onChange={(e) => {
+              onCommit(e.currentTarget.value === '' ? null : e.currentTarget.value)
+            }}
+          >
+            <option value=""></option>
+            {optionsOf(property).map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+          {property.type === 'select' && !disabled ? (
+            <TagInput
+              property={property}
+              current={[]}
+              multi={false}
+              onCommit={onCommit}
+              onCreateOption={onCreateOption}
+            />
+          ) : null}
+        </span>
       )
     case 'multi_select':
       return (
         <MultiSelectEditor
           property={property}
           value={(value as readonly string[] | undefined) ?? []}
-          {...{ disabled, onCommit }}
+          {...{ disabled, onCommit, onCreateOption }}
         />
       )
     case 'date':
@@ -217,11 +272,13 @@ function MultiSelectEditor({
   value,
   disabled,
   onCommit,
+  onCreateOption,
 }: {
   readonly property: Property
   readonly value: readonly string[]
   readonly disabled?: boolean
   readonly onCommit: (v: unknown) => void
+  readonly onCreateOption?: CellEditorProps['onCreateOption']
 }) {
   const options = optionsOf(property)
   const free = options.filter((o) => !value.includes(o.id))
@@ -265,6 +322,9 @@ function MultiSelectEditor({
           ))}
         </select>
       ) : null}
+      {disabled ? null : (
+        <TagInput property={property} current={value} multi onCommit={onCommit} onCreateOption={onCreateOption} />
+      )}
     </span>
   )
 }

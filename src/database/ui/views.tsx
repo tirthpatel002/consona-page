@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
-import type { Calculation, DatabaseSchema, Property, StoredRow, View } from '../types'
+import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
@@ -111,6 +111,20 @@ function BodyCell({
       onCommit={(v) => {
         props.onCell(row.id, column.property, v)
       }}
+      {...(props.onEdit &&
+      !props.locked &&
+      (column.property.type === 'select' || column.property.type === 'multi_select')
+        ? {
+            onCreateOption: (options: readonly SelectOption[], next: unknown) => {
+              const p = column.property
+              if (p.type !== 'select' && p.type !== 'multi_select') return
+              props.onEdit?.([
+                { op: 'setPropertyConfig', id: p.id, config: { ...p.config, options } },
+                { op: 'updateRow', id: row.id, values: { [p.id]: next } },
+              ])
+            },
+          }
+        : {})}
     />
   )
 }

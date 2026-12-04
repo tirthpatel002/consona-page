@@ -92,4 +92,32 @@ describe('database UX', () => {
     expect(props).toEqual(['Name', 'Property', 'Points'])
     unmount()
   })
+
+  it('typing a new tag name creates a colored option and sets it on the row', async () => {
+    const { el, store, unmount } = await setup()
+    await createDatabaseEngine({ store }).edit('d1', {
+      steps: [{ op: 'addProperty', id: 'tg', name: 'Tags', type: 'multi_select' }],
+    })
+    await settle()
+    const input = q(el, 'input[aria-label="Add Tags tag"]') as HTMLInputElement
+    expect(input).not.toBeNull()
+    const press = (node: HTMLInputElement, value: string) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      set?.call(node, value)
+      act(() => {
+        node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+    }
+    press(input, 'Urgent')
+    await settle()
+    const db = await store.getDatabase('d1')
+    const prop = db?.schema.properties.find((p) => p.id === 'tg')
+    const options = prop?.type === 'multi_select' ? prop.config.options : []
+    expect(options.map((o) => o.name)).toEqual(['Urgent'])
+    expect(options[0]?.color).toBe('blue')
+    const rows = await store.listRows('d1')
+    const tagged = rows.filter((r) => (r.values['tg'] as string[] | undefined)?.includes(options[0]?.id ?? 'x'))
+    expect(tagged.length).toBe(1)
+    unmount()
+  })
 })
