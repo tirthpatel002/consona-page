@@ -736,7 +736,21 @@ function Loaded({
         </DatabaseHostProvider>
       )}
       {shownRows.length === 0 ? (
-        <p className="page-db__empty">{rows.length === 0 ? 'No rows yet. Use New to add one.' : 'No rows match.'}</p>
+        <div className="page-db__empty">
+          <p className="page-db__empty-title">
+            {rows.length === 0 ? 'Nothing here yet' : 'No rows match these filters'}
+          </p>
+          <p className="page-db__muted">
+            {rows.length === 0
+              ? 'No rows yet. Use New to add one, or start from a template.'
+              : 'Try removing a filter to see everything again.'}
+          </p>
+          {rows.length === 0 && !locked ? (
+            <button type="button" className="page-db__btn page-db__btn--primary" onClick={() => bodyProps.onAddRow()}>
+              + New page
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <p className="page-db__count" aria-live="polite">
         {shownRows.length === rows.length

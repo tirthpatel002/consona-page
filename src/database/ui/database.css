@@ -1670,3 +1670,15 @@
     animation: none;
   }
 }
+
+.page-db__empty {
+  text-align: center;
+  padding: 28px 12px;
+}
+.page-db__empty-title {
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.page-db__empty .page-db__btn {
+  margin-top: 10px;
+}
