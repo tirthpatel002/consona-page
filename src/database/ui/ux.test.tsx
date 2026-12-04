@@ -143,4 +143,26 @@ describe('database UX', () => {
     expect(q(el, '.page-db__chart-tip')?.textContent).toMatch(/:\s*\d/)
     unmount()
   })
+
+  it('clicking the empty timeline row adds an item on that day', async () => {
+    const { el, store, unmount } = await setup()
+    await createDatabaseEngine({ store }).edit('d1', {
+      steps: [
+        { op: 'addProperty', id: 'dt', name: 'When', type: 'date' },
+        { op: 'addView', id: 'tl', layout: 'timeline', name: 'Plan' },
+      ],
+    })
+    await settle()
+    const tab = [...el.querySelectorAll<HTMLElement>('button, a, [role="tab"]')].find((b) =>
+      b.textContent.trim().startsWith('Plan'),
+    )
+    act(() => tab?.click())
+    await settle()
+    act(() => q(el, '[aria-label="Add an item on a day"]')?.click())
+    await settle()
+    const rows = await store.listRows('d1')
+    expect(rows.length).toBe(3)
+    expect(rows.some((r) => typeof (r.values['dt'] as { start?: string } | undefined)?.start === 'string')).toBe(true)
+    unmount()
+  })
 })

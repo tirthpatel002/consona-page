@@ -7,6 +7,7 @@ import {
   barsOf,
   dayOf,
   dragBar,
+  isoOfDay,
   monthTicks,
   withBounds,
   type Zoom,
@@ -22,6 +23,7 @@ export function TimelineView(props: ViewBodyProps) {
   const title = props.columns.find((c) => c.property.type === 'title')?.property
   const [drag, setDrag] = useState<{ id: string; edge: 'move' | 'start' | 'end'; delta: number } | null>(null)
   const origin = useRef(0)
+  const [ghost, setGhost] = useState<number | null>(null)
 
   if (!dateProp) return <p className="page-db__muted">Add a date property to use the timeline.</p>
   const px = PX_PER_DAY[zoom]
@@ -173,6 +175,38 @@ export function TimelineView(props: ViewBodyProps) {
               </div>
             )
           })}
+          {locked || !props.onAddRowValues ? null : (
+            <div
+              className="page-db__tl-row page-db__tl-row--new"
+              role="button"
+              tabIndex={0}
+              aria-label="Add an item on a day"
+              title="Click a day to add an item"
+              onMouseMove={(e) => {
+                const box = e.currentTarget.getBoundingClientRect()
+                setGhost(from + Math.floor((e.clientX - box.left) / px))
+              }}
+              onMouseLeave={() => {
+                setGhost(null)
+              }}
+              onClick={(e) => {
+                const box = e.currentTarget.getBoundingClientRect()
+                const day = from + Math.floor((e.clientX - box.left) / px)
+                props.onAddRowValues?.({ [dateProp.id]: { start: isoOfDay(day) } })
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') props.onAddRowValues?.({ [dateProp.id]: { start: isoOfDay(today) } })
+              }}
+            >
+              {ghost === null ? (
+                <span className="page-db__tl-newhint">+ Add an item</span>
+              ) : (
+                <span className="page-db__tl-ghost" style={{ left: (ghost - from) * px, width: px }}>
+                  <span className="page-db__tl-ghost-plus">+ {isoOfDay(ghost)}</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
       {undated.length ? (
