@@ -47,23 +47,24 @@ Updated as each phase lands.
 
 ## Views and how they behave
 
-| Capability                                                            | Status  |
-| --------------------------------------------------------------------- | ------- |
-| Multiple views per database, tabs, reorder, rename, duplicate, delete | Done    |
-| Table view                                                            | Done    |
-| List view                                                             | Done    |
-| Board view                                                            | Has     |
-| Gallery view                                                          | Has     |
-| Calendar view                                                         | Has     |
-| Timeline view                                                         | Has     |
-| Chart view                                                            | Done    |
-| Map view                                                              | Has     |
-| Form view                                                             | Has     |
-| Dashboard view (Mar 2026)                                             | Has     |
-| Linked database views, views over other data sources, mixed tabs      | Partial |
-| How pages open: side peek, center peek, full page                     | Phase 3 |
-| Conditional color                                                     | Done    |
-| Database search and lock database                                     | Done    |
+| Capability                                                                                                                 | Status  |
+| -------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Multiple views per database, tabs, reorder, rename, duplicate, delete                                                      | Done    |
+| Table view                                                                                                                 | Done    |
+| List view                                                                                                                  | Done    |
+| Board view                                                                                                                 | Has     |
+| Gallery view                                                                                                               | Has     |
+| Calendar view                                                                                                              | Has     |
+| Timeline view                                                                                                              | Has     |
+| Chart view                                                                                                                 | Done    |
+| Map view                                                                                                                   | Has     |
+| Form view                                                                                                                  | Has     |
+| Dashboard view (Mar 2026)                                                                                                  | Has     |
+| Linked database views, views over other data sources, mixed tabs                                                           | Partial |
+| How pages open: side peek, center peek, full page                                                                          | Phase 3 |
+| Conditional color                                                                                                          | Done    |
+| Database search and lock database                                                                                          | Done    |
+| Type-to-create colored tags, header menus, add-property "+", hover add on timeline, chart tooltips, optional tile map slot | Done    |
 
 ## Filter, sort, group, calculate
 

@@ -71,6 +71,15 @@ Limits in this version:
 
 Browser check: `npm run test:e2e` starts the dev server and drives the real UI (Chrome, via puppeteer-core), writing screenshots to `$SHOTS` (default /tmp/shots).
 
+## Everyday UX (Notion-style)
+
+- Add a view from one popover (10 layouts with icons and plain descriptions). Tabs have icons and a menu (Rename, Duplicate view, Delete view).
+- Toolbar: Filter, Sort and Group open floating popovers; Properties, View settings, Templates and lock are icon buttons with tooltips. Escape or an outside click closes a popover.
+- Table: click a column header for rename, sort, insert left/right, hide, wrap and delete. The "+" after the last column adds a property from plain types. "New page" sits under the rows. The row checkbox shows on hover.
+- Select and multi-select cells: type a name and press Enter to pick or create a colored tag (new tags take the next color).
+- Board: tinted columns, hover lift, "Drop cards here" hint, per-column "+ New". Timeline: hover the empty row to see the day, click to add an item there. Charts show a tooltip bubble and grow in (animation respects reduced motion).
+- Empty databases show a friendly empty state with a "+ New page" button. Filter operators read as words.
+
 ## Formulas, relations and rollups (phase 4)
 
 - **Formula** (`formula`): config `{ expression, resultType }` with `resultType` one of text, number, checkbox, date. The expression is parsed by our own parser (`src/database/formula/parser.ts`) and run by `eval.ts`. Nothing is evaluated as code. A run has a step limit, a list-size limit, and regular expressions are restricted (short, no back-references, no lookaround, no quantified groups). Syntax follows Formulas 2.0: `prop("Name")`, operators, `if`, `ifs`, `let`, `lets`, list functions with `current` and `index`, and the function library in `eval.ts` (each function has an example test in `eval.test.ts`). A date range is a two-item list of dates. `style` and `unstyle` return plain text (no rich text in a cell). `link` returns `label (url)`.
