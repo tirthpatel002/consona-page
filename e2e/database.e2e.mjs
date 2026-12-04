@@ -428,17 +428,15 @@ try {
   // In-editor blocks added in Phase 7: table of contents and template button, from the Insert block menu.
   const insertBlock = async (label) => {
     await page.evaluate(() => window.scrollTo(0, 0))
-    await page.$eval(
-      '[aria-label="Insert block"], select',
-      (sel, text) => {
-        const select = [...document.querySelectorAll('select')].find((s) =>
-          [...s.options].some((o) => o.textContent.trim() === text),
-        )
-        select.value = [...select.options].find((o) => o.textContent.trim() === text).value
-        select.dispatchEvent(new Event('change', { bubbles: true }))
-      },
-      label,
-    )
+    await page.click('button[aria-label="Insert block"]')
+    await page.waitForSelector('.page-insert-menu__item')
+    await page.screenshot({ path: `${SHOTS}/editor-insert-menu.png` })
+    await page.evaluate((text) => {
+      const item = [...document.querySelectorAll('.page-insert-menu__item')].find(
+        (b) => b.querySelector('span')?.textContent.trim() === text,
+      )
+      item.click()
+    }, label)
   }
   await insertBlock('Table of contents')
   await page.waitForSelector('.page-toc')

@@ -111,15 +111,24 @@ function BodyCell({
       onCommit={(v) => {
         props.onCell(row.id, column.property, v)
       }}
-      {...(props.onEdit &&
-      !props.locked &&
-      (column.property.type === 'select' || column.property.type === 'multi_select')
+      {...(props.onEdit && !props.locked && ['select', 'multi_select', 'status'].includes(column.property.type)
         ? {
             onCreateOption: (options: readonly SelectOption[], next: unknown) => {
               const p = column.property
-              if (p.type !== 'select' && p.type !== 'multi_select') return
+              if (p.type !== 'select' && p.type !== 'multi_select' && p.type !== 'status') return
+              const added = options[options.length - 1]
+              // A new status joins the first ("To-do") group.
+              const config =
+                p.type === 'status' && added
+                  ? {
+                      options,
+                      groups: p.config.groups.map((g, i) =>
+                        i === 0 ? { ...g, optionIds: [...g.optionIds, added.id] } : g,
+                      ),
+                    }
+                  : { ...p.config, options }
               props.onEdit?.([
-                { op: 'setPropertyConfig', id: p.id, config: { ...p.config, options } },
+                { op: 'setPropertyConfig', id: p.id, config },
                 { op: 'updateRow', id: row.id, values: { [p.id]: next } },
               ])
             },

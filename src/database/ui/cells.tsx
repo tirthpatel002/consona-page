@@ -115,7 +115,8 @@ function TagInput({
     <input
       className="page-db__tag-input"
       aria-label={`Add ${property.name} tag`}
-      placeholder={onCreateOption ? 'Type to add or create' : 'Type to add'}
+      placeholder="+ Add"
+      title={onCreateOption ? 'Type a name and press Enter to add or create a tag' : 'Type a name and press Enter'}
       onKeyDown={(e) => {
         if (e.key !== 'Enter') return
         const name = e.currentTarget.value.trim().replace(/,/g, ' ')
@@ -228,7 +229,7 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
               </option>
             ))}
           </select>
-          {property.type === 'select' && !disabled ? (
+          {!disabled ? (
             <TagInput
               property={property}
               current={[]}

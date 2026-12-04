@@ -165,4 +165,27 @@ describe('database UX', () => {
     expect(rows.some((r) => typeof (r.values['dt'] as { start?: string } | undefined)?.start === 'string')).toBe(true)
     unmount()
   })
+
+  it('typing a new status name creates it in the first group and sets it', async () => {
+    const { el, store, unmount } = await setup()
+    await createDatabaseEngine({ store }).edit('d1', {
+      steps: [{ op: 'addProperty', id: 'st', name: 'Stage', type: 'status' }],
+    })
+    await settle()
+    const input = q(el, 'input[aria-label="Add Stage tag"]') as HTMLInputElement
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    set?.call(input, 'Blocked')
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await settle()
+    const prop = (await store.getDatabase('d1'))?.schema.properties.find((p) => p.id === 'st')
+    const cfg = prop?.type === 'status' ? prop.config : undefined
+    const id = cfg?.options.find((o) => o.name === 'Blocked')?.id
+    expect(id).toBeDefined()
+    expect(cfg?.groups[0]?.optionIds).toContain(id)
+    const rows = await store.listRows('d1')
+    expect(rows.filter((r) => r.values['st'] === id).length).toBe(1)
+    unmount()
+  })
 })

@@ -1790,3 +1790,11 @@
   white-space: nowrap;
   color: #2383e2;
 }
+.page-db__tag-input {
+  min-width: 0;
+  width: 46px;
+  transition: width 0.15s ease;
+}
+.page-db__tag-input:focus {
+  width: 130px;
+}
