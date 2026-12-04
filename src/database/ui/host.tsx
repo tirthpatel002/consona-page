@@ -15,6 +15,18 @@ import type { DatabaseStore } from '../store'
 import type { OpenPagesIn, StoredDatabase, StoredRow } from '../types'
 import type { JsonValue } from '../../editor/core/json'
 
+/** What a map slot receives: the pins to draw and what to do when one is picked. */
+export interface MapSlotProps {
+  readonly pins: readonly {
+    readonly id: string
+    readonly name: string
+    readonly title: string
+    readonly lat: number
+    readonly lng: number
+  }[]
+  readonly onOpen: (rowId: string) => void
+}
+
 /** What the host gives every database on the page: the engine, the store behind it, and how to show a row as a page. */
 export interface DatabaseHost {
   readonly engine: DatabaseEngine
@@ -26,6 +38,8 @@ export interface DatabaseHost {
   readonly lookupPlace?: (
     query: string,
   ) => Promise<readonly { name: string; address?: string; lat?: number; lng?: number }[]>
+  /** Optional tile map for the map view (see interfaceMapSlot). Without it the built-in SVG plot is drawn. */
+  readonly renderMap?: (props: MapSlotProps) => ReactNode
   readonly openRowPage?: (databaseId: string, rowId: string) => void
   /** Runs an external action from a button or automation (a webhook, an integration) under the host's rules. */
   readonly runExternalAction?: (

@@ -320,9 +320,6 @@ function Loaded({
                       ? DashboardView
                       : TableView
 
-  const toggle = (name: PanelName) => {
-    setPanel(panel === name ? null : name)
-  }
   const panelBody = (name: PanelName) => (
     <>
       {name === 'filter' ? (

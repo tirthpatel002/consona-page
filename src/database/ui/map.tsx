@@ -1,4 +1,5 @@
 import { MAX_ITEMS, mapData } from './mapModel'
+import { useDatabaseHost } from './host'
 import type { ViewBodyProps } from './views'
 
 const W = 640
@@ -11,6 +12,11 @@ export function MapView(props: ViewBodyProps) {
   const places = schema.properties.filter((p) => p.type === 'place')
   const property = places.find((p) => p.id === view.options['mapProperty']) ?? places[0]
   const data = mapData(rows, property)
+  const host = useDatabaseHost()
+  const tiles =
+    host?.renderMap && property && data.pins.length > 0
+      ? host.renderMap({ pins: data.pins, onOpen: props.onOpen })
+      : null
   const px = (x: number) => PAD + x * (W - PAD * 2)
   const py = (y: number) => PAD + y * (H - PAD * 2)
   return (
@@ -38,7 +44,9 @@ export function MapView(props: ViewBodyProps) {
           </span>
         ) : null}
       </div>
-      {property && data.pins.length > 0 ? (
+      {tiles ? (
+        <div className="page-db__map-tiles">{tiles}</div>
+      ) : property && data.pins.length > 0 ? (
         <svg
           viewBox={`0 0 ${String(W)} ${String(H)}`}
           className="page-db__map-svg"

@@ -6,5 +6,7 @@ export {
   useDatabaseHost,
   type DatabaseHandle,
   type DatabaseHost,
+  type MapSlotProps,
 } from './host'
 export * from './model'
+export { interfaceMapSlot, type InterfaceMapParts } from './interfaceMapSlot'

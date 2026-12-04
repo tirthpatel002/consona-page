@@ -1539,3 +1539,6 @@
 .page-db__row .page-db__gutter input[type='checkbox']:focus-visible {
   opacity: 1;
 }
+
+.page-db__map-tiles { height: 360px; border-radius: 8px; overflow: hidden; border: 1px solid var(--page-border, #e9e9e7); }
+.page-db__map-canvas { width: 100%; height: 100%; }
