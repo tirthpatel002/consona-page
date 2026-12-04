@@ -72,7 +72,12 @@ export function MapView(props: ViewBodyProps) {
             >
               <circle cx={px(pin.x)} cy={py(pin.y)} r="7" className="page-db__pin-dot" />
               <circle cx={px(pin.x)} cy={py(pin.y)} r="2.5" className="page-db__pin-core" />
-              <text x={px(pin.x) + 10} y={py(pin.y) + 4} className="page-db__pin-label">
+              <text
+                x={pin.x > 0.7 ? px(pin.x) - 10 : px(pin.x) + 10}
+                y={py(pin.y) + 4}
+                textAnchor={pin.x > 0.7 ? 'end' : 'start'}
+                className="page-db__pin-label"
+              >
                 {pin.name.length > 18 ? `${pin.name.slice(0, 17)}…` : pin.name}
               </text>
               <title>{`${pin.name}: ${pin.title}`}</title>

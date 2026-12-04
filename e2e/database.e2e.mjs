@@ -28,10 +28,23 @@ try {
 
   const db = '.page-db'
   const addView = async (layout) => {
-    await page.keyboard.press('Escape')
-    await page.click('[aria-label="Add a view"]')
-    await page.waitForSelector(`[aria-label="Add ${layout} view"]`)
-    await page.click(`[aria-label="Add ${layout} view"]`)
+    const item = `[aria-label="Add ${layout} view"]`
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.keyboard.press('Escape')
+      await new Promise((r) => setTimeout(r, 250))
+      await page.$eval('[aria-label="Add a view"]', (el) => el.scrollIntoView({ block: 'center' }))
+      await page.click('[aria-label="Add a view"]')
+      try {
+        await page.waitForSelector(item, { timeout: 4000 })
+        break
+      } catch (e) {
+        if (attempt === 2) {
+          await page.screenshot({ path: `${SHOTS}/debug.png` })
+          throw e
+        }
+      }
+    }
+    await page.click(item)
   }
   const click = async (sel) => {
     await page.waitForSelector(sel)
@@ -375,10 +388,32 @@ try {
   })
   await page.waitForSelector('[aria-label="New property name"]')
   await addProp('Place', 'place')
-  const placeCell = (await page.$$('.page-db__row [aria-label="Place"]'))[0]
-  await placeCell.type('Paris')
-  await page.keyboard.press('Enter')
-  await new Promise((r) => setTimeout(r, 300))
+  const cities = ['Paris', 'Tokyo', 'New York']
+  for (const [i, city] of cities.entries()) {
+    const cell = (await page.$$('.page-db__row [aria-label="Place"]'))[i]
+    await cell.type(city)
+    await page.keyboard.press('Enter')
+    await new Promise((r) => setTimeout(r, 300))
+    await page.evaluate((idx) => {
+      const find = [...document.querySelectorAll('.page-db__row')][idx].querySelector(
+        '.page-db__place .page-db__link-btn',
+      )
+      find.click()
+    }, i)
+    await page.waitForFunction(
+      (idx) => [...document.querySelectorAll('.page-db__row')][idx].querySelector('select[aria-label^="Matches for"]'),
+      {},
+      i,
+    )
+    await page.evaluate((idx) => {
+      const sel = [...document.querySelectorAll('.page-db__row')][idx].querySelector(
+        'select[aria-label^="Matches for"]',
+      )
+      sel.value = sel.options[1].value
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+    }, i)
+    await new Promise((r) => setTimeout(r, 300))
+  }
 
   // Chart view: bars grouped by State, summing Points.
   await addView('chart')
@@ -389,12 +424,51 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.page-db__bar').length >= 2)
   await selectByText('[aria-label="Chart value property"]', 'Points')
   await page.waitForFunction(() => document.querySelectorAll('.page-db__bar').length >= 2)
+  await page.keyboard.press('Escape')
+  await new Promise((r) => setTimeout(r, 700))
   await page.screenshot({ path: `${SHOTS}/db-chart.png` })
+  const hoverOn = async (sel) => {
+    const r = await page.evaluate((q) => {
+      const boxes = [...document.querySelectorAll(q)].map((el) => el.getBoundingClientRect())
+      const b = boxes.sort((a, c) => c.width * c.height - a.width * a.height)[0]
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    }, sel)
+    await page.mouse.move(r.x - 5, r.y - 5)
+    await page.mouse.move(r.x, r.y)
+  }
+  await hoverOn('.page-db__chart-svg .page-db__bar')
+  await page.waitForSelector('.page-db__chart-tip', { timeout: 4000 }).catch(async (e) => {
+    await page.screenshot({ path: `${SHOTS}/debug.png` })
+    throw e
+  })
+  await new Promise((r) => setTimeout(r, 300))
+  await page.screenshot({ path: `${SHOTS}/db-chart-tooltip.png` })
+  await selectByText('[aria-label="Chart type"]', 'Donut')
+  await page.waitForSelector('.page-db__slice')
+  const sp = await page.evaluate(() => {
+    const path = [...document.querySelectorAll('.page-db__slice')].sort(
+      (a, c) => c.getBBox().width * c.getBBox().height - a.getBBox().width * a.getBBox().height,
+    )[0]
+    const m = path.ownerSVGElement.getScreenCTM()
+    const at = (x, y) => new DOMPoint(x, y).matrixTransform(m)
+    const p = path.getPointAtLength(path.getTotalLength() * 0.06)
+    const e = at(p.x, p.y)
+    const c = at(130, 110)
+    const d = Math.hypot(c.x - e.x, c.y - e.y)
+    return { x: e.x + ((c.x - e.x) / d) * 8, y: e.y + ((c.y - e.y) / d) * 8 }
+  })
+  await page.mouse.move(sp.x - 3, sp.y - 3)
+  await page.mouse.move(sp.x, sp.y)
+  await page.waitForSelector('.page-db__chart-tip')
+  await new Promise((r) => setTimeout(r, 300))
+  await page.screenshot({ path: `${SHOTS}/db-chart-donut.png` })
 
   // Map view: the place without coordinates is listed.
   await addView('map')
   await page.waitForSelector('.page-db__map')
-  await page.waitForFunction(() => document.querySelector('.page-db__map-unplaced')?.textContent.includes('Paris'))
+  await page.waitForFunction(() => document.querySelectorAll('.page-db__pin').length === 3)
+  await page.$eval('.page-db__map-svg', (el) => el.scrollIntoView({ block: 'center' }))
+  await new Promise((r) => setTimeout(r, 300))
   await page.screenshot({ path: `${SHOTS}/db-map.png` })
 
   // Form view: a submission becomes a row.
