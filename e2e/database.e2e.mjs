@@ -27,6 +27,11 @@ try {
   await page.screenshot({ path: `${SHOTS}/db-empty.png` })
 
   const db = '.page-db'
+  const addView = async (layout) => {
+    await page.click('[aria-label="Add a view"]')
+    await page.waitForSelector(`[aria-label="Add ${layout} view"]`)
+    await page.click(`[aria-label="Add ${layout} view"]`)
+  }
   const click = async (sel) => {
     await page.waitForSelector(sel)
     await page.click(sel)
@@ -34,7 +39,7 @@ try {
   // Properties: add a number, a select and a checkbox.
   await page.evaluate(() =>
     [...document.querySelectorAll('.page-db__toolbar button')]
-      .find((b) => b.textContent.startsWith('Properties'))
+      .find((b) => (b.title || b.textContent).startsWith('Properties'))
       .click(),
   )
   const addProp = async (name, type) => {
@@ -101,10 +106,12 @@ try {
 
   // Sort by Points descending (session overlay).
   await page.evaluate(() =>
-    [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent.startsWith('Sort')).click(),
+    [...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => (b.title || b.textContent).startsWith('Sort'))
+      .click(),
   )
   await page.evaluate(() =>
-    [...document.querySelectorAll('.page-db__panel button')].find((b) => b.textContent.includes('Add sort')).click(),
+    [...document.querySelectorAll('.page-db__pop-card button')].find((b) => b.textContent.includes('Add sort')).click(),
   )
   await page.waitForSelector('[aria-label="Sort property"]')
   const props = await page.$$eval('[aria-label="Sort property"] option', (o) => o.map((x) => [x.value, x.textContent]))
@@ -116,10 +123,14 @@ try {
 
   // Filter State is Open.
   await page.evaluate(() =>
-    [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent.startsWith('Filter')).click(),
+    [...document.querySelectorAll('.page-db__toolbar button')]
+      .find((b) => (b.title || b.textContent).startsWith('Filter'))
+      .click(),
   )
   await page.evaluate(() =>
-    [...document.querySelectorAll('.page-db__panel button')].find((b) => b.textContent.includes('Add filter')).click(),
+    [...document.querySelectorAll('.page-db__pop-card button')]
+      .find((b) => b.textContent.includes('Add filter'))
+      .click(),
   )
   await page.waitForSelector('[aria-label="Operator"]')
   const fprops = await page.$$eval('[aria-label="Property"] option', (o) => o.map((x) => [x.value, x.textContent]))
@@ -131,6 +142,7 @@ try {
   assert.deepEqual(filtered, ['Write docs', 'Ship it'])
   await page.screenshot({ path: `${SHOTS}/db-filter-sort.png` })
 
+  await page.keyboard.press('Escape')
   // Calculation: sum of Points over the filtered rows (5 + 2).
   await page.select('[aria-label="Calculate Points"]', 'sum')
   await page.waitForFunction(() => document.querySelector('.page-db__calc-value')?.textContent === '7')
@@ -164,11 +176,11 @@ try {
   await page.waitForFunction(() => !document.querySelector('.page-db__peek'))
 
   // Lock: schema controls are disabled, rows still editable.
-  await page.evaluate(() => [...document.querySelectorAll('.page-db__head button')][0].click())
-  await page.waitForFunction(() => document.querySelector('.page-db__head button')?.textContent === 'Locked')
+  await page.click('.page-db__lock')
+  await page.waitForSelector('.page-db__lock[aria-pressed="true"]')
   await page.evaluate(() =>
     [...document.querySelectorAll('.page-db__toolbar button')]
-      .find((b) => b.textContent.startsWith('Properties'))
+      .find((b) => (b.title || b.textContent).startsWith('Properties'))
       .click(),
   )
   await page.waitForSelector('[aria-label="Rename Points"]')
@@ -177,9 +189,10 @@ try {
   await page.screenshot({ path: `${SHOTS}/db-locked.png` })
 
   // List view.
-  await page.evaluate(() => [...document.querySelectorAll('.page-db__head button')][0].click())
-  await page.waitForFunction(() => document.querySelector('.page-db__head button')?.textContent === 'Lock')
-  await page.click('[aria-label="Add list view"]')
+  await page.keyboard.press('Escape')
+  await page.click('.page-db__lock')
+  await page.waitForSelector('.page-db__lock[aria-pressed="false"]')
+  await addView('list')
   await page.waitForSelector('.page-db__list')
   await page.screenshot({ path: `${SHOTS}/db-list.png` })
 
@@ -187,7 +200,7 @@ try {
   await page.evaluate(() => {
     if (document.querySelector('[aria-label="New property name"]')) return
     ;[...document.querySelectorAll('.page-db__toolbar button')]
-      .find((b) => b.textContent.startsWith('Properties'))
+      .find((b) => (b.title || b.textContent).startsWith('Properties'))
       .click()
   })
   await page.waitForSelector('[aria-label="New property name"]', { timeout: 4000 }).catch(async () => {
@@ -203,7 +216,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.page-db__prop[data-prop="Double"]'))
 
   // Board grouped by State; move a card with its picker; the change survives a reload.
-  await page.click('[aria-label="Add board view"]')
+  await addView('board')
   await page.waitForSelector('.page-db__board')
   await page.waitForSelector('.page-db__card')
   const colTitles = async () =>
@@ -238,7 +251,7 @@ try {
   await page.screenshot({ path: `${SHOTS}/db-board-moved.png` })
 
   // Gallery view.
-  await page.click('[aria-label="Add gallery view"]')
+  await addView('gallery')
   await page.waitForSelector('.page-db__gallery')
   await page.screenshot({ path: `${SHOTS}/db-gallery.png` })
 
@@ -246,7 +259,7 @@ try {
   await page.evaluate(() => {
     if (document.querySelector('[aria-label="New property name"]')) return
     ;[...document.querySelectorAll('.page-db__toolbar button')]
-      .find((b) => b.textContent.startsWith('Properties'))
+      .find((b) => (b.title || b.textContent).startsWith('Properties'))
       .click()
   })
   await page.waitForSelector('[aria-label="New property name"]')
@@ -254,7 +267,7 @@ try {
   await page.select('[aria-label="New property type"]', 'date')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.querySelector('.page-db__prop[data-prop="Due"]'))
-  await page.click('[aria-label="Add calendar view"]')
+  await addView('calendar')
   await page.waitForSelector('.page-db__cal-grid')
   const todayCell = await page.$eval('.page-db__cal-day.is-today', (e) => e.getAttribute('data-day'))
   await page.hover('.page-db__cal-day.is-today')
@@ -299,7 +312,7 @@ try {
   )
 
   // Timeline: the row dated in the calendar shows as a bar; dragging it moves the date.
-  await page.click('[aria-label="Add timeline view"]')
+  await addView('timeline')
   await page.waitForSelector('.page-db__tl-bar')
   await page.evaluate(() =>
     [...document.querySelectorAll('.page-db__tl-head button, .page-db__cal-head button')]
@@ -335,7 +348,9 @@ try {
   const toolbarClick = async (startsWith) => {
     await page.evaluate(
       (s) =>
-        [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent.startsWith(s))?.click(),
+        [...document.querySelectorAll('.page-db__toolbar button')]
+          .find((b) => (b.title || b.textContent).startsWith(s))
+          ?.click(),
       startsWith,
     )
   }
@@ -348,7 +363,7 @@ try {
   await page.evaluate(() => {
     if (document.querySelector('[aria-label="New property name"]')) return
     ;[...document.querySelectorAll('.page-db__toolbar button')]
-      .find((b) => b.textContent.startsWith('Properties'))
+      .find((b) => (b.title || b.textContent).startsWith('Properties'))
       .click()
   })
   await page.waitForSelector('[aria-label="New property name"]')
@@ -359,7 +374,7 @@ try {
   await new Promise((r) => setTimeout(r, 300))
 
   // Chart view: bars grouped by State, summing Points.
-  await page.click('[aria-label="Add chart view"]')
+  await addView('chart')
   await page.waitForSelector('.page-db__chart')
   await toolbarClick('Group')
   await page.waitForSelector('[aria-label="Group by"]')
@@ -370,13 +385,13 @@ try {
   await page.screenshot({ path: `${SHOTS}/db-chart.png` })
 
   // Map view: the place without coordinates is listed.
-  await page.click('[aria-label="Add map view"]')
+  await addView('map')
   await page.waitForSelector('.page-db__map')
   await page.waitForFunction(() => document.querySelector('.page-db__map-unplaced')?.textContent.includes('Paris'))
   await page.screenshot({ path: `${SHOTS}/db-map.png` })
 
   // Form view: a submission becomes a row.
-  await page.click('[aria-label="Add form view"]')
+  await addView('form')
   await page.waitForSelector('.page-db__form form')
   await page.type('[aria-label="Name answer"]', 'Form response row')
   await page.type('[aria-label="Points answer"]', '4')
@@ -391,7 +406,7 @@ try {
   )
 
   // Dashboard view: a widget on this database, resized.
-  await page.click('[aria-label="Add dashboard view"]')
+  await addView('dashboard')
   await page.waitForSelector('.page-db__dash')
   await page.evaluate(() =>
     [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit dashboard')?.click(),

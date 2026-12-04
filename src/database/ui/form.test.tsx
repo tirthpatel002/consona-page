@@ -41,6 +41,7 @@ const setInput = (input: HTMLInputElement, value: string) => {
 describe('FormView', () => {
   it('turns a form submission into a row', async () => {
     const { el, host, unmount } = await setup()
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
     act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
     const name = el.querySelector<HTMLInputElement>('[aria-label="Name answer"]')
@@ -68,6 +69,7 @@ describe('FormView', () => {
 
   it('blocks submit while a required question is unanswered', async () => {
     const { el, host, unmount } = await setup()
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
     act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
     await act(async () => {
@@ -84,6 +86,7 @@ describe('FormView', () => {
 
   it('edits the form definition: removes a question and sets a submit label', async () => {
     const { el, host, unmount } = await setup()
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
     act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
     act(() => {

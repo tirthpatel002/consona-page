@@ -36,7 +36,7 @@ const button = (el: HTMLElement, text: string) =>
   [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
 // Toolbar tabs may carry a badge count, so match them by prefix.
 const tabButton = (el: HTMLElement, text: string) =>
-  [...el.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text))
+  [...el.querySelectorAll('button')].find((b) => (b.title || b.textContent.trim()).startsWith(text))
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -84,7 +84,7 @@ describe('Database templates', () => {
       steps: [{ op: 'addTemplate', id: 'tpl1', name: 'Bug', values: { title: 'Untitled bug', pts: 5 } }],
     })
     await settle()
-    const summary = el.querySelector<HTMLElement>('.page-db__template-menu > summary')
+    const summary = el.querySelector<HTMLElement>('[aria-label="New from a template"]')
     expect(summary).not.toBeNull()
     act(() => summary?.click())
     await settle()

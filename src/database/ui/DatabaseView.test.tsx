@@ -67,10 +67,10 @@ describe('DatabaseView', () => {
 
   it('lock disables schema controls and keeps row entry', async () => {
     const { el, unmount } = await setup()
-    act(() => button(el, 'Lock')?.click())
+    act(() => el.querySelector<HTMLElement>('[aria-label="Lock this database"]')?.click())
     await settle()
-    expect(button(el, 'Locked')).toBeDefined()
-    expect(el.querySelector('[aria-label="Add table view"]')).toBeNull()
+    expect(el.querySelector('[aria-label="Unlock this database"]')).not.toBeNull()
+    expect(el.querySelector('[aria-label="Add a view"]')).toBeNull()
     expect(el.querySelector<HTMLInputElement>('[aria-label="Database title"]')?.disabled).toBe(true)
     expect(el.querySelector<HTMLInputElement>('.page-db__row [aria-label="Points"]')?.disabled).toBe(false)
     unmount()
