@@ -1620,3 +1620,53 @@
   opacity: 1;
   background: rgba(55, 53, 47, 0.08);
 }
+
+/* Charts: grow-in animation and hover emphasis (no dependency) */
+@keyframes page-db-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes page-db-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.page-db__bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: page-db-grow 0.45s ease-out;
+  transition:
+    opacity 0.12s ease,
+    filter 0.12s ease;
+  rx: 3px;
+}
+.page-db__chart-svg:hover .page-db__bar {
+  opacity: 0.55;
+}
+.page-db__chart-svg .page-db__bar:hover {
+  opacity: 1;
+  filter: brightness(1.08);
+}
+.page-db__chart-svg circle,
+.page-db__chart-svg path {
+  animation: page-db-fade 0.5s ease-out;
+  transition: opacity 0.12s ease;
+}
+.page-db__chart-svg circle:hover,
+.page-db__chart-svg path:hover {
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-db__bar,
+  .page-db__chart-svg circle,
+  .page-db__chart-svg path {
+    animation: none;
+  }
+}
