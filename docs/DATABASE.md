@@ -71,7 +71,7 @@ Limits in this version:
 
 Browser check: `npm run test:e2e` starts the dev server and drives the real UI (Chrome, via puppeteer-core), writing screenshots to `$SHOTS` (default /tmp/shots).
 
-## Everyday UX (Notion-style)
+## Everyday UX
 
 - Add a view from one popover (10 layouts with icons and plain descriptions). Tabs have icons and a menu (Rename, Duplicate view, Delete view).
 - Toolbar: Filter, Sort and Group open floating popovers; Properties, View settings, Templates and lock are icon buttons with tooltips. Escape or an outside click closes a popover.
