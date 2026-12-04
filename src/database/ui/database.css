@@ -1798,3 +1798,85 @@
 .page-db__tag-input:focus {
   width: 130px;
 }
+
+/* Tag picker popover */
+.page-db__tag-trigger {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  cursor: pointer;
+  font: inherit;
+  border-radius: 4px;
+  text-align: left;
+}
+.page-db__tag-trigger:hover {
+  background: rgba(55, 53, 47, 0.06);
+}
+.page-db__tag-empty {
+  color: rgba(55, 53, 47, 0.35);
+  font-size: 12px;
+}
+.page-db__tag-add {
+  border: none;
+  background: transparent;
+  color: rgba(55, 53, 47, 0.45);
+  cursor: pointer;
+  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+}
+.page-db__tag-add:hover {
+  background: rgba(55, 53, 47, 0.08);
+  color: inherit;
+}
+.page-db__tagpop {
+  min-width: 220px;
+  padding: 6px;
+}
+.page-db__tagpop-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid rgba(55, 53, 47, 0.2);
+  border-radius: 6px;
+}
+.page-db__tagpop-list {
+  max-height: 240px;
+  overflow: auto;
+}
+.page-db__tagpop-group {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  color: rgba(55, 53, 47, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.page-db__tagpop-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.page-db__tagpop-item:hover,
+.page-db__tagpop-item:focus-visible {
+  background: rgba(55, 53, 47, 0.08);
+  outline: none;
+}
+.page-db__tagpop-none {
+  padding: 6px 8px;
+}
+.page-db__tagpop-clear {
+  color: rgba(55, 53, 47, 0.6);
+}

@@ -73,17 +73,23 @@ try {
     const pts = await row.$('[aria-label="Points"]')
     await pts.type(String(points))
     await page.keyboard.press('Enter')
-    const sel = await row.$('select[aria-label="State"]')
-    await sel.select(state)
+    await page.keyboard.press('Escape')
+    const sel = await row.$('button[aria-label="State"]')
+    await sel.click()
+    await page.waitForSelector(`[data-option-id="${state}"]`)
+    await page.click(`[data-option-id="${state}"]`)
     await new Promise((r) => setTimeout(r, 150))
   }
-  const optionIds = await page.$$eval('select[aria-label="State"] option', () => [])
-  void optionIds
-  const stateIds = async () =>
-    page.evaluate(() => {
-      const el = document.querySelector('.page-db__row select[aria-label="State"]')
-      return el ? [...el.options].map((o) => o.value).filter(Boolean) : []
-    })
+  const stateIds = async () => {
+    await page.keyboard.press('Escape')
+    await page.click('.page-db__row button[aria-label="State"]')
+    await page.waitForSelector('[data-option-id]')
+    await new Promise((r) => setTimeout(r, 400))
+    await page.screenshot({ path: `${SHOTS}/db-tag-picker.png` })
+    const ids = await page.$$eval('[data-option-id]', (els) => els.map((e) => e.getAttribute('data-option-id')))
+    await page.keyboard.press('Escape')
+    return ids
+  }
   await page.evaluate(() =>
     [...document.querySelectorAll('.page-db__toolbar button')].find((b) => b.textContent === 'New').click(),
   )

@@ -99,11 +99,15 @@ describe('database UX', () => {
       steps: [{ op: 'addProperty', id: 'tg', name: 'Tags', type: 'multi_select' }],
     })
     await settle()
-    const input = q(el, 'input[aria-label="Add Tags tag"]') as HTMLInputElement
+    act(() => q(el, '[aria-label="Add to Tags"]')?.click())
+    const input = q(document.body, 'input[aria-label="Add Tags tag"]') as HTMLInputElement
     expect(input).not.toBeNull()
     const press = (node: HTMLInputElement, value: string) => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       set?.call(node, value)
+      act(() => {
+        node.dispatchEvent(new Event('input', { bubbles: true }))
+      })
       act(() => {
         node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       })
@@ -172,9 +176,13 @@ describe('database UX', () => {
       steps: [{ op: 'addProperty', id: 'st', name: 'Stage', type: 'status' }],
     })
     await settle()
-    const input = q(el, 'input[aria-label="Add Stage tag"]') as HTMLInputElement
+    act(() => q(el, 'button[aria-label="Stage"]')?.click())
+    const input = q(document.body, 'input[aria-label="Add Stage tag"]') as HTMLInputElement
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
     set?.call(input, 'Blocked')
+    act(() => {
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
     act(() => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
@@ -186,6 +194,35 @@ describe('database UX', () => {
     expect(cfg?.groups[0]?.optionIds).toContain(id)
     const rows = await store.listRows('d1')
     expect(rows.filter((r) => r.values['st'] === id).length).toBe(1)
+    unmount()
+  })
+
+  it('a select cell opens a pill picker, picks an option, shows its pill, and clears', async () => {
+    const { el, store, unmount } = await setup()
+    await createDatabaseEngine({ store }).edit('d1', {
+      steps: [
+        {
+          op: 'addProperty',
+          id: 'pr',
+          name: 'Priority',
+          type: 'select',
+          config: { options: [{ id: 'hi', name: 'High', color: 'red' }] },
+        },
+      ],
+    })
+    await settle()
+    act(() => q(el, 'button[aria-label="Priority"]')?.click())
+    expect(q(document.body, '[aria-label="Priority options"]')).not.toBeNull()
+    act(() => q(document.body, '[data-option-id="hi"]')?.click())
+    await settle()
+    expect(q(document.body, '[aria-label="Priority options"]')).toBeNull()
+    const rows = await store.listRows('d1')
+    expect(rows.filter((r) => r.values['pr'] === 'hi').length).toBe(1)
+    expect(q(el, 'button[aria-label="Priority"] .page-db__chip--red')?.textContent).toBe('High')
+    act(() => q(el, 'button[aria-label="Priority"] .page-db__chip--red')?.click())
+    act(() => byText(document.body, 'Clear')?.click())
+    await settle()
+    expect((await store.listRows('d1')).filter((r) => r.values['pr'] === 'hi').length).toBe(0)
     unmount()
   })
 })
