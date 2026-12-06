@@ -4,6 +4,10 @@
 // - `table`: editor-native node (Tiptap table extensions) styled with the editor tokens.
 export { breadcrumbPlugin } from './breadcrumb'
 export { calloutPlugin } from './callout'
+export { tocPlugin } from './toc'
+export { templateButtonPlugin } from './template-button'
+export { databasePlugin } from './database'
+export { linkedDatabasePlugin } from './database/linked'
 export { equationPlugin } from './equation'
 export { mermaidPlugin } from './mermaid'
 export { cardPlugin } from './card'

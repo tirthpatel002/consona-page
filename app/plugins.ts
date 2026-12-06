@@ -3,10 +3,13 @@ import {
   breadcrumbPlugin,
   calloutPlugin,
   cardPlugin,
+  databasePlugin,
+  linkedDatabasePlugin,
   equationPlugin,
   mermaidPlugin,
   tablePlugin,
   tabsPlugin,
+  tocPlugin,
   togglePlugin,
 } from '../src/blocks'
 import { blockSelectionPlugin } from '../src/plugins/block-selection'
@@ -15,6 +18,8 @@ import { createPersistencePlugin } from '../src/plugins/persistence'
 import { demoBlobs, demoPages, demoRegistry, demoSessionFor, getCurrentPageId } from './demoSession'
 import { openPageById } from './navigation'
 import { createPagePreviewPlugin } from '../src/blocks/page-preview/plugin'
+import { createSyncedPlugin } from '../src/blocks/synced'
+import { templateButtonPlugin } from '../src/blocks/template-button'
 import { emojiPlugin } from '../src/plugins/emoji'
 import { blockActionsPlugin } from '../src/plugins/block-actions'
 import { jsonViewPlugin } from '../src/plugins/json-view'
@@ -51,9 +56,12 @@ export const pagePlugins: readonly PagePlugin[] = [
   equationPlugin,
   mermaidPlugin,
   tabsPlugin,
+  tocPlugin,
   togglePlugin,
   cardPlugin,
   tablePlugin,
+  databasePlugin,
+  linkedDatabasePlugin,
   createPagePreviewPlugin({
     registry: demoRegistry,
     pages: demoPages,
@@ -61,6 +69,8 @@ export const pagePlugins: readonly PagePlugin[] = [
     pageId: getCurrentPageId,
     onOpen: openPageById,
   }),
+  createSyncedPlugin({ pages: demoPages }),
+  templateButtonPlugin,
   propsEditorPlugin,
   jsonViewPlugin,
 ]

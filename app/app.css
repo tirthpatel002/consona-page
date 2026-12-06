@@ -267,3 +267,45 @@ body {
 .page-shell + .page-previews {
   margin-top: -5rem;
 }
+
+.app-backlinks {
+  max-width: 48rem;
+  margin: 0 auto 4rem;
+  padding: 0 1.5rem;
+  color: var(--page-fg);
+}
+.app-backlinks__title {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--page-muted-fg);
+  margin: 0 0 0.5rem;
+}
+.app-backlinks__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app-backlinks__link {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: var(--page-r-2);
+  background: none;
+  color: inherit;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  cursor: pointer;
+}
+.app-backlinks__link:hover {
+  background: var(--page-hover-fill);
+}
+.app-backlinks__link:focus-visible {
+  outline: 2px solid var(--page-fg);
+  outline-offset: -3px;
+}
+@media (max-width: 40rem) {
+  .app-backlinks {
+    padding: 0 1rem;
+  }
+}

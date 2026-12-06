@@ -1,0 +1,35 @@
+.page-tplbtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.page-tplbtn__button {
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-2);
+  background: none;
+  color: var(--page-fg);
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+  cursor: pointer;
+}
+.page-tplbtn__button:hover {
+  background: var(--page-hover-fill);
+}
+.page-tplbtn__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.page-tplbtn__label {
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0.2rem 0.25rem;
+}
+.page-tplbtn__label:focus {
+  outline: none;
+  border-bottom-color: var(--page-fg);
+  color: var(--page-fg);
+}

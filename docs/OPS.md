@@ -13,14 +13,14 @@ Markdown is a **transport for text** (headings, paragraphs, lists, …). The doc
 
 ## Short steps
 
-| Step | Meaning |
-|------|---------|
-| `{ md, to }` | Replace text block from Markdown |
-| `{ add, text }` | Insert Markdown after id |
-| `{ set, …fields }` or `{ set, props }` | Patch embed props (id in `set`) |
-| `{ embed, type, props? }` | Insert writable embed after id |
-| `{ del }` | Delete |
-| `{ move, after }` | Move |
+| Step                                   | Meaning                          |
+| -------------------------------------- | -------------------------------- |
+| `{ md, to }`                           | Replace text block from Markdown |
+| `{ add, text }`                        | Insert Markdown after id         |
+| `{ set, …fields }` or `{ set, props }` | Patch embed props (id in `set`)  |
+| `{ embed, type, props? }`              | Insert writable embed after id   |
+| `{ del }`                              | Delete                           |
+| `{ move, after }`                      | Move                             |
 
 Example:
 

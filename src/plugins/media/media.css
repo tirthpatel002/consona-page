@@ -222,12 +222,7 @@
   height: 10px;
   margin-left: 0;
   border: 0;
-  background: linear-gradient(
-    to right,
-    currentColor 0 3px,
-    transparent 3px 5px,
-    currentColor 5px 8px
-  );
+  background: linear-gradient(to right, currentColor 0 3px, transparent 3px 5px, currentColor 5px 8px);
 }
 .tiptap .page-media__audio-more {
   background: transparent;
@@ -402,12 +397,7 @@
   height: 10px;
   margin-left: 0;
   border: 0;
-  background: linear-gradient(
-    to right,
-    currentColor 0 3px,
-    transparent 3px 5px,
-    currentColor 5px 8px
-  );
+  background: linear-gradient(to right, currentColor 0 3px, transparent 3px 5px, currentColor 5px 8px);
 }
 .tiptap .page-media__video-more {
   background: transparent;

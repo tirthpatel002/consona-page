@@ -14,7 +14,11 @@ export const breadcrumbBlock = defineBlock<BreadcrumbProps>({
   ops: {
     write: true,
     hint: 'items: array of { label, href? }; prefer labels; URL fields validated by schema',
-    brief: (props) => props.items.map((item) => item.label).join(' / ').slice(0, 80),
+    brief: (props) =>
+      props.items
+        .map((item) => item.label)
+        .join(' / ')
+        .slice(0, 80),
   },
   render: (props, { editable, update }) => (
     <Breadcrumb items={props.items} onEdit={editable ? (next) => update({ items: [...next] }) : undefined} />

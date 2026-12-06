@@ -1,0 +1,635 @@
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { calculationsFor, type CalcResult } from '../query'
+import { propertyType } from '../properties'
+import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
+import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
+import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
+import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
+import type { DatabaseStep } from '../engine'
+import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
+import { Select } from './select'
+
+export interface ViewBodyProps {
+  readonly schema: DatabaseSchema
+  readonly view: View
+  readonly rows: readonly StoredRow[]
+  readonly groups:
+    | readonly {
+        readonly key: string
+        readonly label: string
+        readonly rows: readonly StoredRow[]
+        readonly sub?: readonly { readonly key: string; readonly label: string; readonly rows: readonly StoredRow[] }[]
+      }[]
+    | null
+  readonly columns: readonly ColumnState[]
+  readonly calculations: Readonly<Record<string, CalcResult>>
+  readonly locked: boolean
+  readonly now: number
+  readonly selected: ReadonlySet<string>
+  readonly onSelect: (id: string, on: boolean) => void
+  readonly onOpen: (id: string) => void
+  readonly onDelete: (id: string) => void
+  readonly onCell: (rowId: string, property: Property, value: unknown) => void
+  readonly onColumns: (columns: ReturnType<typeof moveColumn>) => void
+  readonly onCalc: (propertyId: string, fn: Calculation) => void
+  readonly onAddRow: (group?: string) => void
+  /** Schema edits from header menus (rename, sort, insert, hide, delete, add property). */
+  readonly onEdit?: (steps: readonly DatabaseStep[]) => void
+  readonly onMoreProperties?: () => void
+  /** Sub-items: depth per row, which rows have children, which are open, and the actions. */
+  readonly nest?: {
+    readonly depth: ReadonlyMap<string, number>
+    readonly parents: ReadonlySet<string>
+    readonly expanded: ReadonlySet<string>
+    readonly toggle: (id: string) => void
+    readonly addChild: (id: string) => void
+  }
+  readonly onAddRowValues?: (values: Record<string, unknown>) => void
+  readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
+  /** Runs a button property's action for a row. */
+  readonly onRunButton?: (rowId: string, property: Property) => void
+  /** Stored rows (relation ids), worked-out titles, candidates per relation and formula errors. */
+  readonly stored?: ReadonlyMap<string, StoredRow>
+  readonly titles?: ReadonlyMap<string, string>
+  readonly candidates?: Readonly<Record<string, readonly RelationOption[]>>
+  readonly errors?: Readonly<Record<string, Readonly<Record<string, string>>>>
+}
+
+/** One non-title cell: relation picker, read-only worked-out value, or the normal editor. */
+function BodyCell({
+  props,
+  column,
+  row,
+}: {
+  readonly props: ViewBodyProps
+  readonly column: ColumnState
+  readonly row: StoredRow
+}) {
+  const source = column.source
+  if (source?.type === 'relation') {
+    const ids = (props.stored?.get(row.id)?.values[source.id] as readonly string[] | undefined) ?? []
+    return (
+      <RelationCell
+        property={source}
+        ids={ids}
+        titles={props.titles ?? new Map()}
+        options={props.candidates?.[source.id] ?? []}
+        disabled={props.locked}
+        onCommit={(next) => {
+          props.onCell(row.id, source, next)
+        }}
+      />
+    )
+  }
+  if (source) {
+    const error = props.errors?.[source.id]?.[row.id]
+    if (error)
+      return (
+        <span className="page-db__error" title={error}>
+          Error
+        </span>
+      )
+    return <CellDisplay property={column.property} row={row} />
+  }
+  if (column.property.type === 'button') {
+    const config = column.property.config
+    return (
+      <button
+        type="button"
+        className="page-db__btn page-db__btn-cell"
+        disabled={props.locked || config.action.length === 0}
+        onClick={() => props.onRunButton?.(row.id, column.property)}
+      >
+        {config.label ?? column.property.name}
+      </button>
+    )
+  }
+  return (
+    <CellEditor
+      property={column.property}
+      row={row}
+      onCommit={(v) => {
+        props.onCell(row.id, column.property, v)
+      }}
+      {...(props.onEdit && !props.locked && ['select', 'multi_select', 'status'].includes(column.property.type)
+        ? {
+            onCreateOption: (options: readonly SelectOption[], next: unknown) => {
+              const p = column.property
+              if (p.type !== 'select' && p.type !== 'multi_select' && p.type !== 'status') return
+              const added = options[options.length - 1]
+              // A new status joins the first ("To-do") group.
+              const config =
+                p.type === 'status' && added
+                  ? {
+                      options,
+                      groups: p.config.groups.map((g, i) =>
+                        i === 0 ? { ...g, optionIds: [...g.optionIds, added.id] } : g,
+                      ),
+                    }
+                  : { ...p.config, options }
+              props.onEdit?.([
+                { op: 'setPropertyConfig', id: p.id, config },
+                { op: 'updateRow', id: row.id, values: { [p.id]: next } },
+              ])
+            },
+          }
+        : {})}
+    />
+  )
+}
+
+const CALC_LABEL: Record<string, string> = {
+  none: 'Calculate',
+  count: 'Count all',
+  count_values: 'Count values',
+  count_unique: 'Count unique',
+  count_empty: 'Count empty',
+  count_not_empty: 'Count not empty',
+  percent_empty: 'Percent empty',
+  percent_not_empty: 'Percent not empty',
+  sum: 'Sum',
+  average: 'Average',
+  median: 'Median',
+  min: 'Min',
+  max: 'Max',
+  range: 'Range',
+  earliest: 'Earliest',
+  latest: 'Latest',
+  date_range: 'Date range',
+  checked: 'Checked',
+  unchecked: 'Unchecked',
+  percent_checked: 'Percent checked',
+  percent_unchecked: 'Percent unchecked',
+}
+
+const calcText = (fn: Calculation, value: CalcResult | undefined): string => {
+  if (value === undefined || value === null) return ''
+  if (typeof value === 'number') {
+    const n = Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100)
+    return fn.startsWith('percent') ? `${n}%` : n
+  }
+  return value
+}
+
+function Header({
+  column,
+  index,
+  columns,
+  view,
+  locked,
+  onColumns,
+  props,
+}: {
+  readonly props: ViewBodyProps
+  readonly column: ColumnState
+  readonly index: number
+  readonly columns: readonly ColumnState[]
+  readonly view: View
+  readonly locked: boolean
+  readonly onColumns: ViewBodyProps['onColumns']
+}) {
+  const [dragging, setDragging] = useState(false)
+  const start = useRef<{ x: number; w: number } | null>(null)
+  const sticky = stickyLeft(columns, view, index)
+  return (
+    <th
+      scope="col"
+      className={`page-db__th${dragging ? ' is-dragging' : ''}${sticky === undefined ? '' : ' is-frozen'}`}
+      style={{ width: column.width, minWidth: column.width, ...(sticky === undefined ? {} : { left: sticky }) }}
+      draggable={!locked}
+      data-prop={column.property.name}
+      onDragStart={(e) => {
+        setDragging(true)
+        e.dataTransfer.setData('text/plain', column.property.id)
+        e.dataTransfer.effectAllowed = 'move'
+      }}
+      onDragEnd={() => {
+        setDragging(false)
+      }}
+      onDragOver={(e) => {
+        if (!locked) e.preventDefault()
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        const id = e.dataTransfer.getData('text/plain')
+        if (id && id !== column.property.id && !locked) onColumns(moveColumn(columns, id, index))
+      }}
+    >
+      {props.onEdit ? (
+        <PropertyHeaderMenu
+          column={column}
+          columns={columns}
+          properties={props.schema.properties}
+          view={view}
+          locked={locked}
+          onEdit={props.onEdit}
+        >
+          <span className="page-db__th-icon" aria-hidden="true">
+            {PROPERTY_ICON[column.property.type]}
+          </span>
+          <span className="page-db__th-name">{column.property.name}</span>
+        </PropertyHeaderMenu>
+      ) : (
+        <span className="page-db__th-name">{column.property.name}</span>
+      )}
+      {locked ? null : (
+        <span
+          className="page-db__resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Resize ${column.property.name}`}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            start.current = { x: e.clientX, w: column.width }
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerMove={(e) => {
+            if (!start.current) return
+            const el = e.currentTarget.closest('th')
+            if (el) el.style.width = `${String(start.current.w + e.clientX - start.current.x)}px`
+          }}
+          onPointerUp={(e) => {
+            if (!start.current) return
+            const next = start.current.w + e.clientX - start.current.x
+            start.current = null
+            onColumns(setColumnWidth(columns, column.property.id, next))
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight') onColumns(setColumnWidth(columns, column.property.id, column.width + 20))
+            if (e.key === 'ArrowLeft') onColumns(setColumnWidth(columns, column.property.id, column.width - 20))
+          }}
+        />
+      )}
+    </th>
+  )
+}
+
+/** Left offset of a frozen column, or undefined when the column scrolls. The checkbox gutter is 36px wide. */
+function stickyLeft(columns: readonly ColumnState[], view: View, index: number): number | undefined {
+  if (index >= view.frozenColumns) return undefined
+  let left = 36
+  for (let i = 0; i < index; i++) left += columns[i]?.width ?? 0
+  return left
+}
+
+export function TableView(props: ViewBodyProps) {
+  const { view, columns, groups, rows, locked, schema, now } = props
+  const shown = columns.filter((c) => c.visible)
+  const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
+  const calcProps = shown.filter((c) => calculationsFor(c.property.type).length > 1)
+  const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
+  const tableRef = useRef<HTMLTableElement>(null)
+  const [frame, setFrame] = useState({ offset: 0, viewport: 900 })
+  useEffect(() => {
+    if (!windowed) return
+    const update = () => {
+      const table = tableRef.current
+      if (!table) return
+      const top = table.getBoundingClientRect().top
+      const headHeight = table.tHead?.offsetHeight ?? 0
+      const next = { offset: Math.round(-(top + headHeight)), viewport: window.innerHeight }
+      setFrame((prev) =>
+        Math.abs(prev.offset - next.offset) < ROW_HEIGHT * 4 && prev.viewport === next.viewport ? prev : next,
+      )
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true, capture: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update, { capture: true })
+      window.removeEventListener('resize', update)
+    }
+  }, [windowed])
+  const row = (r: StoredRow) => {
+    const colors = colorsFor(schema, view, r, now)
+    return (
+      <tr key={r.id} className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`} data-row={r.id}>
+        <td className="page-db__gutter">
+          <input
+            type="checkbox"
+            aria-label="Select row"
+            checked={props.selected.has(r.id)}
+            onChange={(e) => {
+              props.onSelect(r.id, e.currentTarget.checked)
+            }}
+          />
+        </td>
+        {shown.map((c, i) => {
+          const sticky = stickyLeft(shown, view, i)
+          const cellColor = colors.cells[c.property.id]
+          return (
+            <td
+              key={c.property.id}
+              className={`page-db__td${view.wrapCells ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}`}
+              style={{ width: c.width, minWidth: c.width, ...(sticky === undefined ? {} : { left: sticky }) }}
+            >
+              {c.property.type === 'title' ? (
+                <span
+                  className="page-db__title-cell"
+                  style={
+                    props.nest ? { paddingLeft: `${String((props.nest.depth.get(r.id) ?? 0) * 1.25)}rem` } : undefined
+                  }
+                >
+                  {props.nest ? (
+                    props.nest.parents.has(r.id) ? (
+                      <button
+                        type="button"
+                        className="page-db__icon-btn page-db__expand"
+                        aria-expanded={props.nest.expanded.has(r.id)}
+                        aria-label={`${props.nest.expanded.has(r.id) ? 'Collapse' : 'Expand'} sub-items`}
+                        onClick={() => {
+                          props.nest?.toggle(r.id)
+                        }}
+                      >
+                        {props.nest.expanded.has(r.id) ? '▾' : '▸'}
+                      </button>
+                    ) : (
+                      <span className="page-db__expand-gap" />
+                    )
+                  ) : null}
+                  <CellEditor
+                    property={c.property}
+                    row={r}
+                    onCommit={(v) => {
+                      props.onCell(r.id, c.property, v)
+                    }}
+                  />
+                  {props.nest && !locked ? (
+                    <button
+                      type="button"
+                      className="page-db__open"
+                      aria-label="Add sub-item"
+                      onClick={() => {
+                        props.nest?.addChild(r.id)
+                      }}
+                    >
+                      + Sub
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="page-db__open"
+                    aria-label={`Open ${String(r.values[c.property.id] ?? '') || 'row'}`}
+                    onClick={() => {
+                      props.onOpen(r.id)
+                    }}
+                  >
+                    Open
+                  </button>
+                </span>
+              ) : (
+                <BodyCell props={props} column={c} row={r} />
+              )}
+            </td>
+          )
+        })}
+        <td className="page-db__end">
+          <button
+            type="button"
+            className="page-db__icon-btn page-db__row-x"
+            aria-label="Delete row"
+            onClick={() => {
+              props.onDelete(r.id)
+            }}
+          >
+            ×
+          </button>
+        </td>
+      </tr>
+    )
+  }
+  return (
+    <div className="page-db__scroll">
+      <table
+        ref={tableRef}
+        className={`page-db__table${view.showVerticalLines ? ' has-lines' : ''}`}
+        aria-label="Database table"
+        aria-rowcount={windowed ? rows.length + 1 : undefined}
+      >
+        <thead>
+          <tr>
+            <th className="page-db__gutter" aria-label="Select" />
+            {shown.map((c, i) => (
+              <Header
+                key={c.property.id}
+                column={c}
+                index={i}
+                columns={shown}
+                view={view}
+                locked={locked}
+                props={props}
+                onColumns={(cols) => {
+                  // Reordering inside the visible list must keep hidden ones; rebuild from all columns.
+                  const hidden = columns.filter((x) => !x.visible)
+                  const full = [
+                    ...cols,
+                    ...hidden.map((h) => ({ property: h.property.id, visible: false, width: h.width })),
+                  ]
+                  props.onColumns(full)
+                }}
+              />
+            ))}
+            <th className="page-db__end">
+              {props.onEdit && !locked ? (
+                <AddPropertyMenu
+                  properties={props.schema.properties}
+                  onEdit={props.onEdit}
+                  onMore={props.onMoreProperties}
+                />
+              ) : null}
+            </th>
+          </tr>
+        </thead>
+        {groupsOrAll.map((g) => (
+          <tbody key={g.key} className="page-db__group">
+            {groups ? (
+              <tr className="page-db__group-head">
+                <th colSpan={shown.length + 2} scope="colgroup">
+                  {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                </th>
+              </tr>
+            ) : null}
+            {windowed ? (
+              <WindowedRows rows={g.rows} frame={frame} span={shown.length + 2} render={row} />
+            ) : (
+              g.rows.map(row)
+            )}
+          </tbody>
+        ))}
+        {locked ? null : (
+          <tbody className="page-db__newrow">
+            <tr>
+              <td colSpan={shown.length + 2}>
+                <button
+                  type="button"
+                  className="page-db__newrow-btn"
+                  onClick={() => {
+                    props.onAddRow()
+                  }}
+                >
+                  <Plus size={15} /> New page
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        )}
+        <tfoot>
+          <tr className="page-db__calc">
+            <td className="page-db__gutter" />
+            {shown.map((c) => {
+              const fn = view.calculations[c.property.id] ?? 'none'
+              const offered = calcProps.some((p) => p.property.id === c.property.id)
+              return (
+                <td key={c.property.id} className="page-db__td">
+                  {offered ? (
+                    <label className="page-db__calc-cell">
+                      <Select
+                        aria-label={`Calculate ${c.property.name}`}
+                        disabled={locked}
+                        value={fn}
+                        onChange={(e) => {
+                          props.onCalc(c.property.id, e.currentTarget.value as Calculation)
+                        }}
+                      >
+                        {calculationsFor(c.property.type).map((f) => (
+                          <option key={f} value={f}>
+                            {CALC_LABEL[f] ?? f}
+                          </option>
+                        ))}
+                      </Select>
+                      {fn === 'none' ? null : (
+                        <span className="page-db__calc-value">{calcText(fn, props.calculations[c.property.id])}</span>
+                      )}
+                    </label>
+                  ) : null}
+                </td>
+              )
+            })}
+            <td className="page-db__end" />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  )
+}
+
+export function ListView(props: ViewBodyProps) {
+  const { view, columns, groups, rows, schema, now } = props
+  const title = columns.find((c) => c.property.type === 'title')
+  const extras = columns.filter((c) => c.visible && c.property.type !== 'title')
+  const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
+  return (
+    <div className="page-db__list" role="list" aria-label="Database list">
+      {groupsOrAll.map((g) => (
+        <div key={g.key} className="page-db__group">
+          {groups ? (
+            <div className="page-db__group-head">
+              {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+            </div>
+          ) : null}
+          {g.rows.map((r) => {
+            const colors = colorsFor(schema, view, r, now)
+            const style: CSSProperties = {}
+            return (
+              <div
+                key={r.id}
+                role="listitem"
+                className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
+                data-row={r.id}
+                style={style}
+              >
+                <input
+                  type="checkbox"
+                  aria-label="Select row"
+                  checked={props.selected.has(r.id)}
+                  onChange={(e) => {
+                    props.onSelect(r.id, e.currentTarget.checked)
+                  }}
+                />
+                {title ? (
+                  <span className="page-db__list-title">
+                    <CellEditor
+                      property={title.property}
+                      row={r}
+                      onCommit={(v) => {
+                        props.onCell(r.id, title.property, v)
+                      }}
+                    />
+                  </span>
+                ) : null}
+                <span className="page-db__list-props">
+                  {extras.map((c) => {
+                    const empty = propertyType(c.property.type).isEmpty(r.values[c.property.id] as never)
+                    const tint = colors.cells[c.property.id]
+                    if (empty && !propertyType(c.property.type).computed) return null
+                    return (
+                      <span
+                        key={c.property.id}
+                        className={`page-db__list-prop${tint ? ` page-db__tint--${tint}` : ''}`}
+                        title={c.property.name}
+                      >
+                        <CellDisplay property={c.property} row={r} />
+                      </span>
+                    )
+                  })}
+                </span>
+                <button
+                  type="button"
+                  className="page-db__open"
+                  aria-label="Open row"
+                  onClick={() => {
+                    props.onOpen(r.id)
+                  }}
+                >
+                  Open
+                </button>
+                <button
+                  type="button"
+                  className="page-db__icon-btn page-db__row-x"
+                  aria-label="Delete row"
+                  onClick={() => {
+                    props.onDelete(r.id)
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function WindowedRows({
+  rows,
+  frame,
+  span,
+  render,
+}: {
+  readonly rows: readonly StoredRow[]
+  readonly frame: { readonly offset: number; readonly viewport: number }
+  readonly span: number
+  readonly render: (row: StoredRow) => React.ReactNode
+}) {
+  const w = windowRows(rows.length, frame.offset, frame.viewport)
+  return (
+    <>
+      {w.before > 0 ? (
+        <tr aria-hidden="true" data-spacer="before">
+          <td colSpan={span} style={{ height: w.before, padding: 0, border: 0 }} />
+        </tr>
+      ) : null}
+      {rows.slice(w.start, w.end).map(render)}
+      {w.after > 0 ? (
+        <tr aria-hidden="true" data-spacer="after">
+          <td colSpan={span} style={{ height: w.after, padding: 0, border: 0 }} />
+        </tr>
+      ) : null}
+    </>
+  )
+}

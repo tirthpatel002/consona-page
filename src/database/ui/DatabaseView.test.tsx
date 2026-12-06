@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDatabaseEngine } from '../engine'
+import { createMemoryDatabaseStore } from '../memoryStore'
+import { DatabaseView } from './DatabaseView'
+import type { DatabaseHost } from './host'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)))
+
+async function setup() {
+  const store = createMemoryDatabaseStore()
+  const engine = createDatabaseEngine({ store })
+  const host: DatabaseHost = { store, engine }
+  await engine.createDatabase({ id: 'd1', title: 'Tasks' })
+  await engine.edit('d1', {
+    steps: [
+      { op: 'addProperty', id: 'pts', name: 'Points', type: 'number' },
+      { op: 'addRow', id: 'a', values: { title: 'Alpha', pts: 3 } },
+      { op: 'addRow', id: 'b', values: { title: 'Beta', pts: 9 } },
+    ],
+  })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<DatabaseView databaseId="d1" host={host} />))
+  await settle()
+  return { el, host, unmount: () => act(() => root.unmount()) }
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+const button = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
+
+describe('DatabaseView', () => {
+  it('shows rows, adds one with New and counts them', async () => {
+    const { el, host, unmount } = await setup()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(2)
+    act(() => button(el, 'New')?.click())
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(3)
+    expect((await host.store.listRows('d1')).length).toBe(3)
+    expect(el.querySelector('.page-db__count')?.textContent).toBe('3 rows')
+    unmount()
+  })
+
+  it('computes a column calculation over the shown rows', async () => {
+    const { el, unmount } = await setup()
+    const select = el.querySelector<HTMLElement>('button[aria-label="Calculate Points"]')
+    expect(select).not.toBeNull()
+    if (select) {
+      act(() => select.click())
+      await settle()
+      const option = document.body.querySelector<HTMLElement>('[role="option"][data-value="sum"]')
+      expect(option).not.toBeNull()
+      act(() => option?.click())
+      await settle()
+    }
+    expect(el.querySelector('.page-db__calc-value')?.textContent).toBe('12')
+    unmount()
+  })
+
+  it('lock disables schema controls and keeps row entry', async () => {
+    const { el, unmount } = await setup()
+    act(() => el.querySelector<HTMLElement>('[aria-label="Lock this database"]')?.click())
+    await settle()
+    expect(el.querySelector('[aria-label="Unlock this database"]')).not.toBeNull()
+    expect(el.querySelector('[aria-label="Add a view"]')).toBeNull()
+    expect(el.querySelector<HTMLInputElement>('[aria-label="Database title"]')?.disabled).toBe(true)
+    expect(el.querySelector<HTMLInputElement>('.page-db__row [aria-label="Points"]')?.disabled).toBe(false)
+    unmount()
+  })
+
+  it('opens a row in a peek and closes it on Escape', async () => {
+    const { el, unmount } = await setup()
+    act(() => el.querySelector<HTMLElement>('.page-db__open')?.click())
+    await settle()
+    expect(document.querySelector('.page-db__peek--side')).not.toBeNull()
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    await settle()
+    expect(document.querySelector('.page-db__peek')).toBeNull()
+    unmount()
+  })
+
+  it('says so when the database is gone', async () => {
+    const { el, host, unmount } = await setup()
+    await host.store.removeDatabase('d1')
+    act(() => button(el, 'New')?.click())
+    await settle()
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('no longer exists')
+    unmount()
+  })
+
+  it('opens a linked view on its own view and reports the view picked', async () => {
+    const { host, unmount, el } = await setup()
+    const added = await host.engine.edit('d1', {
+      steps: [{ op: 'addView', layout: 'list', id: 'vlist', name: 'Just list' }],
+    })
+    expect(added.ok).toBe(true)
+    unmount()
+    const picked: (string | null)[] = []
+    const root = createRoot(el)
+    act(() =>
+      root.render(
+        <DatabaseView databaseId="d1" host={host} initialViewId="vlist" onViewChange={(id) => picked.push(id)} />,
+      ),
+    )
+    await settle()
+    expect(el.querySelector('.page-db')?.getAttribute('data-layout')).toBe('list')
+    const tab = [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === 'Table')
+    act(() => tab?.click())
+    expect(picked.length).toBe(1)
+    act(() => root.unmount())
+  })
+
+  it('nests sub-items under their parent and adds one', async () => {
+    const { host, unmount, el } = await setup()
+    const r = await host.engine.edit('d1', {
+      steps: [
+        {
+          op: 'addProperty',
+          id: 'par',
+          name: 'Parent',
+          type: 'relation',
+          config: { targetDatabaseId: 'd1', reverseId: 'subs', limitOne: true },
+        },
+        { op: 'updateRow', id: 'b', values: { par: ['a'] } },
+        {
+          op: 'updateView',
+          id: (await host.store.getDatabase('d1'))?.schema.views[0]?.id ?? '',
+          changes: { options: { subItems: 'par' } },
+        },
+      ],
+    })
+    expect(r.ok).toBe(true)
+    unmount()
+    const root = createRoot(el)
+    act(() => root.render(<DatabaseView databaseId="d1" host={host} />))
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(1)
+    const expand = el.querySelector<HTMLElement>('[aria-label="Expand sub-items"]')
+    expect(expand).not.toBeNull()
+    act(() => expand?.click())
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(2)
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add sub-item"]')?.click())
+    await settle()
+    expect(el.querySelectorAll('.page-db__row').length).toBe(3)
+    act(() => root.unmount())
+  })
+})

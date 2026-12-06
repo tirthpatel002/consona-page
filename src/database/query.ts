@@ -1,0 +1,634 @@
+import { valueToText } from './schema'
+import {
+  MAX_FILTER_DEPTH,
+  type Calculation,
+  type DatabaseSchema,
+  type DateValue,
+  type FilterCondition,
+  type FilterNode,
+  type GroupRule,
+  type Property,
+  type PropertyConfigs,
+  type PropertyType,
+  type PropertyValue,
+  type SortRule,
+  type StoredRow,
+  type View,
+} from './types'
+
+export interface QueryContext {
+  /** The current time, injected so results are reproducible. */
+  readonly now: number
+}
+
+// ---- cells ------------------------------------------------------------------------------------------------
+
+/** The value a row shows for a property. Created/last edited time come from the row itself. */
+export function cellValue(property: Property, row: StoredRow): PropertyValue | undefined {
+  if (property.type === 'created_time') return new Date(row.createdAt).toISOString() as unknown as PropertyValue
+  if (property.type === 'last_edited_time') return new Date(row.updatedAt).toISOString() as unknown as PropertyValue
+  return row.values[property.id]
+}
+
+const DAY = 86_400_000
+/** Milliseconds for an ISO date or date-time. A date-time without an offset counts as UTC. */
+export function toMillis(iso: string): number {
+  if (iso.length === 10) return Date.parse(`${iso}T00:00:00Z`)
+  return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`)
+}
+const dayStart = (ms: number) => Math.floor(ms / DAY) * DAY
+
+function dateRange(value: unknown, property: Property): { start: number; end: number } | null {
+  if (property.type === 'created_time' || property.type === 'last_edited_time') {
+    const ms = toMillis(String(value))
+    return { start: ms, end: ms }
+  }
+  const d = value as DateValue | undefined
+  if (!d) return null
+  return { start: toMillis(d.start), end: toMillis(d.end ?? d.start) }
+}
+
+// ---- filters ----------------------------------------------------------------------------------------------
+
+const TEXT_OPS = [
+  'equals',
+  'not_equals',
+  'contains',
+  'not_contains',
+  'starts_with',
+  'ends_with',
+  'is_empty',
+  'is_not_empty',
+] as const
+const NUMBER_OPS = ['equals', 'not_equals', 'gt', 'gte', 'lt', 'lte', 'is_empty', 'is_not_empty'] as const
+const SELECT_OPS = ['equals', 'not_equals', 'is_empty', 'is_not_empty'] as const
+const MULTI_OPS = ['contains', 'not_contains', 'is_empty', 'is_not_empty'] as const
+const DATE_OPS = [
+  'equals',
+  'before',
+  'after',
+  'on_or_before',
+  'on_or_after',
+  'is_empty',
+  'is_not_empty',
+  'past_week',
+  'past_month',
+  'past_year',
+  'this_week',
+  'next_week',
+  'next_month',
+  'next_year',
+] as const
+const CHECK_OPS = ['equals'] as const
+const EMPTY_OPS = ['is_empty', 'is_not_empty'] as const
+
+/** The filter operators that make sense for a property type. */
+export function filterOps(type: PropertyType): readonly string[] {
+  switch (type) {
+    case 'title':
+    case 'text':
+    case 'url':
+    case 'email':
+    case 'phone':
+    case 'place':
+      return TEXT_OPS
+    case 'number':
+    case 'unique_id':
+      return NUMBER_OPS
+    case 'select':
+      return SELECT_OPS
+    case 'status':
+      return [...SELECT_OPS, 'in_group', 'not_in_group']
+    case 'multi_select':
+      return MULTI_OPS
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time':
+      return DATE_OPS
+    case 'checkbox':
+      return CHECK_OPS
+    case 'files':
+      return EMPTY_OPS
+    // Computed and relation properties are turned into plain text, number or date columns before a view runs (see computed.ts).
+    case 'formula':
+    case 'relation':
+    case 'rollup':
+      return TEXT_OPS
+    // A button holds no value; it can only be empty.
+    case 'button':
+      return EMPTY_OPS
+  }
+}
+
+export class QueryError extends Error {
+  readonly code: string
+  constructor(code: string, message: string) {
+    super(message)
+    this.name = 'QueryError'
+    this.code = code
+  }
+}
+
+const isGroup = (node: FilterNode): node is Extract<FilterNode, { and: unknown } | { or: unknown }> =>
+  'and' in node || 'or' in node
+
+/** Throws QueryError unless every condition names a real property, a valid operator and a value of the right kind. */
+export function validateFilter(schema: DatabaseSchema, node: FilterNode, depth = 1): void {
+  if (isGroup(node)) {
+    if (depth > MAX_FILTER_DEPTH)
+      throw new QueryError('too_deep', `Filters nest at most ${String(MAX_FILTER_DEPTH)} levels.`)
+    const children = 'and' in node ? node.and : node.or
+    if (!Array.isArray(children)) throw new QueryError('invalid_filter', 'A filter group is a list.')
+    children.forEach((child) => validateFilter(schema, child, depth + 1))
+    return
+  }
+  const property = schema.properties.find((p) => p.id === node.property)
+  if (!property) throw new QueryError('unknown_property', `No property "${node.property}".`)
+  if (!filterOps(property.type).includes(node.op))
+    throw new QueryError('invalid_operator', `"${node.op}" cannot be used on a ${property.type} property.`)
+  const needsValue = ![
+    'is_empty',
+    'is_not_empty',
+    'past_week',
+    'past_month',
+    'past_year',
+    'this_week',
+    'next_week',
+    'next_month',
+    'next_year',
+  ].includes(node.op)
+  if (!needsValue) return
+  const v = node.value
+  const ok =
+    property.type === 'checkbox'
+      ? typeof v === 'boolean'
+      : property.type === 'number' || property.type === 'unique_id'
+        ? typeof v === 'number' && Number.isFinite(v)
+        : ['select', 'status'].includes(property.type) && !['in_group', 'not_in_group'].includes(node.op)
+          ? typeof v === 'string' && (property.config as PropertyConfigs['select']).options.some((o) => o.id === v)
+          : property.type === 'status'
+            ? typeof v === 'string' && (property.config as PropertyConfigs['status']).groups.some((g) => g.id === v)
+            : property.type === 'multi_select'
+              ? typeof v === 'string' &&
+                (property.config as PropertyConfigs['multi_select']).options.some((o) => o.id === v)
+              : typeof v === 'string'
+  if (!ok) throw new QueryError('invalid_value', `That value does not fit ${property.name}.`)
+}
+
+/** A place as one line of text, for filters and sorting. */
+export const placeText = (v: { name: string; address?: string } | undefined): string =>
+  v ? [v.name, v.address].filter(Boolean).join(', ') : ''
+
+function matchCondition(property: Property, c: FilterCondition, row: StoredRow, ctx: QueryContext): boolean {
+  const value = property.type === 'place' ? placeText(cellValue(property, row) as never) : cellValue(property, row)
+  const v = c.value
+  const empty = (): boolean => {
+    switch (property.type) {
+      case 'checkbox':
+        return value !== true
+      case 'multi_select':
+      case 'files':
+        return !value || (value as readonly unknown[]).length === 0
+      case 'created_time':
+      case 'last_edited_time':
+        return false
+      case 'title':
+      case 'text':
+      case 'url':
+      case 'email':
+      case 'phone':
+      case 'place':
+        return value === undefined || value === ''
+      default:
+        return value === undefined || value === null
+    }
+  }
+  if (c.op === 'is_empty') return empty()
+  if (c.op === 'is_not_empty') return !empty()
+  switch (property.type) {
+    case 'title':
+    case 'text':
+    case 'url':
+    case 'email':
+    case 'phone':
+    case 'place': {
+      const text = ((value as string | undefined) ?? '').toLowerCase()
+      const needle = String(v ?? '').toLowerCase()
+      switch (c.op) {
+        case 'equals':
+          return text === needle
+        case 'not_equals':
+          return text !== needle
+        case 'contains':
+          return text.includes(needle)
+        case 'not_contains':
+          return !text.includes(needle)
+        case 'starts_with':
+          return text.startsWith(needle)
+        default:
+          return text.endsWith(needle)
+      }
+    }
+    case 'number':
+    case 'unique_id': {
+      const n = value as number | null | undefined
+      if (n === undefined || n === null) return c.op === 'not_equals'
+      const t = v as number
+      switch (c.op) {
+        case 'equals':
+          return n === t
+        case 'not_equals':
+          return n !== t
+        case 'gt':
+          return n > t
+        case 'gte':
+          return n >= t
+        case 'lt':
+          return n < t
+        default:
+          return n <= t
+      }
+    }
+    case 'select':
+    case 'status': {
+      const id = (value as string | null | undefined) ?? null
+      if (c.op === 'equals') return id === v
+      if (c.op === 'not_equals') return id !== v
+      const group = (property.config as PropertyConfigs['status']).groups.find((g) => g.id === v)
+      const inGroup = id !== null && !!group?.optionIds.includes(id)
+      return c.op === 'in_group' ? inGroup : !inGroup
+    }
+    case 'multi_select': {
+      const has = ((value as readonly string[] | undefined) ?? []).includes(String(v))
+      return c.op === 'contains' ? has : !has
+    }
+    case 'checkbox':
+      return (value === true) === v
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time':
+      return matchDate(dateRange(value, property), c, ctx)
+    default:
+      return false
+  }
+}
+
+function matchDate(range: { start: number; end: number } | null, c: FilterCondition, ctx: QueryContext): boolean {
+  if (!range) return false
+  const today = dayStart(ctx.now)
+  const window = (from: number, to: number) => range.end >= from && range.start <= to
+  switch (c.op) {
+    case 'past_week':
+      return window(today - 7 * DAY, ctx.now) && range.start <= ctx.now
+    case 'past_month':
+      return window(today - 30 * DAY, ctx.now) && range.start <= ctx.now
+    case 'past_year':
+      return window(today - 365 * DAY, ctx.now) && range.start <= ctx.now
+    case 'next_week':
+      return window(ctx.now, today + 8 * DAY - 1)
+    case 'next_month':
+      return window(ctx.now, today + 31 * DAY - 1)
+    case 'next_year':
+      return window(ctx.now, today + 366 * DAY - 1)
+    case 'this_week': {
+      const weekday = new Date(today).getUTCDay()
+      const from = today - weekday * DAY
+      return window(from, from + 7 * DAY - 1)
+    }
+  }
+  const target = toMillis(String(c.value))
+  const dateOnly = String(c.value).length === 10
+  const lo = dateOnly ? dayStart(range.start) : range.start
+  const hi = dateOnly ? dayStart(range.end) : range.end
+  switch (c.op) {
+    case 'equals':
+      return lo <= target && target <= (dateOnly ? hi : range.end)
+    case 'before':
+      return lo < target
+    case 'after':
+      return hi > target
+    case 'on_or_before':
+      return lo <= target
+    default:
+      return hi >= target
+  }
+}
+
+/** Whether a row passes a filter tree. `null` matches everything. */
+export function matchesFilter(
+  schema: DatabaseSchema,
+  node: FilterNode | null,
+  row: StoredRow,
+  ctx: QueryContext,
+): boolean {
+  if (!node) return true
+  if ('and' in node) return node.and.every((n) => matchesFilter(schema, n, row, ctx))
+  if ('or' in node) return node.or.length === 0 || node.or.some((n) => matchesFilter(schema, n, row, ctx))
+  const property = schema.properties.find((p) => p.id === node.property)
+  return property ? matchCondition(property, node, row, ctx) : false
+}
+
+// ---- sort -------------------------------------------------------------------------------------------------
+
+/** A value that orders naturally: select-like values by option order, others by their own order. Empty sorts last. */
+function sortKey(property: Property, row: StoredRow): number | string | null {
+  const value = cellValue(property, row)
+  if (value === undefined || value === null) return null
+  if (property.type === 'place') return placeText(value as never).toLowerCase() || null
+  switch (property.type) {
+    case 'number':
+    case 'unique_id':
+      return value as number
+    case 'checkbox':
+      return value === true ? 1 : 0
+    case 'select':
+    case 'status': {
+      const i = (property.config as PropertyConfigs['select']).options.findIndex((o) => o.id === value)
+      return i < 0 ? null : i
+    }
+    case 'multi_select': {
+      const options = (property.config as PropertyConfigs['multi_select']).options
+      const first = (value as readonly string[])[0]
+      const i = options.findIndex((o) => o.id === first)
+      return i < 0 ? null : i
+    }
+    case 'date':
+      return toMillis((value as DateValue).start)
+    case 'created_time':
+    case 'last_edited_time':
+      return toMillis(String(value))
+    case 'files':
+      return (value as readonly unknown[]).length === 0 ? null : (value as readonly unknown[]).length
+    default:
+      return String(value).toLowerCase() === '' ? null : String(value).toLowerCase()
+  }
+}
+
+const compareKeys = (a: number | string | null, b: number | string | null): number => {
+  if (a === b) return 0
+  if (a === null) return 1
+  if (b === null) return -1
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return String(a).localeCompare(String(b), 'en', { numeric: true })
+}
+
+/** Stable multi-key sort. Empty values go last in both directions. Ties keep creation order. */
+export function sortRows(schema: DatabaseSchema, rows: readonly StoredRow[], sorts: readonly SortRule[]): StoredRow[] {
+  const rules = sorts.flatMap((s) => {
+    const property = schema.properties.find((p) => p.id === s.property)
+    return property ? [{ property, sign: s.direction === 'desc' ? -1 : 1 }] : []
+  })
+  const keyed = rows.map((row) => ({ row, keys: rules.map((r) => sortKey(r.property, row)) }))
+  keyed.sort((x, y) => {
+    for (const [i, rule] of rules.entries()) {
+      const a = x.keys[i] ?? null
+      const b = y.keys[i] ?? null
+      if (a === null || b === null) {
+        if (a === b) continue
+        return a === null ? 1 : -1
+      }
+      const c = compareKeys(a, b)
+      if (c !== 0) return c * rule.sign
+    }
+    return x.row.seq - y.row.seq
+  })
+  return keyed.map((k) => k.row)
+}
+
+// ---- group ------------------------------------------------------------------------------------------------
+
+export interface RowGroup {
+  /** Option id, status group id, date bucket or `""` for rows with no value. */
+  readonly key: string
+  readonly label: string
+  readonly rows: StoredRow[]
+}
+
+function groupKeys(property: Property, rule: GroupRule, row: StoredRow): string[] {
+  const value = cellValue(property, row)
+  switch (property.type) {
+    case 'select':
+      return [typeof value === 'string' ? value : '']
+    case 'status':
+      return [typeof value === 'string' ? value : '']
+    case 'multi_select': {
+      const list = (value as readonly string[] | undefined) ?? []
+      return list.length ? [...list] : ['']
+    }
+    case 'checkbox':
+      return [value === true ? 'checked' : 'unchecked']
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time': {
+      const range = dateRange(value, property)
+      if (!range) return ['']
+      const d = new Date(range.start)
+      const y = d.getUTCFullYear()
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+      switch (rule.by ?? 'month') {
+        case 'year':
+          return [String(y)]
+        case 'month':
+          return [`${String(y)}-${m}`]
+        case 'week': {
+          const start = dayStart(range.start) - d.getUTCDay() * DAY
+          return [new Date(start).toISOString().slice(0, 10)]
+        }
+        default:
+          return [new Date(dayStart(range.start)).toISOString().slice(0, 10)]
+      }
+    }
+    default:
+      return [valueToText(property, value as PropertyValue | undefined)]
+  }
+}
+
+function groupLabel(property: Property, key: string): string {
+  if (key === '') return `No ${property.name}`
+  if (property.type === 'select' || property.type === 'multi_select' || property.type === 'status')
+    return (property.config as PropertyConfigs['select']).options.find((o) => o.id === key)?.name ?? key
+  if (property.type === 'checkbox') return key === 'checked' ? 'Checked' : 'Unchecked'
+  return key
+}
+
+/** Splits rows into groups. Select-like groups follow option order (or the rule's manual order); others sort by key. */
+export function groupRows(schema: DatabaseSchema, rows: readonly StoredRow[], rule: GroupRule): RowGroup[] {
+  const property = schema.properties.find((p) => p.id === rule.property)
+  if (!property) return [{ key: '', label: 'All', rows: [...rows] }]
+  const map = new Map<string, StoredRow[]>()
+  if (property.type === 'select' || property.type === 'status' || property.type === 'multi_select')
+    for (const option of (property.config as PropertyConfigs['select']).options) map.set(option.id, [])
+  map.set('', [])
+  if (property.type === 'checkbox') {
+    map.clear()
+    map.set('unchecked', [])
+    map.set('checked', [])
+  }
+  for (const row of rows)
+    for (const key of groupKeys(property, rule, row)) (map.get(key) ?? map.set(key, []).get(key))?.push(row)
+  let keys = [...map.keys()]
+  const natural =
+    property.type === 'select' ||
+    property.type === 'status' ||
+    property.type === 'multi_select' ||
+    property.type === 'checkbox'
+  if (!natural)
+    keys = keys
+      .filter((k) => k !== '')
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .concat(map.has('') ? [''] : [])
+  else keys = [...keys.filter((k) => k === ''), ...keys.filter((k) => k !== '')]
+  const manual = rule.order.filter((k) => keys.includes(k))
+  keys = [...manual, ...keys.filter((k) => !manual.includes(k))]
+  return keys
+    .filter((k) => !rule.hidden.includes(k))
+    .filter((k) => !(rule.hideEmpty && (map.get(k)?.length ?? 0) === 0))
+    .map((key) => ({ key, label: groupLabel(property, key), rows: map.get(key) ?? [] }))
+}
+
+// ---- calculations -----------------------------------------------------------------------------------------
+
+export type CalcResult = number | string | null
+
+/** Which calculations a property type offers. */
+export function calculationsFor(type: PropertyType): readonly Calculation[] {
+  const common: Calculation[] = [
+    'none',
+    'count',
+    'count_values',
+    'count_unique',
+    'count_empty',
+    'count_not_empty',
+    'percent_empty',
+    'percent_not_empty',
+  ]
+  switch (type) {
+    case 'number':
+    case 'unique_id':
+      return [...common, 'sum', 'average', 'median', 'min', 'max', 'range']
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time':
+      return [...common, 'earliest', 'latest', 'date_range']
+    case 'checkbox':
+      return ['none', 'count', 'checked', 'unchecked', 'percent_checked', 'percent_unchecked']
+    default:
+      return common
+  }
+}
+
+const isEmptyCell = (property: Property, row: StoredRow): boolean => {
+  const probe: FilterCondition = { property: property.id, op: 'is_empty' }
+  return matchCondition(property, probe, row, { now: 0 })
+}
+
+/** One column calculation over a set of rows. Percentages are 0 to 100. */
+export function calculate(property: Property, rows: readonly StoredRow[], fn: Calculation): CalcResult {
+  if (fn === 'none') return null
+  if (fn === 'count') return rows.length
+  const total = rows.length
+  const empties = rows.filter((r) => isEmptyCell(property, r)).length
+  const filled = rows.filter((r) => !isEmptyCell(property, r))
+  const pct = (n: number) => (total === 0 ? 0 : (n / total) * 100)
+  switch (fn) {
+    case 'count_empty':
+      return empties
+    case 'count_not_empty':
+    case 'count_values':
+      return filled.length
+    case 'percent_empty':
+      return pct(empties)
+    case 'percent_not_empty':
+      return pct(filled.length)
+    case 'count_unique': {
+      const keys = new Set<string>()
+      for (const row of filled)
+        for (const key of groupKeys(property, { property: property.id, hideEmpty: false, order: [], hidden: [] }, row))
+          keys.add(key)
+      return keys.size
+    }
+    case 'checked':
+      return rows.filter((r) => r.values[property.id] === true).length
+    case 'unchecked':
+      return rows.filter((r) => r.values[property.id] !== true).length
+    case 'percent_checked':
+      return pct(rows.filter((r) => r.values[property.id] === true).length)
+    case 'percent_unchecked':
+      return pct(rows.filter((r) => r.values[property.id] !== true).length)
+  }
+  const numbers = filled
+    .map((r) => cellValue(property, r))
+    .filter((v): v is number => typeof v === 'number')
+    .sort((a, b) => a - b)
+  switch (fn) {
+    case 'sum':
+      return numbers.reduce((s, n) => s + n, 0)
+    case 'average':
+      return numbers.length ? numbers.reduce((s, n) => s + n, 0) / numbers.length : null
+    case 'median': {
+      if (!numbers.length) return null
+      const mid = Math.floor(numbers.length / 2)
+      return numbers.length % 2 ? (numbers[mid] ?? null) : ((numbers[mid - 1] ?? 0) + (numbers[mid] ?? 0)) / 2
+    }
+    case 'min':
+      return numbers[0] ?? null
+    case 'max':
+      return numbers[numbers.length - 1] ?? null
+    case 'range':
+      return numbers.length ? (numbers[numbers.length - 1] ?? 0) - (numbers[0] ?? 0) : null
+  }
+  const dates = filled.flatMap((r) => {
+    const range = dateRange(cellValue(property, r), property)
+    return range ? [range] : []
+  })
+  if (!dates.length) return null
+  const earliest = Math.min(...dates.map((d) => d.start))
+  const latest = Math.max(...dates.map((d) => d.end))
+  switch (fn) {
+    case 'earliest':
+      return new Date(earliest).toISOString()
+    case 'latest':
+      return new Date(latest).toISOString()
+    case 'date_range':
+      return Math.round((latest - earliest) / DAY)
+  }
+  return null
+}
+
+// ---- view query -------------------------------------------------------------------------------------------
+
+export interface ViewResult {
+  /** Rows after filter and sort, before grouping. */
+  readonly rows: StoredRow[]
+  /** Present when the view groups. Sub-groups are nested in `groups[i].sub` when the view has a sub-group. */
+  readonly groups: (RowGroup & { readonly sub?: RowGroup[] })[] | null
+  /** Calculation per property id for the whole result. */
+  readonly calculations: Readonly<Record<string, CalcResult>>
+}
+
+export function queryView(
+  schema: DatabaseSchema,
+  rows: readonly StoredRow[],
+  view: View,
+  ctx: QueryContext,
+  extra?: FilterNode | null,
+): ViewResult {
+  if (view.filter) validateFilter(schema, view.filter)
+  if (extra) validateFilter(schema, extra)
+  const filtered = rows.filter(
+    (r) => matchesFilter(schema, view.filter, r, ctx) && matchesFilter(schema, extra ?? null, r, ctx),
+  )
+  const sorted = sortRows(schema, filtered, view.sorts)
+  const groups = view.group
+    ? groupRows(schema, sorted, view.group).map((g) => ({
+        ...g,
+        ...(view.subGroup ? { sub: groupRows(schema, g.rows, view.subGroup) } : {}),
+      }))
+    : null
+  const calculations: Record<string, CalcResult> = {}
+  for (const [id, fn] of Object.entries(view.calculations)) {
+    const property = schema.properties.find((p) => p.id === id)
+    if (property) calculations[id] = calculate(property, sorted, fn)
+  }
+  return { rows: sorted, groups, calculations }
+}

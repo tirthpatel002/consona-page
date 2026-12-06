@@ -40,8 +40,8 @@ export interface FoundBlock {
 }
 
 export type Step =
-  /** Replaces the text of a text block, or of the single text block inside a list item or table cell. Plain text: marks in the old text are dropped. */
-  | { readonly op: 'replaceText'; readonly id: string; readonly text: string }
+  /** Replaces the text of a text block, or of the single text block inside a list item or table cell. Plain text: marks in the old text are dropped unless `keepMarks` is true, which gives the new text the marks of the old text's first character. */
+  | { readonly op: 'replaceText'; readonly id: string; readonly text: string; readonly keepMarks?: boolean }
   /** Sets plain attributes (a callout's variant, a code block's language, a task's checked state) on a block that is not a file, embed or link. Values are strings, numbers, booleans or null, of the same kind as the attribute's default. */
   | {
       readonly op: 'setProps'
@@ -564,7 +564,10 @@ export function createPageEngine(options: PageEngineOptions): PageEngine {
           const from = target.pos + 1
           const to = target.pos + target.node.nodeSize - 1
           if (step.text === '') tr.delete(from, to)
-          else tr.replaceWith(from, to, schema.text(step.text))
+          else {
+            const marks = step.keepMarks === true ? (target.node.firstChild?.marks ?? []) : []
+            tr.replaceWith(from, to, schema.text(step.text, marks))
+          }
         } else if (step.op === 'insertParagraphAfter') {
           const paragraph = schema.nodes.paragraph
           const after = live.pos + live.node.nodeSize
@@ -754,9 +757,7 @@ const BLOCKED_PROP_KEY = /src|href|url|blob|link|html|script/i
 const MAX_PROP_CHARS = 200
 
 /** Reject oversized embed JSON or URL/file-ish keys in embed props. */
-function embedPropsProblem(
-  props: JsonObject,
-): { code: 'blocked_url' | 'too_large'; message: string } | null {
+function embedPropsProblem(props: JsonObject): { code: 'blocked_url' | 'too_large'; message: string } | null {
   const json = JSON.stringify(props)
   if (json.length > MAX_EMBED_JSON) {
     return { code: 'too_large', message: `Embed props exceed ${String(MAX_EMBED_JSON)} characters.` }

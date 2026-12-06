@@ -61,8 +61,7 @@ export function caps(blocks: ReadonlyMap<string, BlockModule> | Iterable<BlockMo
 }
 
 export type ToEngineResult =
-  | { readonly ok: true; readonly request: EditRequest }
-  | { readonly ok: false; readonly message: string }
+  { readonly ok: true; readonly request: EditRequest } | { readonly ok: false; readonly message: string }
 
 /**
  * Flatten `{ set: id, variant: "warning" }` style patches into `{ set, props }`.
@@ -130,9 +129,7 @@ export function toEngine(
 /** JSON Schema for one LLM tool that applies page edits (block enums filled from caps). */
 export function editSchema(writableTypes: readonly string[] = []): JsonObject {
   const embedType: JsonObject =
-    writableTypes.length > 0
-      ? { type: 'string', enum: [...writableTypes] }
-      : { type: 'string', minLength: 1 }
+    writableTypes.length > 0 ? { type: 'string', enum: [...writableTypes] } : { type: 'string', minLength: 1 }
   const schema = {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     title: 'page.edit',

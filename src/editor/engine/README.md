@@ -22,11 +22,11 @@ no DOM code of its own; the editor it is given does.
 - **Locks and validation.** A locked page refuses every edit. Text goes in as plain text through the schema; there is no raw JSON or HTML write. Text is limited to 20 000 characters per step.
 - **Source.** The transaction carries meta `source: 'program'`. Version history does not read it yet.
 
-## Not done
+## Limits
 
-- Marks inside `replaceText` (use `replaceMarkdown`), directive text that can be WRITTEN (directives are read-only), props edits for non-text blocks, props edits for non-text blocks, closed-page edits on the store copy, `engine.undo`, and a persisted request-id log. Idempotency and revision memory are lost when the handle is dropped.
+- Directive text can only be read, not written: `replaceText` writes plain text (use `keepMarks: true` to carry the old first-character marks, or `replaceMarkdown` for formatting).
+- Handle-level idempotency and revision memory are lost when the handle is dropped; `createPagesEngine` with a request log keeps the last 20 per page.
 - A revision is a hash of the page JSON. A collision would need a different page with the same 32-bit hash; the stale check on touched blocks uses the same kind of hash. This is acceptable for catching accidental conflicts, not for security.
-- Searching across pages is not part of this slice.
 
 ## Moving blocks
 

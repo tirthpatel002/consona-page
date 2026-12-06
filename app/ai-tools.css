@@ -223,3 +223,37 @@
     padding: 16px;
   }
 }
+
+/* Same soft checkbox as the database UI, for the demo chrome. */
+.ai-check input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+  border: 1.5px solid rgba(55, 53, 47, 0.35);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  position: relative;
+}
+.ai-check input[type='checkbox']:checked {
+  background: #2383e2;
+  border-color: #2383e2;
+}
+.ai-check input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ai-check input[type='checkbox']:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(35, 131, 226, 0.4);
+}

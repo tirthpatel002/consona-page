@@ -301,4 +301,27 @@ describe('page engine', () => {
     if (!stale.ok) expect(stale.errors[0]?.code).toBe('stale')
     destroy()
   })
+
+  it('replaceText with keepMarks carries the old first-character marks, and drops them by default', () => {
+    const { editor, destroy } = createTestEditor({
+      plugins: pagePlugins,
+      content: '<p><strong>bold words</strong></p><p><strong>more bold</strong></p>',
+    })
+    const engine = createPageEngine({ editor })
+    const [first, second] = engine.outline().blocks
+    if (!first || !second) throw new Error('missing blocks')
+    const result = engine.edit({
+      baseRevision: engine.outline().revision,
+      requestId: 'keep-marks',
+      steps: [
+        { op: 'replaceText', id: first.id, text: 'kept', keepMarks: true },
+        { op: 'replaceText', id: second.id, text: 'plain' },
+      ],
+    })
+    expect(result.ok).toBe(true)
+    const html = editor.getHTML()
+    expect(html).toContain('<strong>kept</strong>')
+    expect(html).toMatch(/<p[^>]*>plain<\/p>/)
+    destroy()
+  })
 })

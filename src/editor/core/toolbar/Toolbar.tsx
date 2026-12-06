@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useEditorState, type Editor } from '@tiptap/react'
 import type { BlockModule } from '../block/types'
 import type { PanelDefinition } from '../plugin/types'
 import { insertBlock } from '../operations/operations'
+import { Popover } from '../ui/Popover'
 import { PanelToggleButton } from './PanelToggleButton'
 import { ToolbarButton } from './ToolbarButton'
 import type { ToolbarItem } from './types'
@@ -56,23 +57,7 @@ export function Toolbar({ editor, title, items, blocks, panels, openPanels, onTo
           ))}
         </div>
       ))}
-      {blocks.size > 0 && (
-        <select
-          aria-label="Insert block"
-          value=""
-          disabled={!editor.isEditable}
-          onChange={(event) => {
-            if (event.target.value) insertBlock.run(editor, event.target.value)
-          }}
-        >
-          <option value="">+ Insert block…</option>
-          {[...blocks.values()].map((block) => (
-            <option key={block.type} value={block.type}>
-              {block.title}
-            </option>
-          ))}
-        </select>
-      )}
+      {blocks.size > 0 && <InsertBlockMenu editor={editor} blocks={blocks} />}
       <span className="page-toolbar__spacer" />
       {panels.map((panel) => (
         <PanelToggleButton
@@ -85,5 +70,88 @@ export function Toolbar({ editor, title, items, blocks, panels, openPanels, onTo
       ))}
       {end}
     </header>
+  )
+}
+
+/** "+ Insert block": a searchable popover that looks like the slash menu (title and one-line description). */
+function InsertBlockMenu({
+  editor,
+  blocks,
+}: {
+  readonly editor: Editor
+  readonly blocks: ReadonlyMap<string, BlockModule>
+}) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const [query, setQuery] = useState('')
+  const button = useRef<HTMLButtonElement>(null)
+  const q = query.trim().toLowerCase()
+  const shown = [...blocks.values()].filter(
+    (b) =>
+      q === '' ||
+      b.title.toLowerCase().includes(q) ||
+      (b.description ?? '').toLowerCase().includes(q) ||
+      (b.keywords ?? []).some((k) => k.toLowerCase().includes(q)),
+  )
+  const close = () => {
+    setAnchor(null)
+    setQuery('')
+  }
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="page-toolbar__insert"
+        aria-label="Insert block"
+        aria-haspopup="dialog"
+        aria-expanded={anchor !== null}
+        disabled={!editor.isEditable}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          if (anchor) close()
+          else setAnchor(button.current?.getBoundingClientRect() ?? null)
+        }}
+      >
+        + Insert block
+      </button>
+      {anchor ? (
+        <Popover anchor={anchor} onClose={close} label="Insert block">
+          <div className="page-insert-menu">
+            <input
+              className="page-insert-menu__search"
+              aria-label="Search blocks"
+              placeholder="Search blocks…"
+              autoFocus
+              value={query}
+              onChange={(e) => {
+                setQuery(e.currentTarget.value)
+              }}
+              onKeyDown={(e) => {
+                const first = shown[0]
+                if (e.key === 'Enter' && first) {
+                  insertBlock.run(editor, first.type)
+                  close()
+                }
+              }}
+            />
+            {shown.length === 0 ? <div className="page-slash-menu__empty">No matches</div> : null}
+            {shown.map((block) => (
+              <button
+                key={block.type}
+                type="button"
+                className="page-insert-menu__item"
+                onClick={() => {
+                  insertBlock.run(editor, block.type)
+                  close()
+                }}
+              >
+                <span>{block.title}</span>
+                {block.description ? <small>{block.description}</small> : null}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      ) : null}
+    </>
   )
 }

@@ -7,7 +7,11 @@ export function ToastHost() {
   const toast = useSyncExternalStore(subscribeToast, getToast, getToast)
   if (!toast) return null
   return (
-    <div className={`app-toast${toast.tone === 'error' ? ' is-error' : ''}`} role={toast.tone === 'error' ? 'alert' : 'status'} aria-live="polite">
+    <div
+      className={`app-toast${toast.tone === 'error' ? ' is-error' : ''}`}
+      role={toast.tone === 'error' ? 'alert' : 'status'}
+      aria-live="polite"
+    >
       <span>{toast.text}</span>
       {toast.undo && (
         <button

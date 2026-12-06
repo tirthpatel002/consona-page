@@ -1183,3 +1183,61 @@ body.page-is-marqueeing {
 .ProseMirror [data-type='media'] {
   --page-selection: var(--page-fg);
 }
+
+/* Insert block popover (matches the slash menu) */
+.page-toolbar__insert {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.page-toolbar__insert:hover {
+  background: color-mix(in oklab, currentColor 7%, transparent);
+}
+.page-insert-menu {
+  width: 280px;
+  max-height: 360px;
+  overflow: auto;
+  padding: 4px;
+}
+.page-insert-menu__search {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+.page-insert-menu__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  gap: 1px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.page-insert-menu__item:hover,
+.page-insert-menu__item:focus-visible {
+  background: color-mix(in oklab, currentColor 9%, transparent);
+  outline: none;
+}
+.page-insert-menu__item small {
+  opacity: 0.6;
+  font-size: 11px;
+}

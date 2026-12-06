@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ellipsis, FilePlus, Plus } from 'lucide-react'
 import './PagesSidebar.css'
-import { searchPages, type PageRecord, type PageSearchResult } from '../src/editor/core'
-import { MenuFlyout } from '../src/editor/core/ui/MenuFlyout'
+import { duplicatePage, MenuFlyout, searchPages, type PageRecord, type PageSearchResult } from '../src/editor/core'
+
 import { AiDialog } from './AiDialog'
 import { showToast } from './toast'
 import { demoPages, demoRegistry } from './demoSession'
@@ -222,11 +222,7 @@ export function PagesSidebar({ currentId, onOpen, onCurrentTrashed, version, onC
             </button>
           )}
           <span className="pages-actions">
-            <button
-              type="button"
-              aria-label={`Add a page inside ${title}`}
-              onClick={() => void add(node.record.id)}
-            >
+            <button type="button" aria-label={`Add a page inside ${title}`} onClick={() => void add(node.record.id)}>
               <FilePlus size={15} aria-hidden="true" />
             </button>
             <button
@@ -321,6 +317,16 @@ export function PagesSidebar({ currentId, onOpen, onCurrentTrashed, version, onC
                     renameActive.current = menuRecord.id
                     setDraft(menuRecord.title)
                     setRenaming(menuRecord.id)
+                  },
+                },
+                {
+                  id: 'duplicate',
+                  label: 'Duplicate',
+                  onSelect: () => {
+                    void run(async () => {
+                      const copy = await duplicatePage({ registry: demoRegistry, pages: demoPages }, menuRecord.id)
+                      if (copy) showToast(`Duplicated "${menuRecord.title}".`)
+                    })
                   },
                 },
                 {

@@ -34,6 +34,12 @@ export interface BlockRenderContext<P> {
   readonly update: (next: P) => boolean
   /** Node-selects this block and focuses the editor (e.g. after inline editing, so ⌘Z works). */
   readonly selectBlock: () => void
+  /** Headings in the document, when the host editor can provide them (for a table of contents block). */
+  readonly docHeadings?: () => readonly DocHeading[]
+  /** Subscribes to document changes; returns an unsubscribe. */
+  readonly onDocChange?: (listener: () => void) => () => void
+  /** Inserts top-level nodes right after this block (for a template button block). False when it could not. */
+  readonly insertAfter?: (nodes: readonly JsonObject[]) => boolean
 }
 
 /**
@@ -72,6 +78,17 @@ export interface BlockHost {
   readonly editable: boolean
   readonly updateProps: (props: JsonObject) => void
   readonly selectBlock: () => void
+  /** Headings in the document, when the host editor can provide them (for a table of contents block). */
+  readonly docHeadings?: () => readonly DocHeading[]
+  /** Subscribes to document changes; returns an unsubscribe. */
+  readonly onDocChange?: (listener: () => void) => () => void
+  /** Inserts top-level nodes right after this block (for a template button block). False when it could not. */
+  readonly insertAfter?: (nodes: readonly JsonObject[]) => boolean
+}
+
+export interface DocHeading {
+  readonly level: number
+  readonly text: string
 }
 
 export type BlockValidation =
@@ -88,8 +105,7 @@ export interface ResolvedPropsAction {
 }
 
 export type ParsePropsResult =
-  | { readonly ok: true; readonly props: JsonObject }
-  | { readonly ok: false; readonly issues: readonly string[] }
+  { readonly ok: true; readonly props: JsonObject } | { readonly ok: false; readonly issues: readonly string[] }
 
 /** Type-erased, registry-ready block. Produced by `defineBlock`. */
 export interface BlockModule extends BlockMeta {

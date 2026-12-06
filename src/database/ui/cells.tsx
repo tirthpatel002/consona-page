@@ -1,0 +1,536 @@
+import { useState, type KeyboardEvent } from 'react'
+import { propertyType } from '../properties'
+import { cellValue } from '../query'
+import type { DateValue, FileValue, Property, SelectOption, StoredRow } from '../types'
+import { useDatabaseHost } from './host'
+import { TagPicker } from './tagPicker'
+import { displayText, formatNumber, progressOf } from './model'
+import { Select } from './select'
+import { DateInput } from './dateInput'
+
+const optionsOf = (property: Property): readonly SelectOption[] =>
+  property.type === 'select' || property.type === 'multi_select' || property.type === 'status'
+    ? property.config.options
+    : []
+
+export const Chip = ({ option }: { readonly option: SelectOption }) => (
+  <span className={`page-db__chip page-db__chip--${option.color}`}>{option.name}</span>
+)
+
+const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null => {
+  const t = text.trim()
+  if (!t) return null
+  if (type === 'email') return `mailto:${t}`
+  if (type === 'phone') return `tel:${t.replace(/[^\d+]/g, '')}`
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null
+  } catch {
+    return null
+  }
+}
+
+/** Read-only rendering of a cell, used by lists, peeks and locked views. */
+export function CellDisplay({ property, row }: { readonly property: Property; readonly row: StoredRow }) {
+  const value = cellValue(property, row)
+  switch (property.type) {
+    case 'select':
+    case 'status': {
+      const option = property.config.options.find((o) => o.id === value)
+      return option ? <Chip option={option} /> : null
+    }
+    case 'multi_select': {
+      const ids = (value as readonly string[] | undefined) ?? []
+      return (
+        <span className="page-db__chips">
+          {ids.map((id) => {
+            const option = property.config.options.find((o) => o.id === id)
+            return option ? <Chip key={id} option={option} /> : null
+          })}
+        </span>
+      )
+    }
+    case 'checkbox':
+      return <input type="checkbox" checked={value === true} readOnly tabIndex={-1} aria-label={property.name} />
+    case 'number': {
+      if (typeof value !== 'number') return null
+      const { showAs } = property.config
+      if (showAs === 'number') return <>{formatNumber(value, property)}</>
+      const share = progressOf(value, property)
+      return (
+        <span className="page-db__progress" data-as={showAs}>
+          <span className="page-db__progress-track">
+            <span className="page-db__progress-fill" style={{ width: `${String(Math.round(share * 100))}%` }} />
+          </span>
+          <span>{formatNumber(value, property)}</span>
+        </span>
+      )
+    }
+    case 'place': {
+      const p = value as { name: string; address?: string } | undefined
+      return p ? <span title={p.address}>{p.name}</span> : null
+    }
+    case 'url':
+    case 'email':
+    case 'phone': {
+      const text = typeof value === 'string' ? value : ''
+      const href = safeHref(text, property.type)
+      return href ? (
+        <a href={href} target="_blank" rel="noreferrer noopener">
+          {text}
+        </a>
+      ) : (
+        <>{text}</>
+      )
+    }
+    default:
+      return <>{displayText(property, row)}</>
+  }
+}
+
+export interface CellEditorProps {
+  readonly property: Property
+  readonly row: StoredRow
+  readonly disabled?: boolean
+  readonly onCommit: (value: unknown) => void
+  /** Creates a new select option by name and sets it on the row in one step. Without it, tags can only be picked. */
+  readonly onCreateOption?: (options: readonly SelectOption[], value: unknown) => void
+}
+
+const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+  if (event.key === 'Enter') event.currentTarget.blur()
+  if (event.key === 'Escape') {
+    event.currentTarget.value = event.currentTarget.defaultValue
+    event.currentTarget.blur()
+  }
+}
+
+/** An inline editor for one cell. Read-only types fall back to the display. */
+export function CellEditor({ property, row, disabled, onCommit, onCreateOption }: CellEditorProps) {
+  const def = propertyType(property.type)
+  const value = cellValue(property, row)
+  const label = property.name
+  if (def.readOnly || def.computed) return <CellDisplay property={property} row={row} />
+
+  if (property.type === 'place')
+    return (
+      <PlaceCell
+        label={label}
+        value={value as { name: string; address?: string; lat?: number; lng?: number } | undefined}
+        disabled={disabled}
+        onCommit={onCommit}
+      />
+    )
+  switch (property.type) {
+    case 'title':
+    case 'text':
+    case 'url':
+    case 'email':
+    case 'phone':
+      return (
+        <input
+          key={typeof value === 'string' ? value : ''}
+          className="page-db__input"
+          aria-label={label}
+          defaultValue={typeof value === 'string' ? value : ''}
+          disabled={disabled}
+          onKeyDown={commitOnEnter}
+          onBlur={(e) => {
+            if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
+          }}
+        />
+      )
+    case 'number':
+      return (
+        <input
+          key={typeof value === 'number' ? value : ''}
+          className="page-db__input page-db__input--number"
+          aria-label={label}
+          inputMode="decimal"
+          defaultValue={typeof value === 'number' ? String(value) : ''}
+          disabled={disabled}
+          onKeyDown={commitOnEnter}
+          onBlur={(e) => {
+            const raw = e.currentTarget.value.trim()
+            if (raw === e.currentTarget.defaultValue) return
+            onCommit(raw === '' ? null : Number(raw))
+          }}
+        />
+      )
+    case 'checkbox':
+      return (
+        <input
+          type="checkbox"
+          aria-label={label}
+          checked={value === true}
+          disabled={disabled}
+          onChange={(e) => {
+            onCommit(e.currentTarget.checked)
+          }}
+        />
+      )
+    case 'select':
+    case 'status':
+      return disabled ? (
+        <CellDisplay property={property} row={row} />
+      ) : (
+        <TagPicker
+          property={property}
+          options={optionsOf(property)}
+          {...(property.type === 'status' ? { groups: property.config.groups } : {})}
+          selected={typeof value === 'string' ? [value] : []}
+          multi={false}
+          onChange={(next) => {
+            onCommit(next[0] ?? null)
+          }}
+          {...(onCreateOption
+            ? { onCreateOption: (opts: readonly SelectOption[], next: string[]) => onCreateOption(opts, next[0]) }
+            : {})}
+        />
+      )
+    case 'multi_select':
+      return (
+        <MultiSelectEditor
+          property={property}
+          value={(value as readonly string[] | undefined) ?? []}
+          {...{ disabled, onCommit, onCreateOption }}
+        />
+      )
+    case 'date':
+      return (
+        <DateEditor property={property} value={(value as DateValue | undefined) ?? null} {...{ disabled, onCommit }} />
+      )
+    case 'files':
+      return (
+        <FilesEditor
+          property={property}
+          value={(value as readonly FileValue[] | undefined) ?? []}
+          {...{ disabled, onCommit }}
+        />
+      )
+    default:
+      return <CellDisplay property={property} row={row} />
+  }
+}
+
+function MultiSelectEditor({
+  property,
+  value,
+  disabled,
+  onCommit,
+  onCreateOption,
+}: {
+  readonly property: Property
+  readonly value: readonly string[]
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+  readonly onCreateOption?: CellEditorProps['onCreateOption']
+}) {
+  const options = optionsOf(property)
+  return (
+    <span className="page-db__chips">
+      {value.map((id) => {
+        const option = options.find((o) => o.id === id)
+        if (!option) return null
+        return (
+          <span key={id} className={`page-db__chip page-db__chip--${option.color}`}>
+            {option.name}
+            {disabled ? null : (
+              <button
+                type="button"
+                className="page-db__chip-x"
+                aria-label={`Remove ${option.name}`}
+                onClick={() => {
+                  onCommit(value.filter((v) => v !== id))
+                }}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        )
+      })}
+      {disabled ? null : (
+        <TagPicker
+          property={property}
+          options={options}
+          selected={value}
+          multi
+          onChange={onCommit}
+          {...(onCreateOption
+            ? { onCreateOption: (opts: readonly SelectOption[], next: string[]) => onCreateOption(opts, next) }
+            : {})}
+        />
+      )}
+    </span>
+  )
+}
+
+function DateEditor({
+  property,
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly value: DateValue | null
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const time = property.type === 'date' && property.config.includeTime
+  const [range, setRange] = useState(Boolean(value?.end))
+  const fit = (s: string | undefined) => (s ? (time ? s.slice(0, 16) : s.slice(0, 10)) : '')
+  const emit = (start: string, end: string) => {
+    if (!start) return onCommit(null)
+    const next: DateValue = {
+      start,
+      ...(range && end ? { end } : {}),
+      ...(value?.timeZone ? { timeZone: value.timeZone } : {}),
+      ...(value?.reminder === undefined ? {} : { reminder: value.reminder }),
+    }
+    onCommit(next)
+  }
+  return (
+    <span className="page-db__date" key={JSON.stringify(value)}>
+      <DateInput
+        className="page-db__input"
+        aria-label={`${property.name} start`}
+        withTime={time}
+        value={fit(value?.start)}
+        disabled={disabled}
+        onChange={(v) => {
+          emit(v, fit(value?.end))
+        }}
+      />
+      {range ? (
+        <DateInput
+          className="page-db__input"
+          aria-label={`${property.name} end`}
+          withTime={time}
+          value={fit(value?.end)}
+          disabled={disabled}
+          onChange={(v) => {
+            emit(fit(value?.start), v)
+          }}
+        />
+      ) : null}
+      {disabled || !value ? null : (
+        <button
+          type="button"
+          className="page-db__link-btn"
+          onClick={() => {
+            if (range) {
+              setRange(false)
+              onCommit({ ...value, end: undefined })
+            } else setRange(true)
+          }}
+        >
+          {range ? 'No end' : 'End date'}
+        </button>
+      )}
+    </span>
+  )
+}
+
+function FilesEditor({
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly value: readonly FileValue[]
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  return (
+    <span className="page-db__chips">
+      {value.map((f, i) => (
+        <span key={`${f.name}-${String(i)}`} className="page-db__chip page-db__chip--default">
+          {f.url ? (
+            <a href={safeHref(f.url, 'url') ?? undefined} target="_blank" rel="noreferrer noopener">
+              {f.name}
+            </a>
+          ) : (
+            f.name
+          )}
+          {disabled ? null : (
+            <button
+              type="button"
+              className="page-db__chip-x"
+              aria-label={`Remove ${f.name}`}
+              onClick={() => {
+                onCommit(value.filter((_, j) => j !== i))
+              }}
+            >
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {disabled ? null : (
+        <input
+          className="page-db__input page-db__input--add"
+          aria-label="Add a link"
+          placeholder="Add link"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            const url = safeHref(e.currentTarget.value, 'url')
+            if (!url) return
+            onCommit([...value, { name: e.currentTarget.value.trim(), url }])
+            e.currentTarget.value = ''
+          }}
+        />
+      )}
+    </span>
+  )
+}
+
+export interface RelationOption {
+  readonly id: string
+  readonly title: string
+}
+
+/** Edits a relation cell: the related pages as chips with a remove button, and a picker to add another. */
+export function RelationCell({
+  property,
+  ids,
+  titles,
+  options,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly ids: readonly string[]
+  readonly titles: ReadonlyMap<string, string>
+  readonly options: readonly RelationOption[]
+  readonly disabled?: boolean
+  readonly onCommit: (ids: readonly string[]) => void
+}) {
+  const limitOne = property.type === 'relation' && property.config.limitOne
+  const free = options.filter((o) => !ids.includes(o.id))
+  return (
+    <span className="page-db__chips page-db__relation">
+      {ids.map((id) => (
+        <span key={id} className="page-db__chip page-db__chip--default">
+          {titles.get(id) || 'Untitled'}
+          {disabled ? null : (
+            <button
+              type="button"
+              className="page-db__chip-x"
+              aria-label={`Remove ${titles.get(id) || 'Untitled'}`}
+              onClick={() => {
+                onCommit(ids.filter((x) => x !== id))
+              }}
+            >
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {disabled || free.length === 0 ? null : (
+        <Select
+          aria-label={`Add to ${property.name}`}
+          value=""
+          onChange={(e) => {
+            const id = e.currentTarget.value
+            if (id) onCommit(limitOne ? [id] : [...ids, id])
+          }}
+        >
+          <option value="">{ids.length && limitOne ? 'Change…' : '+ Add'}</option>
+          {free.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.title || 'Untitled'}
+            </option>
+          ))}
+        </Select>
+      )}
+    </span>
+  )
+}
+
+interface PlaceLike {
+  readonly name: string
+  readonly address?: string
+  readonly lat?: number
+  readonly lng?: number
+}
+
+/** A place cell: a name, plus a lookup when the host provides one (address and coordinates come from it). */
+function PlaceCell({
+  label,
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly label: string
+  readonly value: PlaceLike | undefined
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const host = useDatabaseHost()
+  const lookup = host?.lookupPlace
+  const [found, setFound] = useState<readonly PlaceLike[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const name = value?.name ?? ''
+  return (
+    <span className="page-db__place">
+      <input
+        key={name}
+        className="page-db__input"
+        aria-label={label}
+        defaultValue={name}
+        disabled={disabled}
+        onKeyDown={commitOnEnter}
+        onBlur={(e) => {
+          const next = e.currentTarget.value.trim()
+          if (next === name) return
+          onCommit(next === '' ? null : { name: next })
+        }}
+      />
+      {lookup && !disabled ? (
+        <button
+          type="button"
+          className="page-db__link-btn"
+          disabled={busy || name === ''}
+          onClick={() => {
+            setBusy(true)
+            void lookup(name)
+              .then((r) => {
+                setFound(r.slice(0, 8))
+              })
+              .catch(() => {
+                setFound([])
+              })
+              .finally(() => {
+                setBusy(false)
+              })
+          }}
+        >
+          Find
+        </button>
+      ) : null}
+      {found ? (
+        found.length === 0 ? (
+          <span className="page-db__muted">No match</span>
+        ) : (
+          <Select
+            aria-label={`Matches for ${label}`}
+            value=""
+            onChange={(e) => {
+              const pick = found[Number(e.currentTarget.value)]
+              setFound(null)
+              if (pick) onCommit(pick)
+            }}
+          >
+            <option value="">Choose…</option>
+            {found.map((f, i) => (
+              <option key={`${f.name}${String(i)}`} value={i}>
+                {[f.name, f.address].filter(Boolean).join(', ')}
+              </option>
+            ))}
+          </Select>
+        )
+      ) : null}
+    </span>
+  )
+}
