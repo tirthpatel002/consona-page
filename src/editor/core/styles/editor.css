@@ -1249,23 +1249,44 @@ body.page-is-marqueeing {
   }
 }
 
-/* Phone: one row of controls that scrolls sideways, rather than two cramped rows with cut-off icons. */
+/* Narrow widths keep a short inline row and put the rest behind the overflow button. */
 @media (max-width: 48rem) {
   .page-toolbar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    gap: 2px;
+    gap: 4px;
     padding: 6px 8px;
-    scrollbar-width: none;
-  }
-  .page-toolbar::-webkit-scrollbar {
-    display: none;
-  }
-  .page-toolbar__group {
-    flex: 0 0 auto;
   }
   .page-toolbar__spacer {
     display: none;
   }
+}
+.page-toolbar__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.page-toolbar-more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  min-width: 11rem;
+}
+.page-toolbar-more__group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.page-toolbar-more__label {
+  font-size: 0.75rem;
+  text-transform: capitalize;
+  opacity: 0.6;
+  min-width: 4.5rem;
+}
+.page-toolbar-more__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
