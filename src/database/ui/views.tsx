@@ -232,10 +232,14 @@ function Header({
           <span className="page-db__th-icon" aria-hidden="true">
             {PROPERTY_ICON[column.property.type]}
           </span>
-          <span className="page-db__th-name">{column.property.name}</span>
+          <span className="page-db__th-name" title={column.property.name}>
+            {column.property.name}
+          </span>
         </PropertyHeaderMenu>
       ) : (
-        <span className="page-db__th-name">{column.property.name}</span>
+        <span className="page-db__th-name" title={column.property.name}>
+          {column.property.name}
+        </span>
       )}
       {locked ? null : (
         <span

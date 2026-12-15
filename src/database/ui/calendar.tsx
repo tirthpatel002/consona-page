@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { DateValue } from '../types'
 import { dayAnchor } from '../query'
-import { isoDay, monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
+import { isoDay, monthDays, moveDate, openingMonth, rowsByDay, shiftMonth, weekDays } from './calendarModel'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
 import { DateInput } from './dateInput'
@@ -31,9 +31,12 @@ export function CalendarView(props: ViewBodyProps) {
   const weekStart = view.options['weekStart'] === 1 ? 1 : 0
   const anchor = dayAnchor(now, timeZone)
   const today = isoDay(anchor)
+  // A database whose dates are all in the future should not open on an empty month.
+  const rowDays = dateProp ? rows.map((r) => (r.values[dateProp.id] as DateValue | undefined)?.start ?? '') : []
   const [cursor, setCursor] = useState(() => {
-    const d = new Date(anchor)
-    return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: today }
+    const opened = dayAnchor(Date.parse(`${openingMonth(today, rowDays)}T00:00:00Z`), timeZone)
+    const d = new Date(opened)
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: isoDay(opened) }
   })
   const [over, setOver] = useState<string | null>(null)
   const title = props.columns.find((c) => c.property.type === 'title')?.property

@@ -1248,3 +1248,24 @@ body.page-is-marqueeing {
     padding: 24px 16px 96px;
   }
 }
+
+/* Phone: one row of controls that scrolls sideways, rather than two cramped rows with cut-off icons. */
+@media (max-width: 48rem) {
+  .page-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    gap: 2px;
+    padding: 6px 8px;
+    scrollbar-width: none;
+  }
+  .page-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .page-toolbar__group {
+    flex: 0 0 auto;
+  }
+  .page-toolbar__spacer {
+    display: none;
+  }
+}

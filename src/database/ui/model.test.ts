@@ -5,6 +5,7 @@ import {
   colorsFor,
   columnsFor,
   conditionsToFilter,
+  defaultColumnWidth,
   moveTarget,
   flatConditions,
   formatNumber,
@@ -120,5 +121,14 @@ describe('manual order', () => {
     expect(moveTarget(ids, 'b', 'b', false)).toBeNull()
     expect(moveTarget(ids, 'b', 'a', true)).toBeNull()
     expect(moveTarget(ids, 'b', 'missing', false)).toBeNull()
+  })
+})
+
+describe('column widths', () => {
+  it('gives the title column room for a real name and the rest a readable default', () => {
+    const title = { id: 't', name: 'Project', type: 'title', config: {} }
+    const owner = { id: 'o', name: 'Owner', type: 'text', config: {} }
+    expect(defaultColumnWidth(title)).toBeGreaterThan(defaultColumnWidth(owner))
+    expect(defaultColumnWidth(owner)).toBeGreaterThanOrEqual(200)
   })
 })

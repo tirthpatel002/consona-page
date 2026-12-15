@@ -12,7 +12,11 @@ import type {
   ViewColumn,
 } from '../types'
 
-export const DEFAULT_COLUMN_WIDTH = 180
+/** Width a new column gets. The title is wider: a project name has to fit without cutting. */
+export const TITLE_COLUMN_WIDTH = 280
+export const DEFAULT_COLUMN_WIDTH = 200
+export const defaultColumnWidth = (property: Property): number =>
+  property.type === 'title' ? TITLE_COLUMN_WIDTH : DEFAULT_COLUMN_WIDTH
 export const MIN_COLUMN_WIDTH = 60
 export const MAX_COLUMN_WIDTH = 800
 
@@ -36,11 +40,11 @@ export function columnsFor(schema: DatabaseSchema, view: View): ColumnState[] {
     out.push({
       property,
       visible: property.type === 'title' ? true : c.visible,
-      width: clampWidth(c.width ?? DEFAULT_COLUMN_WIDTH),
+      width: clampWidth(c.width ?? defaultColumnWidth(property)),
     })
   }
   for (const property of schema.properties) {
-    if (!seen.has(property.id)) out.push({ property, visible: true, width: DEFAULT_COLUMN_WIDTH })
+    if (!seen.has(property.id)) out.push({ property, visible: true, width: defaultColumnWidth(property) })
   }
   // The title leads when the view does not say otherwise.
   const titleAt = out.findIndex((c) => c.property.type === 'title')

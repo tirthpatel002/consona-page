@@ -1473,6 +1473,8 @@
 /* table chrome: header menus, add column, add row */
 .page-db__th-btn {
   display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 0.375rem;
   max-width: 100%;
@@ -1497,6 +1499,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* Take the room the header has, instead of shrinking to nothing beside the type icon. */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .page-db__add-col {
   padding: 0.25rem;

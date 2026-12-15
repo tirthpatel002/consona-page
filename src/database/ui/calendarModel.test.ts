@@ -1,6 +1,6 @@
 import type { StoredRow } from '../types'
 import { describe, expect, it } from 'vitest'
-import { monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
+import { monthDays, moveDate, openingMonth, rowsByDay, shiftMonth, weekDays } from './calendarModel'
 
 const row = (id: string, start?: string, end?: string): StoredRow => ({
   id,
@@ -47,5 +47,18 @@ describe('calendar model', () => {
     expect(moveDate({ start: '2026-12-03T09:30' }, '2026-12-08').start).toBe('2026-12-08T09:30')
     expect(moveDate(undefined, '2026-12-08')).toEqual({ start: '2026-12-08' })
     expect(shiftMonth(2026, 11, 1)).toEqual({ year: 2027, month: 0 })
+  })
+})
+
+describe('opening month', () => {
+  it('opens on today when the data spans it', () => {
+    expect(openingMonth('2027-01-15', ['2027-01-02', '2027-03-01'])).toBe('2027-01-15')
+  })
+  it('opens on the nearest month that has rows when today is outside the data', () => {
+    expect(openingMonth('2026-12-15', ['2027-01-18', '2027-04-12'])).toBe('2027-01-18')
+    expect(openingMonth('2027-06-01', ['2027-01-18', '2027-04-12'])).toBe('2027-04-12')
+  })
+  it('opens on today when there are no dates at all', () => {
+    expect(openingMonth('2026-12-15', [])).toBe('2026-12-15')
   })
 })
