@@ -49,6 +49,36 @@ describe('database UX', () => {
     unmount()
   })
 
+  it('the filter panel builds nested And/Or groups and saves them to the view', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    const root = q(el, '[aria-label="Match filters"]')
+    expect(root?.textContent).toContain('All')
+    expect(el.textContent).toContain('Rows must match every filter')
+    act(() => byText(el, '+ Add filter group')?.click())
+    expect(q(el, '[aria-label="Match group"]')).not.toBeNull()
+    // Two conditions, the nested one inside a group: the badge counts both.
+    act(() => byText(el, '+ Add filter')?.click())
+    const filterTab = [...el.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Filter'))
+    expect(filterTab?.textContent).toContain('2')
+    // Switch the top level to Any, then save the tree onto the view.
+    act(() => q(el, '[aria-label="Match filters"]')?.click())
+    const any = document.body.querySelector<HTMLElement>('[role="option"][data-value="or"]')
+    expect(any).not.toBeNull()
+    act(() => any?.click())
+    expect(el.textContent).toContain('Rows can match any filter')
+    act(() => byText(el, 'Save for everyone')?.click())
+    await settle()
+    const stored = await store.getDatabase('d1')
+    expect(stored?.schema.views[0]?.filter).toMatchObject({ or: expect.any(Array) })
+    // The nested group kept both conditions; the top level joins with Any.
+    const saved = stored?.schema.views[0]?.filter as { or: { and: unknown[] }[] }
+    expect(saved.or).toHaveLength(1)
+    expect(saved.or[0]?.and).toHaveLength(2)
+    expect(saved.or[0]?.and[0]).toMatchObject({ property: expect.any(String), op: 'equals' })
+    unmount()
+  })
+
   it('clicking outside closes a floating panel', async () => {
     const { el, unmount } = await setup()
     act(() => byText(el, 'Filter')?.click())

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { DateValue } from '../types'
+import { dayAnchor } from '../query'
 import { isoDay, monthDays, moveDate, rowsByDay, shiftMonth, weekDays } from './calendarModel'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
@@ -22,16 +23,17 @@ const MONTHS = [
 ]
 
 export function CalendarView(props: ViewBodyProps) {
-  const { view, schema, rows, locked, now } = props
+  const { view, schema, rows, locked, now, timeZone } = props
   const dateProps = schema.properties.filter((p) => p.type === 'date')
   const chosen = typeof view.options['dateProperty'] === 'string' ? view.options['dateProperty'] : ''
   const dateProp = dateProps.find((p) => p.id === chosen) ?? dateProps[0]
   const mode = view.options['mode'] === 'week' ? 'week' : 'month'
   const weekStart = view.options['weekStart'] === 1 ? 1 : 0
-  const today = isoDay(now)
+  const anchor = dayAnchor(now, timeZone)
+  const today = isoDay(anchor)
   const [cursor, setCursor] = useState(() => {
-    const d = new Date(now)
-    return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: isoDay(now) }
+    const d = new Date(anchor)
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: today }
   })
   const [over, setOver] = useState<string | null>(null)
   const title = props.columns.find((c) => c.property.type === 'title')?.property
@@ -74,7 +76,7 @@ export function CalendarView(props: ViewBodyProps) {
           type="button"
           className="page-db__btn"
           onClick={() => {
-            const d = new Date(now)
+            const d = new Date(anchor)
             setCursor({ year: d.getUTCFullYear(), month: d.getUTCMonth(), day: today })
           }}
         >

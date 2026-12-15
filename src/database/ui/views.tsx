@@ -26,6 +26,8 @@ export interface ViewBodyProps {
   readonly calculations: Readonly<Record<string, CalcResult>>
   readonly locked: boolean
   readonly now: number
+  /** IANA zone the reader is in; relative dates and calendar days follow it. */
+  readonly timeZone?: string
   readonly selected: ReadonlySet<string>
   readonly onSelect: (id: string, on: boolean) => void
   readonly onOpen: (id: string) => void

@@ -19,12 +19,12 @@ import { Popover } from './popover'
 import { VIEW_META } from './viewMeta'
 import type { DatabaseStep } from '../engine'
 import { QueryError, queryView } from '../query'
-import type { FilterCondition, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
+import type { FilterNode, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
 import { useDatabase, useDatabaseHost, nestedDatabaseView, DatabaseHostProvider, type DatabaseHost } from './host'
 import { RowPeek } from './peek'
 import { CellEditor } from './cells'
 import {
-  ConditionList,
+  FilterEditor,
   GroupPanel,
   type LinkTargets,
   PropertiesPanel,
@@ -33,7 +33,7 @@ import {
   TemplatesPanel,
   type PanelProps,
 } from './panels'
-import { columnsFor, conditionsToFilter, flatConditions, searchRows } from './model'
+import { columnsFor, countConditions, searchRows } from './model'
 import { nestRows } from './nestModel'
 import { ChartView } from './chart'
 import { MapView } from './map'
@@ -103,7 +103,8 @@ function Loaded({
   const [addViewOpen, setAddViewOpen] = useState(false)
   const [viewMenu, setViewMenu] = useState(false)
   const [search, setSearch] = useState('')
-  const [draftFilter, setDraftFilter] = useState<FilterCondition[] | null>(null)
+  const [draftFilter, setDraftFilter] = useState<FilterNode | null>(null)
+  const [filterDirty, setFilterDirty] = useState(false)
   const [draftSorts, setDraftSorts] = useState<SortRule[] | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [peek, setPeek] = useState<{ rowId: string; mode: 'side' | 'center' | 'full' } | null>(null)
@@ -137,12 +138,15 @@ function Loaded({
     setViewId(id)
     onViewChange?.(id)
     setDraftFilter(null)
+    setFilterDirty(false)
     setDraftSorts(null)
     setSelected(new Set())
   }
   const revision = state.status === 'ready' ? state.db.revision : 0
   // The clock for date filters: fixed per stored revision so a render never reads a moving time.
   const now = useMemo(() => (revision >= 0 ? wallClock() : 0), [revision])
+  // Relative date filters and the calendar's "today" follow the reader's own clock, not UTC.
+  const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
 
   if (state.status === 'loading') return <div className="page-db page-db--loading">Loading…</div>
   if (state.status === 'missing') {
@@ -180,16 +184,16 @@ function Loaded({
   const queryProps: PanelProps = { ...panelProps, schema: derived }
   const effective: View = {
     ...view,
-    ...(draftFilter ? { filter: conditionsToFilter(draftFilter) } : {}),
+    ...(filterDirty ? { filter: draftFilter } : {}),
     ...(draftSorts ? { sorts: draftSorts } : {}),
   }
   let result: ReturnType<typeof queryView>
   let queryProblem: string | null = null
   try {
-    result = queryView(derived, searchRows(derived, rows, search), effective, { now })
+    result = queryView(derived, searchRows(derived, rows, search), effective, { now, timeZone })
   } catch (error) {
     queryProblem = error instanceof QueryError ? error.message : 'This view could not be shown.'
-    result = queryView(derived, [], { ...effective, filter: null, group: null, subGroup: null }, { now })
+    result = queryView(derived, [], { ...effective, filter: null, group: null, subGroup: null }, { now, timeZone })
   }
   const columns = columnsFor(derived, view).map((c) => {
     const source = schema.properties.find((p) => p.id === c.property.id)
@@ -206,14 +210,13 @@ function Loaded({
         )
       : null
   const shownRows = nesting ? nesting.rows : result.rows
-  const flat = flatConditions(view.filter)
-  const filterConditions = draftFilter ?? flat ?? []
-  const filterCount = (draftFilter ?? flat)?.length ?? 1
-  const dirtyFilter = draftFilter !== null
+  const filterTree = filterDirty ? draftFilter : view.filter
+  const filterCount = countConditions(filterTree)
   const peekRow = peek ? rows.find((r) => r.id === peek.rowId) : undefined
 
   const bodyProps: ViewBodyProps = {
     schema: derived,
+    timeZone,
     onEdit: edit,
     onMoreProperties: () => {
       setPanel('props')
@@ -325,18 +328,15 @@ function Loaded({
     <>
       {name === 'filter' ? (
         <>
-          {flat === null && draftFilter === null ? (
-            <p className="page-db__muted">
-              This view uses a grouped filter that can't be edited here. Add a filter below to replace it.
-            </p>
-          ) : null}
-          <ConditionList
+          <FilterEditor
             schema={derived}
-            conditions={filterConditions}
-            addLabel="Add filter"
-            onChange={setDraftFilter}
+            filter={filterTree}
+            onChange={(next) => {
+              setDraftFilter(next)
+              setFilterDirty(true)
+            }}
           />
-          {dirtyFilter ? (
+          {filterDirty ? (
             <div className="page-db__actions">
               <button
                 type="button"
@@ -344,8 +344,8 @@ function Loaded({
                 disabled={locked}
                 title={locked ? 'Unlock the database to save for everyone' : undefined}
                 onClick={() => {
-                  edit([{ op: 'updateView', id: view.id, changes: { filter: conditionsToFilter(filterConditions) } }])
-                  setDraftFilter(null)
+                  edit([{ op: 'updateView', id: view.id, changes: { filter: draftFilter } }])
+                  setFilterDirty(false)
                 }}
               >
                 Save for everyone
@@ -355,6 +355,7 @@ function Loaded({
                 className="page-db__btn"
                 onClick={() => {
                   setDraftFilter(null)
+                  setFilterDirty(false)
                 }}
               >
                 Reset
@@ -614,7 +615,7 @@ function Loaded({
       </div>
 
       <div className="page-db__toolbar" role="toolbar" aria-label="Database tools">
-        {tab('Filter', 'filter', <ListFilter size={15} />, dirtyFilter || view.filter ? filterCount : 0)}
+        {tab('Filter', 'filter', <ListFilter size={15} />, filterCount || 0)}
         {tab('Sort', 'sort', <ArrowUpDown size={15} />, (draftSorts ?? view.sorts).length)}
         {tab('Group', 'group', <Layers size={15} />, view.group ? 1 : 0)}
         {tab('Properties', 'props', <Eye size={15} />, undefined, true)}

@@ -19,6 +19,24 @@ import {
 export interface QueryContext {
   /** The current time, injected so results are reproducible. */
   readonly now: number
+  /**
+   * IANA zone the reader is in, used to decide which calendar day "today" is for relative date filters.
+   * Omit for UTC.
+   */
+  readonly timeZone?: string
+}
+
+/** UTC-midnight milliseconds of the calendar date `now` falls on in `timeZone`. */
+export function dayAnchor(now: number, timeZone?: string): number {
+  if (!timeZone || timeZone === 'UTC') return dayStart(now)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const read = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? '0')
+  return Date.UTC(read('year'), read('month') - 1, read('day'))
 }
 
 // ---- cells ------------------------------------------------------------------------------------------------
@@ -71,14 +89,46 @@ const DATE_OPS = [
   'on_or_after',
   'is_empty',
   'is_not_empty',
+  'today',
+  'tomorrow',
+  'yesterday',
+  'one_week_ago',
+  'one_week_from_now',
+  'one_month_ago',
+  'one_month_from_now',
   'past_week',
-  'past_month',
-  'past_year',
   'this_week',
   'next_week',
+  'past_month',
+  'this_month',
   'next_month',
+  'past_year',
+  'this_year',
   'next_year',
 ] as const
+
+/** Operators that compare against the clock rather than a value the user typed. */
+export const RELATIVE_DATE_OPS: ReadonlySet<string> = new Set([
+  'today',
+  'tomorrow',
+  'yesterday',
+  'one_week_ago',
+  'one_week_from_now',
+  'one_month_ago',
+  'one_month_from_now',
+  'past_week',
+  'this_week',
+  'next_week',
+  'past_month',
+  'this_month',
+  'next_month',
+  'past_year',
+  'this_year',
+  'next_year',
+])
+
+/** Operators that need no value: emptiness and the relative date windows. */
+export const NO_VALUE_OPS: ReadonlySet<string> = new Set(['is_empty', 'is_not_empty', ...RELATIVE_DATE_OPS])
 const CHECK_OPS = ['equals'] as const
 const EMPTY_OPS = ['is_empty', 'is_not_empty'] as const
 
@@ -146,17 +196,7 @@ export function validateFilter(schema: DatabaseSchema, node: FilterNode, depth =
   if (!property) throw new QueryError('unknown_property', `No property "${node.property}".`)
   if (!filterOps(property.type).includes(node.op))
     throw new QueryError('invalid_operator', `"${node.op}" cannot be used on a ${property.type} property.`)
-  const needsValue = ![
-    'is_empty',
-    'is_not_empty',
-    'past_week',
-    'past_month',
-    'past_year',
-    'this_week',
-    'next_week',
-    'next_month',
-    'next_year',
-  ].includes(node.op)
+  const needsValue = !NO_VALUE_OPS.has(node.op)
   if (!needsValue) return
   const v = node.value
   const ok =
@@ -273,28 +313,65 @@ function matchCondition(property: Property, c: FilterCondition, row: StoredRow, 
   }
 }
 
+/** The same day-of-month `by` months away, clamped to a shorter month. */
+function addMonths(anchor: number, by: number): number {
+  const d = new Date(anchor)
+  const year = d.getUTCFullYear()
+  const month = d.getUTCMonth() + by
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return Date.UTC(year, month, Math.min(d.getUTCDate(), daysInMonth))
+}
+
 function matchDate(range: { start: number; end: number } | null, c: FilterCondition, ctx: QueryContext): boolean {
   if (!range) return false
-  const today = dayStart(ctx.now)
+  const anchor = dayAnchor(ctx.now, ctx.timeZone)
   const window = (from: number, to: number) => range.end >= from && range.start <= to
+  // A single calendar day, counted from today in the reader's zone.
+  const day = (offset: number) => window(anchor + offset * DAY, anchor + offset * DAY + DAY - 1)
+  // Weeks run Sunday to Saturday, as the calendar view does.
+  const weekFrom = anchor - new Date(anchor).getUTCDay() * DAY
+  const monthFrom = (by: number) => Date.UTC(new Date(anchor).getUTCFullYear(), new Date(anchor).getUTCMonth() + by, 1)
+  const monthTo = (by: number) =>
+    Date.UTC(new Date(anchor).getUTCFullYear(), new Date(anchor).getUTCMonth() + by + 1, 1) - 1
+  const yearFrom = (by: number) => Date.UTC(new Date(anchor).getUTCFullYear() + by, 0, 1)
+  const yearTo = (by: number) => Date.UTC(new Date(anchor).getUTCFullYear() + by + 1, 0, 1) - 1
   switch (c.op) {
-    case 'past_week':
-      return window(today - 7 * DAY, ctx.now) && range.start <= ctx.now
-    case 'past_month':
-      return window(today - 30 * DAY, ctx.now) && range.start <= ctx.now
-    case 'past_year':
-      return window(today - 365 * DAY, ctx.now) && range.start <= ctx.now
-    case 'next_week':
-      return window(ctx.now, today + 8 * DAY - 1)
-    case 'next_month':
-      return window(ctx.now, today + 31 * DAY - 1)
-    case 'next_year':
-      return window(ctx.now, today + 366 * DAY - 1)
-    case 'this_week': {
-      const weekday = new Date(today).getUTCDay()
-      const from = today - weekday * DAY
-      return window(from, from + 7 * DAY - 1)
+    case 'today':
+      return day(0)
+    case 'tomorrow':
+      return day(1)
+    case 'yesterday':
+      return day(-1)
+    case 'one_week_ago':
+      return day(-7)
+    case 'one_week_from_now':
+      return day(7)
+    case 'one_month_ago': {
+      const at = addMonths(anchor, -1)
+      return window(at, at + DAY - 1)
     }
+    case 'one_month_from_now': {
+      const at = addMonths(anchor, 1)
+      return window(at, at + DAY - 1)
+    }
+    case 'past_week':
+      return window(weekFrom - 7 * DAY, weekFrom - 1)
+    case 'this_week':
+      return window(weekFrom, weekFrom + 7 * DAY - 1)
+    case 'next_week':
+      return window(weekFrom + 7 * DAY, weekFrom + 14 * DAY - 1)
+    case 'past_month':
+      return window(monthFrom(-1), monthTo(-1))
+    case 'this_month':
+      return window(monthFrom(0), monthTo(0))
+    case 'next_month':
+      return window(monthFrom(1), monthTo(1))
+    case 'past_year':
+      return window(yearFrom(-1), yearTo(-1))
+    case 'this_year':
+      return window(yearFrom(0), yearTo(0))
+    case 'next_year':
+      return window(yearFrom(1), yearTo(1))
   }
   const target = toMillis(String(c.value))
   const dateOnly = String(c.value).length === 10

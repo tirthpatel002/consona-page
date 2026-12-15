@@ -5,12 +5,14 @@ import type { DatabaseStep } from '../engine'
 import { exportCsv } from '../csv'
 import {
   COLORS,
+  MAX_FILTER_DEPTH,
   PROPERTY_TYPES,
   REPEAT_INTERVALS,
   type Color,
   type DatabaseSchema,
   type StoredRow,
   type FilterCondition,
+  type FilterNode,
   type Property,
   type PropertyType,
   type RepeatInterval,
@@ -18,7 +20,17 @@ import {
   type SortRule,
   type View,
 } from '../types'
-import { OP_LABELS, columnsFor, moveColumn, opNeedsValue, setColumnVisible } from './model'
+import {
+  OP_LABELS,
+  asFilterGroup,
+  columnsFor,
+  groupChildren,
+  groupJoinsWithAnd,
+  isConditionNode,
+  moveColumn,
+  opNeedsValue,
+  setColumnVisible,
+} from './model'
 import { Select } from './select'
 import { DateInput } from './dateInput'
 
@@ -157,6 +169,72 @@ function ValueInput({
   }
 }
 
+function ConditionRow({
+  schema,
+  condition,
+  onChange,
+  onRemove,
+  removeLabel = 'Remove condition',
+}: {
+  readonly schema: DatabaseSchema
+  readonly condition: FilterCondition
+  readonly onChange: (next: FilterCondition) => void
+  readonly onRemove: () => void
+  readonly removeLabel?: string
+}) {
+  const property = schema.properties.find((p) => p.id === condition.property)
+  if (!property) return null
+  return (
+    <div className="page-db__condition">
+      <Select
+        aria-label="Property"
+        value={condition.property}
+        onChange={(e) => {
+          const next = schema.properties.find((p) => p.id === e.currentTarget.value)
+          if (next) onChange(newCondition(next))
+        }}
+      >
+        {schema.properties.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </Select>
+      <Select
+        aria-label="Operator"
+        value={condition.op}
+        onChange={(e) => {
+          const op = e.currentTarget.value
+          onChange(
+            opNeedsValue(op)
+              ? { property: condition.property, op, value: condition.value ?? defaultValue(property) }
+              : { property: condition.property, op },
+          )
+        }}
+      >
+        {filterOps(property.type).map((op) => (
+          <option key={op} value={op}>
+            {OP_LABELS[op] ?? op}
+          </option>
+        ))}
+      </Select>
+      {opNeedsValue(condition.op) ? (
+        <ValueInput
+          property={property}
+          condition={condition}
+          onChange={(value) => {
+            onChange({ ...condition, value })
+          }}
+        />
+      ) : null}
+      <button type="button" className="page-db__icon-btn" aria-label={removeLabel} onClick={onRemove}>
+        ×
+      </button>
+    </div>
+  )
+}
+
+/** A flat list of conditions: what a color rule holds, and what a view filter falls back to. */
 export function ConditionList({
   schema,
   conditions,
@@ -168,7 +246,6 @@ export function ConditionList({
   readonly onChange: (next: FilterCondition[]) => void
   readonly addLabel: string
 }) {
-  const filterable = schema.properties
   const set = (i: number, next: FilterCondition) => {
     onChange(conditions.map((c, j) => (j === i ? next : c)))
   }
@@ -177,66 +254,19 @@ export function ConditionList({
       {conditions.length === 0 && addLabel ? (
         <p className="page-db__muted">Nothing here yet. Pick a property, then say what it should be.</p>
       ) : null}
-      {conditions.map((c, i) => {
-        const property = schema.properties.find((p) => p.id === c.property)
-        if (!property) return null
-        return (
-          <div key={i} className="page-db__condition">
-            <Select
-              aria-label="Property"
-              value={c.property}
-              onChange={(e) => {
-                const next = schema.properties.find((p) => p.id === e.currentTarget.value)
-                if (next) set(i, newCondition(next))
-              }}
-            >
-              {filterable.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Operator"
-              value={c.op}
-              onChange={(e) => {
-                const op = e.currentTarget.value
-                set(
-                  i,
-                  opNeedsValue(op)
-                    ? { property: c.property, op, value: c.value ?? defaultValue(property) }
-                    : { property: c.property, op },
-                )
-              }}
-            >
-              {filterOps(property.type).map((op) => (
-                <option key={op} value={op}>
-                  {OP_LABELS[op] ?? op}
-                </option>
-              ))}
-            </Select>
-            {opNeedsValue(c.op) ? (
-              <ValueInput
-                property={property}
-                condition={c}
-                onChange={(value) => {
-                  set(i, { ...c, value })
-                }}
-              />
-            ) : null}
-            <button
-              type="button"
-              className="page-db__icon-btn"
-              aria-label="Remove condition"
-              onClick={() => {
-                onChange(conditions.filter((_, j) => j !== i))
-              }}
-            >
-              ×
-            </button>
-          </div>
-        )
-      })}
+      {conditions.map((c, i) => (
+        <ConditionRow
+          key={i}
+          schema={schema}
+          condition={c}
+          onChange={(next) => {
+            set(i, next)
+          }}
+          onRemove={() => {
+            onChange(conditions.filter((_, j) => j !== i))
+          }}
+        />
+      ))}
       <button
         type="button"
         className="page-db__link-btn"
@@ -247,6 +277,134 @@ export function ConditionList({
       >
         + {addLabel}
       </button>
+    </div>
+  )
+}
+
+/** One group of a filter tree: its And/Or switch, its conditions and any nested groups. */
+function FilterGroupEditor({
+  schema,
+  node,
+  depth,
+  onChange,
+  onRemove,
+  root = false,
+}: {
+  readonly schema: DatabaseSchema
+  readonly node: FilterNode
+  readonly depth: number
+  readonly onChange: (next: FilterNode) => void
+  readonly onRemove?: () => void
+  readonly root?: boolean
+}) {
+  const children = groupChildren(node)
+  const joinsAnd = groupJoinsWithAnd(node)
+  const setChildren = (next: readonly FilterNode[]) => {
+    onChange(joinsAnd ? { and: next } : { or: next })
+  }
+  const first = schema.properties[0]
+  const canNest = depth < MAX_FILTER_DEPTH
+  return (
+    <div className={`page-db__filter-group${root ? ' is-root' : ''}`}>
+      <div className="page-db__filter-group-head">
+        <Select
+          aria-label={root ? 'Match filters' : 'Match group'}
+          value={joinsAnd ? 'and' : 'or'}
+          onChange={(e) => {
+            const and = e.currentTarget.value === 'and'
+            onChange(and ? { and: children } : { or: children })
+          }}
+        >
+          <option value="and">{root ? 'All' : 'And'}</option>
+          <option value="or">{root ? 'Any' : 'Or'}</option>
+        </Select>
+        <span className="page-db__muted">
+          {joinsAnd
+            ? root
+              ? 'Rows must match every filter'
+              : 'Must match every filter here'
+            : root
+              ? 'Rows can match any filter'
+              : 'May match any filter here'}
+        </span>
+        {onRemove ? (
+          <button type="button" className="page-db__icon-btn" aria-label="Remove filter group" onClick={onRemove}>
+            ×
+          </button>
+        ) : null}
+      </div>
+      {children.length === 0 ? (
+        <p className="page-db__muted">Nothing here yet. Add a filter or a group of filters.</p>
+      ) : null}
+      {children.map((child, i) =>
+        isConditionNode(child) ? (
+          <ConditionRow
+            key={`c${String(i)}`}
+            schema={schema}
+            condition={child}
+            onChange={(next) => {
+              setChildren(children.map((c, j) => (j === i ? next : c)))
+            }}
+            onRemove={() => {
+              setChildren(children.filter((_, j) => j !== i))
+            }}
+          />
+        ) : (
+          <FilterGroupEditor
+            key={`g${String(i)}`}
+            schema={schema}
+            node={child}
+            depth={depth + 1}
+            onChange={(next) => {
+              setChildren(children.map((c, j) => (j === i ? next : c)))
+            }}
+            onRemove={() => {
+              setChildren(children.filter((_, j) => j !== i))
+            }}
+          />
+        ),
+      )}
+      <div className="page-db__filter-add">
+        {first ? (
+          <button
+            type="button"
+            className="page-db__link-btn"
+            onClick={() => {
+              setChildren([...children, newCondition(first)])
+            }}
+          >
+            + Add filter
+          </button>
+        ) : null}
+        {canNest ? (
+          <button
+            type="button"
+            className="page-db__link-btn"
+            onClick={() => {
+              setChildren([...children, { and: first ? [newCondition(first)] : [] }])
+            }}
+          >
+            + Add filter group
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** The view filter as a tree: nested And/Or groups, three levels deep. */
+export function FilterEditor({
+  schema,
+  filter,
+  onChange,
+}: {
+  readonly schema: DatabaseSchema
+  readonly filter: FilterNode | null
+  readonly onChange: (next: FilterNode | null) => void
+}) {
+  return (
+    <div className="page-db__filter-tree">
+      <FilterGroupEditor schema={schema} node={asFilterGroup(filter)} depth={1} root onChange={onChange} />
     </div>
   )
 }

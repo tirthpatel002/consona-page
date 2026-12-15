@@ -2105,3 +2105,33 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* Filter tree: the top level and any nested And/Or group. */
+.page-db__filter-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.page-db__filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  border-left: var(--page-border-width) solid var(--page-border);
+  padding-left: 0.5rem;
+}
+.page-db__filter-group.is-root {
+  border-left: 0;
+  padding-left: 0;
+}
+.page-db__filter-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+.page-db__filter-add {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
