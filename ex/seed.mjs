@@ -1,0 +1,363 @@
+import { launch, startServer } from '../e2e/helpers.mjs'
+import { pageDoc, DATABASE_ID, PAGE_TITLE } from './content.mjs'
+
+const SHOTS = '/downloads/examples'
+const server = await startServer(5231)
+const browser = await launch()
+const page = await browser.newPage()
+const pause = (ms = 400) => new Promise((r) => setTimeout(r, ms))
+const log = (...a) => console.log(...a)
+
+const opt = (id, name, color) => ({ id, name, color })
+const STAGES = [opt('st_discovery', 'Discovery', 'gray'), opt('st_design', 'Design', 'blue'), opt('st_build', 'Build', 'purple'), opt('st_launch', 'Launch', 'green')]
+const STATUS = [opt('s_todo', 'Not started', 'gray'), opt('s_doing', 'In progress', 'blue'), opt('s_blocked', 'Blocked', 'red'), opt('s_done', 'Done', 'green')]
+const TAGS = [opt('t_risk', 'At risk', 'red'), opt('t_vendor', 'Vendor', 'orange'), opt('t_finance', 'Finance', 'yellow'), opt('t_data', 'Data', 'blue'), opt('t_mobile', 'Mobile', 'purple'), opt('t_search', 'Search', 'green')]
+const view = (id, name, layout, extra = {}) => ({
+  id, name, layout, filter: null, sorts: [], group: null, subGroup: null, columns: [], calculations: {},
+  colors: [], openPagesIn: 'side', wrapCells: false, frozenColumns: 1, showVerticalLines: true, options: {}, ...extra,
+})
+const props = [
+  { id: 'title', name: 'Project', type: 'title', config: {} },
+  { id: 'owner', name: 'Owner', type: 'text', config: {} },
+  { id: 'stage', name: 'Stage', type: 'select', config: { options: STAGES } },
+  { id: 'status', name: 'Status', type: 'status', config: { options: STATUS, groups: [
+      { id: 'g_todo', name: 'To-do', color: 'gray', optionIds: ['s_todo'] },
+      { id: 'g_doing', name: 'In progress', color: 'blue', optionIds: ['s_doing', 's_blocked'] },
+      { id: 'g_done', name: 'Complete', color: 'green', optionIds: ['s_done'] }] } },
+  { id: 'tags', name: 'Tags', type: 'multi_select', config: { options: TAGS } },
+  { id: 'target', name: 'Target date', type: 'date', config: { includeTime: false } },
+  { id: 'budget', name: 'Budget', type: 'number', config: { format: 'dollar', showAs: 'number', divideBy: 100 } },
+  { id: 'approved', name: 'Approved', type: 'checkbox', config: {} },
+  { id: 'brief', name: 'Brief', type: 'text', config: {} },
+  { id: 'cover', name: 'Cover', type: 'files', config: {} },
+  { id: 'ref', name: 'Ref', type: 'unique_id', config: { prefix: 'Q1' } },
+]
+const views = [
+  view('v_table', 'Monday review', 'table', {
+    filter: { and: [{ property: 'status', op: 'not_equals', value: 's_done' }] },
+    sorts: [{ property: 'target', direction: 'asc' }],
+    group: { property: 'stage', hideEmpty: true, order: [], hidden: [] },
+  }),
+  view('v_board', 'Standup board', 'board', { group: { property: 'stage', hideEmpty: true, order: [], hidden: [] }, options: { cardSize: 'medium' } }),
+  view('v_gallery', 'Gallery', 'gallery', { options: { cardSize: 'medium', cover: 'cover' } }),
+  view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
+  view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
+  view('v_time', 'Quarter timeline', 'timeline', { options: { zoom: 'week', dateProperty: 'target' } }),
+]
+const PROJECTS = [
+  ['Warehouse cutover', 'Tom Okafor', 'st_build', 's_blocked', ['t_data', 't_vendor'], '2027-01-18', 240000, false, 'Move the analytics warehouse to the new platform, with a two-week parallel run.'],
+  ['Reconciliation job', 'Priya Raman', 'st_build', 's_doing', ['t_finance', 't_data'], '2027-02-08', 96000, true, 'Nightly reconciliation between the ledger and the warehouse.'],
+  ['Search rebuild: indexing', 'Ana Duarte', 'st_build', 's_doing', ['t_search'], '2027-02-15', 120000, true, 'Rebuild the index pipeline; 40% faster on the staging corpus.'],
+  ['Search rebuild: ranking', 'Ana Duarte', 'st_design', 's_todo', ['t_search'], '2027-03-08', 60000, false, 'New ranker behind a flag until the relevance review.'],
+  ['Mobile release train 4.2', 'Sam Whitfield', 'st_launch', 's_doing', ['t_mobile'], '2027-01-22', 40000, true, 'First release of the quarter, already in review.'],
+  ['Mobile release train 4.3', 'Sam Whitfield', 'st_design', 's_todo', ['t_mobile'], '2027-02-26', 40000, false, 'Carries the new onboarding flow.'],
+  ['Billing migration', 'Priya Raman', 'st_discovery', 's_todo', ['t_finance'], '2027-04-12', 180000, false, 'Deferred from Q1: needs parallel writes for two weeks.'],
+  ['Dashboard freeze notice', 'Priya Raman', 'st_launch', 's_done', [], '2027-01-09', 0, true, 'Publish the freeze with a date, not a promise.'],
+  ['Vendor window request', 'Tom Okafor', 'st_build', 's_blocked', ['t_vendor'], '2027-01-15', 0, true, 'Third maintenance window, weekend slot acceptable.'],
+  ['Cutover runbook', 'Tom Okafor', 'st_build', 's_doing', ['t_data'], '2027-01-20', 0, true, 'Step-by-step runbook, printed and marked up in review.'],
+  ['On-call rota for cutover', 'Sam Whitfield', 'st_design', 's_doing', [], '2027-01-19', 0, true, 'Second on-call for the cutover weekend.'],
+  ['Re-plan memo', 'Priya Raman', 'st_design', 's_todo', [], '2027-02-22', 0, false, 'Draft, circulate, and revise before the last week of February.'],
+  ['Dependency list for finance', 'Priya Raman', 'st_launch', 's_done', ['t_finance'], '2027-01-08', 0, true, 'Revised list, agreed with the ledger team.'],
+  ['Relevance review pack', 'Ana Duarte', 'st_design', 's_todo', ['t_search'], '2027-03-01', 0, false, 'Queries, judgements and the before/after comparison.'],
+  ['Old ranker flag cleanup', 'Ana Duarte', 'st_discovery', 's_todo', ['t_search'], '2027-03-19', 0, false, 'Remove the flag once the new ranker is signed off.'],
+  ['Warehouse cost review', 'Tom Okafor', 'st_discovery', 's_todo', ['t_data', 't_finance'], '2027-02-12', 0, false, 'Compare the first month of spend with the forecast.'],
+  ['Ledger parallel writes', 'Priya Raman', 'st_build', 's_blocked', ['t_finance'], '2027-02-05', 0, false, 'Blocked on the reconciliation job.'],
+  ['Mobile crash triage', 'Sam Whitfield', 'st_launch', 's_doing', ['t_mobile'], '2027-01-29', 0, true, 'Weekly triage during the release train.'],
+  ['Accessibility pass', 'Ana Duarte', 'st_design', 's_todo', [], '2027-03-12', 0, false, 'Keyboard and screen-reader pass over the new onboarding.'],
+  ['Vendor escalation', 'Tom Okafor', 'st_build', 's_blocked', ['t_vendor', 't_risk'], '2027-01-14', 0, true, 'Account director escalation if the window is refused.'],
+  ['Cutover dry run', 'Tom Okafor', 'st_build', 's_todo', ['t_data'], '2027-02-02', 0, false, 'Full rehearsal on a copy of production.'],
+  ['Support macro update', 'Sam Whitfield', 'st_discovery', 's_todo', [], '2027-02-19', 0, false, 'Rewrite the macros for the new billing screen.'],
+  ['Finance sign-off', 'Priya Raman', 'st_design', 's_todo', ['t_finance'], '2027-02-25', 0, false, 'Sign-off on the reconciliation output.'],
+  ['Search load test', 'Ana Duarte', 'st_build', 's_todo', ['t_search'], '2027-02-11', 0, false, 'Three times peak traffic on the staging corpus.'],
+  ['Dashboard request queue', 'Priya Raman', 'st_discovery', 's_todo', [], '2027-03-05', 0, false, 'Answer in March, in the order requests arrived.'],
+  ['Data platform training', 'Tom Okafor', 'st_design', 's_todo', ['t_data'], '2027-03-15', 0, false, 'Two sessions for the analyst team after cutover.'],
+  ['Release notes 4.2', 'Sam Whitfield', 'st_launch', 's_done', ['t_mobile'], '2027-01-21', 0, true, 'Plain-language notes, one screen.'],
+  ['Q1 checkpoint', 'Priya Raman', 'st_discovery', 's_todo', [], '2027-03-26', 0, false, 'Review the quarter against this plan.'],
+  ['Retire old composer', 'Ana Duarte', 'st_launch', 's_done', [], '2027-01-30', 0, true, 'Old composer removed after the docs workspace moved.'],
+  ['Programme budget review', 'Priya Raman', 'st_design', 's_todo', ['t_finance'], '2027-03-19', 0, false, 'Quarter spend against the approved budget.'],
+]
+const now = Date.parse('2026-12-15T18:30:00Z')
+const rows = PROJECTS.map(([title, owner, stage, status, tags, target, budget, approved, brief], i) => ({
+  key: `${DATABASE_ID}\u0000r${String(i + 1).padStart(2, '0')}`,
+  id: `r${String(i + 1).padStart(2, '0')}`,
+  databaseId: DATABASE_ID,
+  values: { title, owner, stage, status, tags, target: { start: target }, budget, approved, brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1 },
+  revision: 1, seq: i + 1, createdAt: now + i * 60000, updatedAt: now + i * 60000,
+}))
+const database = {
+  id: DATABASE_ID,
+  schema: { title: 'Q1 2027 projects', dataSourceId: 'ds_q1_programme', properties: props, views, automations: [], templates: [], locked: false },
+  format: 2, revision: 1, createdAt: now, updatedAt: now,
+}
+
+try {
+  await page.setViewport({ width: 1280, height: 900 })
+  await page.goto(server.url, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('.ProseMirror')
+  await pause(700)
+  const pageId = await page.evaluate(async () => {
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('page-store'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })
+    const all = await new Promise((res) => { const q = db.transaction('registry').objectStore('registry').getAll(); q.onsuccess = () => res(q.result) })
+    return all[0]?.id ?? 'demo-page'
+  })
+  log('page id', pageId)
+  await page.evaluate(async ({ database, rows, pageDoc, PAGE_TITLE, pageId }) => {
+    const open = (name, version, upgrade) => new Promise((res, rej) => {
+      const req = indexedDB.open(name, version)
+      req.onupgradeneeded = () => upgrade(req.result)
+      req.onsuccess = () => res(req.result)
+      req.onerror = () => rej(req.error)
+    })
+    const tx = (db, stores, fn) => new Promise((res, rej) => {
+      const t = db.transaction(stores, 'readwrite'); fn(t); t.oncomplete = () => res(null); t.onerror = () => rej(t.error)
+    })
+    const pages = await open('page-store', 3, () => {})
+    await tx(pages, ['pages', 'registry'], (t) => {
+      t.objectStore('pages').put({ id: pageId, doc: pageDoc, format: 1, revision: 1, updatedAt: Date.now() })
+      t.objectStore('registry').put({ id: pageId, parentId: null, title: PAGE_TITLE, icon: null, order: 0, trashedAt: null, createdAt: Date.now() })
+    })
+    const dbs = await open('page-databases', 1, (db) => {
+      db.createObjectStore('databases', { keyPath: 'id' })
+      db.createObjectStore('rows', { keyPath: 'key' }).createIndex('databaseId', 'databaseId')
+      db.createObjectStore('counters', { keyPath: 'key' })
+    })
+    await tx(dbs, ['databases', 'rows', 'counters'], (t) => {
+      t.objectStore('databases').put(database)
+      for (const row of rows) t.objectStore('rows').put(row)
+      t.objectStore('counters').put({ key: `${database.id}\u0000seq`, value: rows.length })
+    })
+    return true
+  }, { database, rows, pageDoc, PAGE_TITLE, pageId })
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('.ProseMirror')
+  await pause(1500)
+  log('blocks', await page.evaluate(() => document.querySelectorAll('.ProseMirror > *').length))
+  const shot = async (name) => {
+    await page.screenshot({ path: `${SHOTS}/${name}.png` })
+    log('shot', name)
+  }
+  await shot('page-desktop-top')
+  // Scroll the page itself: the editor scrolls its own container.
+  await page.evaluate(() => window.scrollTo(0, 1500))
+  await pause(500)
+  await shot('page-desktop-middle')
+  await page.evaluate(() => window.scrollTo(0, 3400))
+  await pause(500)
+  await shot('page-desktop-lower')
+
+  // The database block and each saved view.
+  await page.evaluate(() => {
+    const db = document.querySelector('.page-db')
+    db?.scrollIntoView({ block: 'start' })
+  })
+  await pause(700)
+  const views = ['Monday review', 'Standup board', 'Gallery', 'After January', 'Cutover calendar', 'Quarter timeline']
+  const names = ['table', 'board', 'gallery', 'list', 'calendar', 'timeline']
+  for (const [i, label] of views.entries()) {
+    const clicked = await page.evaluate((text) => {
+      const tab = [...document.querySelectorAll('button, [role="tab"]')].find((el) => el.textContent.trim() === text)
+      if (tab) { tab.click(); return true }
+      return false
+    }, label)
+    await pause(900)
+    log('view', label, clicked)
+    await shot(`view-${names[i]}-desktop`)
+  }
+
+  for (const [width, height, tag] of [[390, 844, 'phone'], [768, 1024, 'tablet']]) {
+    await page.setViewport({ width, height })
+    await pause(600)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await pause(400)
+    await shot(`page-${tag}-top`)
+    await page.evaluate((label) => {
+      const tab = [...document.querySelectorAll('button, [role="tab"]')].find((el) => el.textContent.trim() === label)
+      tab?.click()
+      const db = document.querySelector('.page-db')
+      db?.scrollIntoView({ block: 'start' })
+    }, 'Monday review')
+    await pause(900)
+    await shot(`view-table-${tag}`)
+    await page.evaluate((label) => {
+      const tab = [...document.querySelectorAll('button, [role="tab"]')].find((el) => el.textContent.trim() === label)
+      tab?.click()
+    }, 'Standup board')
+    await pause(900)
+    await shot(`view-board-${tag}`)
+  }
+  await page.setViewport({ width: 390, height: 844 })
+  await pause(500)
+  const diag = await page.evaluate(() => {
+    const pick = (sel) => {
+      const el = document.querySelector(sel)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      const cs = getComputedStyle(el)
+      return { sel, cls: String(el.className).slice(0, 60), display: cs.display, w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left) }
+    }
+    return {
+      viewport: window.innerWidth,
+      shell: pick('.app-shell'),
+      sidebar: pick('.pages-sidebar'),
+      pane: pick('.pages-pane'),
+      toggle: pick('.pages-toggle'),
+      toolbar: pick('.page-toolbar, [class*="toolbar"]'),
+      editor: pick('.page-shell, .ProseMirror'),
+      body: pick('body'),
+      chain: (() => {
+        const out = []
+        let el = document.querySelector('.ProseMirror')
+        while (el && out.length < 6) {
+          const cs = getComputedStyle(el)
+          const r = el.getBoundingClientRect()
+          out.push({ cls: String(el.className).slice(0, 40), w: Math.round(r.width), pl: cs.paddingLeft, pr: cs.paddingRight, maxW: cs.maxWidth })
+          el = el.parentElement
+        }
+        return out
+      })(),
+      nativeTable: (() => {
+        const t = document.querySelector('.native-table__table')
+        const shell = document.querySelector('.native-table__scroll')
+        if (!t || !shell) return null
+        const cs = getComputedStyle(t)
+        const ss = getComputedStyle(shell)
+        return { minWidth: cs.minWidth, width: cs.width, tableLayout: cs.tableLayout, shellOverflowX: ss.overflowX, shellWidth: Math.round(shell.getBoundingClientRect().width), inlineStyle: t.getAttribute('style') }
+      })(),
+    }
+  })
+  log('DIAG', JSON.stringify(diag, null, 1))
+  await page.setViewport({ width: 1100, height: 900 })
+  await pause(500)
+  const snap = await page.evaluate(() => {
+    const css = [...document.styleSheets]
+      .map((sheet) => {
+        try { return [...sheet.cssRules].map((r) => r.cssText).join('\n') } catch { return '' }
+      })
+      .join('\n')
+    const doc = document.querySelector('.page-document')
+    return { css, html: doc ? doc.outerHTML : '' }
+  })
+  const fs = await import('node:fs')
+  fs.mkdirSync('/tmp/probe/ex/out', { recursive: true })
+  fs.writeFileSync('/tmp/probe/ex/out/captured.json', JSON.stringify(snap))
+  const thDiag = await page.evaluate(() => {
+    const th = document.querySelector('.page-db__th')
+    const btn = th?.querySelector('.page-db__th-btn')
+    const name = th?.querySelector('.page-db__th-name')
+    const box = (el) => (el ? { w: Math.round(el.getBoundingClientRect().width) } : null)
+    return { th: box(th), btn: box(btn), name: box(name), thCls: th?.className ?? null }
+  })
+  log('THDIAG', JSON.stringify(thDiag))
+  await page.setViewport({ width: 1280, height: 900 })
+  await pause(400)
+  await page.evaluate((label) => {
+    const tab = [...document.querySelectorAll('button, [role="tab"]')].find((el) => el.textContent.trim() === label)
+    tab?.click()
+  }, 'Monday review')
+  await pause(900)
+  const thDiag2 = await page.evaluate(() => {
+    const th = document.querySelector('.page-db__th')
+    const wrap = th?.firstElementChild
+    const btn = th?.querySelector('.page-db__th-btn')
+    const name = th?.querySelector('.page-db__th-name')
+    const box = (el) => (el ? { tag: el.tagName, cls: String(el.className).slice(0, 30), w: Math.round(el.getBoundingClientRect().width), display: getComputedStyle(el).display, minW: getComputedStyle(el).minWidth } : null)
+    return { th: box(th), wrap: box(wrap), btn: box(btn), name: box(name) }
+  })
+  log('THDIAG2', JSON.stringify(thDiag2))
+  log('snapshot', snap.html.length, snap.css.length)
+  await page.setViewport({ width: 1600, height: 1000 })
+  await pause(500)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await pause(300)
+  await shot('page-wide-1600')
+  await page.evaluate(() => {
+    const db = document.querySelector('.page-db')
+    db?.scrollIntoView({ block: 'start' })
+  })
+  await pause(700)
+  await shot('view-table-wide-1600')
+  for (const [w, h, tag] of [[390, 844, 'phone'], [768, 1024, 'tablet']]) {
+    await page.setViewport({ width: w, height: h })
+    await pause(400)
+    await page.evaluate(() => {
+      document.querySelector('.page-db')?.scrollIntoView({ block: 'start' })
+      const bar = document.querySelector('.page-db__toolbar')
+      const btn = [...(bar?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim().startsWith('Filter'))
+      btn?.click()
+    })
+    await pause(600)
+    await shot(`filter-panel-${tag}`)
+    await page.evaluate(() => {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    })
+    await pause(300)
+  }
+  for (const [w, h, tag] of [[768, 1024, 'tablet'], [390, 844, 'phone']]) {
+    await page.setViewport({ width: w, height: h })
+    await pause(400)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await pause(300)
+    await shot(`toolbar-${tag}`)
+    const opened = await page.evaluate(() => {
+      const btn = document.querySelector('[aria-label="More tools"]')
+      if (!btn) return false
+      btn.click()
+      return true
+    })
+    await pause(600)
+    log('overflow opened', tag, opened)
+    await shot(`toolbar-overflow-${tag}`)
+    await page.evaluate(() => {
+      document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    })
+    await pause(300)
+  }
+  await page.setViewport({ width: 768, height: 1024 })
+  await pause(400)
+  await page.evaluate(() => {
+    document.querySelector('[aria-label="More tools"]')?.click()
+  })
+  await pause(600)
+  await page.evaluate(() => {
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+  })
+  await pause(300)
+  await page.setViewport({ width: 1280, height: 900 })
+  await pause(500)
+  await page.evaluate((label) => {
+    const tab = [...document.querySelectorAll('button, [role="tab"]')].find((el) => el.textContent.trim() === label)
+    tab?.click()
+  }, 'Cutover calendar')
+  await pause(900)
+  const calState = async () =>
+    JSON.stringify(
+      await page.evaluate(() => ({
+        label: document.querySelector('.page-db__cal-label')?.textContent ?? '',
+        items: document.querySelectorAll('.page-db__cal-item').length,
+      })),
+    )
+  log('cal open', await calState())
+  await shot('cal-open-desktop')
+  for (let k = 0; k < 2; k += 1) {
+    await page.evaluate(() => {
+      document.querySelector('[aria-label="Previous"]')?.click()
+    })
+    await pause(450)
+  }
+  log('cal after two prev', await calState())
+  await shot('cal-after-two-prev')
+  await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('.page-db__cal-head button')].find((b) => b.textContent.trim() === 'Today')
+    btn?.click()
+  })
+  await pause(600)
+  log('cal after today', await calState())
+  await shot('cal-after-today')
+  log('done')
+} catch (error) {
+  log('FAILED', error?.stack ?? error)
+} finally {
+  await browser.close()
+  server.stop()
+}
+

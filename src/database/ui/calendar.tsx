@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DateValue } from '../types'
 import { dayAnchor } from '../query'
 import { isoDay, monthDays, moveDate, openingMonth, rowsByDay, shiftMonth, weekDays } from './calendarModel'
@@ -22,6 +22,13 @@ const MONTHS = [
   'December',
 ]
 
+/** The month a calendar opens on: `iso` read in the reader's own time zone. */
+function cursorFor(iso: string, timeZone?: string) {
+  const opened = dayAnchor(Date.parse(`${iso}T00:00:00Z`), timeZone)
+  const d = new Date(opened)
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: isoDay(opened) }
+}
+
 export function CalendarView(props: ViewBodyProps) {
   const { view, schema, rows, locked, now, timeZone } = props
   const dateProps = schema.properties.filter((p) => p.type === 'date')
@@ -33,11 +40,18 @@ export function CalendarView(props: ViewBodyProps) {
   const today = isoDay(anchor)
   // A database whose dates are all in the future should not open on an empty month.
   const rowDays = dateProp ? rows.map((r) => (r.values[dateProp.id] as DateValue | undefined)?.start ?? '') : []
-  const [cursor, setCursor] = useState(() => {
-    const opened = dayAnchor(Date.parse(`${openingMonth(today, rowDays)}T00:00:00Z`), timeZone)
-    const d = new Date(opened)
-    return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: isoDay(opened) }
-  })
+  // Rows can arrive after the view mounts (a database still loading, or a schema that lands a
+  // render late), so the month the calendar opens on follows the data until the reader navigates.
+  const openMonth = openingMonth(today, rowDays)
+  const [cursor, setCursor] = useState(() => cursorFor(openMonth, timeZone))
+  const navigated = useRef(false)
+  useEffect(() => {
+    if (navigated.current) return
+    const next = cursorFor(openMonth, timeZone)
+    setCursor((current) =>
+      current.year === next.year && current.month === next.month && current.day === next.day ? current : next,
+    )
+  }, [openMonth, timeZone])
   const [over, setOver] = useState<string | null>(null)
   const title = props.columns.find((c) => c.property.type === 'title')?.property
 
@@ -48,6 +62,7 @@ export function CalendarView(props: ViewBodyProps) {
   const label =
     mode === 'week' ? `${days[0] ?? ''} to ${days[6] ?? ''}` : `${MONTHS[cursor.month] ?? ''} ${String(cursor.year)}`
   const go = (by: number) => {
+    navigated.current = true
     if (mode === 'week') {
       const d = Date.parse(`${cursor.day}T00:00:00Z`) + by * 7 * 86_400_000
       const date = new Date(d)
@@ -58,6 +73,7 @@ export function CalendarView(props: ViewBodyProps) {
     }
   }
   const setMode = (next: 'month' | 'week') => {
+    navigated.current = true
     props.onViewOptions?.({ ...view.options, mode: next })
   }
   const dropOn = (rowId: string, day: string) => {
@@ -79,6 +95,7 @@ export function CalendarView(props: ViewBodyProps) {
           type="button"
           className="page-db__btn"
           onClick={() => {
+            navigated.current = true
             const d = new Date(anchor)
             setCursor({ year: d.getUTCFullYear(), month: d.getUTCMonth(), day: today })
           }}
