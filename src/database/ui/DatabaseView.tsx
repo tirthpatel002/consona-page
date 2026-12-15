@@ -274,6 +274,9 @@ function Loaded({
     onCalc: (propertyId, fn) => {
       edit([{ op: 'updateView', id: view.id, changes: { calculations: { ...view.calculations, [propertyId]: fn } } }])
     },
+    onMoveRow: (id: string, before: string | null) => {
+      edit([{ op: 'moveRow', id, before }])
+    },
     onAddRowValues: (values) => {
       edit([{ op: 'addRow', values }])
     },

@@ -229,3 +229,27 @@ export function displayText(property: Property, row: StoredRow): string {
   }
   return valueToText(property, value)
 }
+
+// ---- manual order -------------------------------------------------------------------------------------------
+
+/**
+ * Where a dragged row lands when it is dropped on `target`, above or below it.
+ * Returns null when the row would not move.
+ */
+export function moveTarget(
+  ids: readonly string[],
+  dragged: string,
+  target: string,
+  below: boolean,
+): { id: string; before: string | null } | null {
+  if (dragged === target) return null
+  const rest = ids.filter((id) => id !== dragged)
+  const at = rest.indexOf(target)
+  if (at < 0) return null
+  const before = below ? (rest[at + 1] ?? null) : (rest[at] ?? null)
+  if (before === dragged) return null
+  const from = ids.indexOf(dragged)
+  const to = before === null ? rest.length : rest.indexOf(before)
+  if (from === to) return null
+  return { id: dragged, before }
+}

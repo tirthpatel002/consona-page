@@ -5,6 +5,7 @@ import {
   colorsFor,
   columnsFor,
   conditionsToFilter,
+  moveTarget,
   flatConditions,
   formatNumber,
   moveColumn,
@@ -105,5 +106,19 @@ describe('database ui model', () => {
     expect(progressOf(50, p)).toBe(0.25)
     expect(progressOf(999, p)).toBe(1)
     expect(formatNumber(7, schema.properties[1] as typeof p)).toBe('7')
+  })
+})
+
+describe('manual order', () => {
+  const ids = ['a', 'b', 'c', 'd']
+  it('drops above or below a row', () => {
+    expect(moveTarget(ids, 'd', 'b', false)).toEqual({ id: 'd', before: 'b' })
+    expect(moveTarget(ids, 'd', 'b', true)).toEqual({ id: 'd', before: 'c' })
+    expect(moveTarget(ids, 'a', 'd', true)).toEqual({ id: 'a', before: null })
+  })
+  it('says nothing when the row would not move', () => {
+    expect(moveTarget(ids, 'b', 'b', false)).toBeNull()
+    expect(moveTarget(ids, 'b', 'a', true)).toBeNull()
+    expect(moveTarget(ids, 'b', 'missing', false)).toBeNull()
   })
 })

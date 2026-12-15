@@ -7,7 +7,7 @@ import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './ce
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
-import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
+import { colorsFor, moveColumn, setColumnWidth, type ColumnState, moveTarget } from './model'
 import { Select } from './select'
 
 export interface ViewBodyProps {
@@ -48,6 +48,8 @@ export interface ViewBodyProps {
     readonly addChild: (id: string) => void
   }
   readonly onAddRowValues?: (values: Record<string, unknown>) => void
+  /** Manual order: put a row before another, or last when `before` is null. */
+  readonly onMoveRow?: (id: string, before: string | null) => void
   readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
   /** Runs a button property's action for a row. */
   readonly onRunButton?: (rowId: string, property: Property) => void
@@ -283,6 +285,9 @@ export function TableView(props: ViewBodyProps) {
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   const calcProps = shown.filter((c) => calculationsFor(c.property.type).length > 1)
   const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
+  // Dragging rows sets the manual order, which only means something while the view is not sorted or grouped.
+  const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
+  const order = rows.map((r) => r.id)
   const tableRef = useRef<HTMLTableElement>(null)
   const [frame, setFrame] = useState({ offset: 0, viewport: 900 })
   useEffect(() => {
@@ -308,8 +313,41 @@ export function TableView(props: ViewBodyProps) {
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
     return (
-      <tr key={r.id} className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`} data-row={r.id}>
+      <tr
+        key={r.id}
+        className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
+        data-row={r.id}
+        onDragOver={(event) => {
+          if (!manualOrder) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(event) => {
+          if (!manualOrder) return
+          const dragged = event.dataTransfer.getData('text/plain')
+          if (!dragged) return
+          event.preventDefault()
+          const box = event.currentTarget.getBoundingClientRect()
+          const target = moveTarget(order, dragged, r.id, event.clientY > box.top + box.height / 2)
+          if (target) props.onMoveRow?.(target.id, target.before)
+        }}
+      >
         <td className="page-db__gutter">
+          {manualOrder ? (
+            <button
+              type="button"
+              className="page-db__grip"
+              aria-label="Drag to reorder row"
+              title="Drag to reorder"
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData('text/plain', r.id)
+                event.dataTransfer.effectAllowed = 'move'
+              }}
+            >
+              ⠿
+            </button>
+          ) : null}
           <input
             type="checkbox"
             aria-label="Select row"

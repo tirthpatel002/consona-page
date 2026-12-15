@@ -79,6 +79,46 @@ describe('database UX', () => {
     unmount()
   })
 
+  it('dragging a row sets the manual order', async () => {
+    const { el, store, unmount } = await setup()
+    const order = async () => {
+      const db = await store.getDatabase('d1')
+      const rows = await store.listRows('d1')
+      const ranked = [...rows].sort((a, b) => (a.rank ?? a.seq) - (b.rank ?? b.seq))
+      return { ids: ranked.map((r) => r.id).join(','), revision: db?.revision }
+    }
+    expect((await order()).ids).toBe('a,b')
+    const grips = [...el.querySelectorAll<HTMLElement>('[aria-label="Drag to reorder row"]')]
+    expect(grips.length).toBe(2)
+    const rows = [...el.querySelectorAll<HTMLElement>('.page-db__row')]
+    const carried: Record<string, string> = {}
+    const drag = (target: HTMLElement, type: string) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: {
+          getData: (key: string) => carried[key] ?? '',
+          setData: (key: string, value: string) => {
+            carried[key] = value
+          },
+          effectAllowed: 'move',
+          dropEffect: 'move',
+        },
+      })
+      act(() => {
+        target.dispatchEvent(event)
+      })
+    }
+    const grip = grips[1]
+    const target = rows[0]
+    if (!grip || !target) throw new Error('no rows to drag')
+    drag(grip, 'dragstart')
+    drag(target, 'dragover')
+    drag(target, 'drop')
+    await settle()
+    expect((await order()).ids).toBe('b,a')
+    unmount()
+  })
+
   it('clicking outside closes a floating panel', async () => {
     const { el, unmount } = await setup()
     act(() => byText(el, 'Filter')?.click())

@@ -349,6 +349,15 @@ describe('manual row order', () => {
     expect(new Set(order.split('')).size).toBe(3)
   })
 
+  it('gives every row in the source a rank on the first move', async () => {
+    const { engine, store } = await setup()
+    const before = await store.listRows('d1')
+    expect(before.every((r) => r.rank === undefined)).toBe(true)
+    await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+    const after = await store.listRows('d1')
+    expect(after.every((r) => typeof r.rank === 'number')).toBe(true)
+  })
+
   it('refuses a move to a row that does not exist', async () => {
     const { engine } = await setup()
     const result = await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'a', before: 'nope' }] })

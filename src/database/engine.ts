@@ -528,6 +528,10 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             if (s.before === s.id) throw new Refusal('invalid_step', 'A row cannot move before itself.', index)
             const rankOf = (rid: string): number =>
               ranks.get(rid) ?? rows.get(rid)?.rank ?? rows.get(rid)?.seq ?? Number.MAX_SAFE_INTEGER
+            // A source either has a manual order or it does not. The first move gives every row the rank it
+            // already had by creation order, so no source is ever half ranked.
+            if (liveIds().some((rid) => rows.get(rid)?.rank === undefined))
+              for (const rid of liveIds()) ranks.set(rid, rankOf(rid))
             const rest = liveIds()
               .filter((rid) => rid !== s.id)
               .sort((a, b) => rankOf(a) - rankOf(b))
