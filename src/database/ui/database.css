@@ -1354,6 +1354,12 @@
   position: relative;
   display: inline-flex;
 }
+/* A header's popover trigger has to fill the header cell, or the label shrinks to its icon. */
+.page-db__th .page-db__pop {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
 .page-db__pop-card {
   position: absolute;
   top: calc(100% + 4px);

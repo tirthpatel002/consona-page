@@ -126,8 +126,8 @@ describe('manual order', () => {
 
 describe('column widths', () => {
   it('gives the title column room for a real name and the rest a readable default', () => {
-    const title = { id: 't', name: 'Project', type: 'title', config: {} }
-    const owner = { id: 'o', name: 'Owner', type: 'text', config: {} }
+    const title = { id: 't', name: 'Project', type: 'title', config: {} } as const
+    const owner = { id: 'o', name: 'Owner', type: 'text', config: {} } as const
     expect(defaultColumnWidth(title)).toBeGreaterThan(defaultColumnWidth(owner))
     expect(defaultColumnWidth(owner)).toBeGreaterThanOrEqual(200)
   })
