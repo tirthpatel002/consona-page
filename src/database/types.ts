@@ -354,6 +354,11 @@ export interface StoredRow {
   readonly revision: number
   /** Position in creation order within the database. Assigned on first write and never changed. */
   readonly seq: number
+  /**
+   * Manual position in the data source, set by dragging a row. Smaller comes first; rows without a rank
+   * follow creation order. Fractional so a move rewrites one row instead of the whole table.
+   */
+  readonly rank?: number
   readonly createdAt: number
   readonly updatedAt: number
 }
@@ -361,6 +366,8 @@ export interface StoredRow {
 export interface RowWrite {
   readonly id: string
   readonly values: Readonly<Record<string, PropertyValue>>
+  /** Manual position; omit to keep the row's stored rank, null to clear it. */
+  readonly rank?: number | null
   /** Optimistic concurrency, as for pages: a number, `null` (must not exist), or omitted (unconditional). */
   readonly expectedRevision?: number | null
 }

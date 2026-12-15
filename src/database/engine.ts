@@ -68,6 +68,8 @@ export type DatabaseStep =
     }
   | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
   | { readonly op: 'deleteRow'; readonly id: string }
+  /** Manual order: put row `id` immediately before row `before`, or last when `before` is null. */
+  | { readonly op: 'moveRow'; readonly id: string; readonly before: string | null }
   /** Sets the same values on rows by id or by filter (all rows when neither is given). */
   | {
       readonly op: 'bulkUpdate'
@@ -295,6 +297,8 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const rows = new Map<string, StoredRow>(rowsList.map((r) => [r.id, r]))
       // Working values only; stored rows are replaced at the end.
       const work = new Map<string, Record<string, PropertyValue> | null>()
+      // Manual order changes, applied on top of the stored ranks when the batch commits.
+      const ranks = new Map<string, number>()
       const added: string[] = []
       const addedRelations: Property[] = []
       const removedRelations: Property[] = []
@@ -517,6 +521,34 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
             touch(s.id, null)
             break
+          case 'moveRow': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (s.before !== null && currentValues(s.before) === null)
+              throw new Refusal('unknown_row', `No row "${s.before}".`, index)
+            if (s.before === s.id) throw new Refusal('invalid_step', 'A row cannot move before itself.', index)
+            const rankOf = (rid: string): number =>
+              ranks.get(rid) ?? rows.get(rid)?.rank ?? rows.get(rid)?.seq ?? Number.MAX_SAFE_INTEGER
+            const rest = liveIds()
+              .filter((rid) => rid !== s.id)
+              .sort((a, b) => rankOf(a) - rankOf(b))
+            const at = s.before === null ? rest.length : rest.indexOf(s.before)
+            const prev = at > 0 ? rest[at - 1] : undefined
+            const next = rest[at]
+            const between =
+              prev === undefined && next === undefined
+                ? 0
+                : prev === undefined
+                  ? rankOf(next ?? '') - 1
+                  : next === undefined
+                    ? rankOf(prev) + 1
+                    : (rankOf(prev) + rankOf(next)) / 2
+            if (prev !== undefined && next !== undefined && between <= rankOf(prev)) {
+              // No gap left between the neighbours: renumber the data source in whole steps.
+              rest.forEach((rid, i) => ranks.set(rid, (i + 1) * 1024))
+              ranks.set(s.id, at * 1024 + 512)
+            } else ranks.set(s.id, between)
+            break
+          }
           case 'bulkUpdate':
             for (const rid of targets(s.ids, s.filter)) {
               touch(rid, applyValues(schema, currentValues(rid) ?? {}, s.values))
@@ -670,7 +702,20 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         }
         if (stored && sameValues(stored.values, values)) continue
         rowsBefore.set(rid, stored ?? null)
-        writes.push({ id: rid, values, expectedRevision: stored ? stored.revision : null })
+        writes.push({
+          id: rid,
+          values,
+          expectedRevision: stored ? stored.revision : null,
+          ...(ranks.has(rid) ? { rank: ranks.get(rid) } : {}),
+        })
+      }
+      // Rows that only moved keep their values and take the new rank.
+      for (const [rid, rank] of ranks) {
+        if (writes.some((w) => w.id === rid) || deletes.includes(rid)) continue
+        const stored = rows.get(rid)
+        if (!stored) continue
+        rowsBefore.set(rid, stored)
+        writes.push({ id: rid, values: stored.values, expectedRevision: stored.revision, rank })
       }
       let revision = base.revision
       let afterSchema: StoredDatabase | null = null
@@ -942,7 +987,13 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           const drop: string[] = []
           for (const [rid, before] of entry.rowsBefore) {
             const now = await store.getRow(id, rid)
-            if (before) restore.push({ id: rid, values: before.values, expectedRevision: now ? now.revision : null })
+            if (before)
+              restore.push({
+                id: rid,
+                values: before.values,
+                rank: before.rank ?? null,
+                expectedRevision: now ? now.revision : null,
+              })
             else if (now) drop.push(rid)
           }
           if (entry.schemaBefore)

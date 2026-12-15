@@ -467,7 +467,9 @@ export function sortRows(schema: DatabaseSchema, rows: readonly StoredRow[], sor
       const c = compareKeys(a, b)
       if (c !== 0) return c * rule.sign
     }
-    return x.row.seq - y.row.seq
+    const rx = x.row.rank ?? x.row.seq
+    const ry = y.row.rank ?? y.row.seq
+    return rx === ry ? x.row.seq - y.row.seq : rx - ry
   })
   return keyed.map((k) => k.row)
 }

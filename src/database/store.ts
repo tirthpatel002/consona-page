@@ -94,6 +94,8 @@ export function checkRowWrite(write: RowWrite): void {
   } catch {
     throw new DatabaseSchemaError('invalid_row', 'Row values must be plain JSON.')
   }
+  if (write.rank !== undefined && write.rank !== null && !Number.isFinite(write.rank))
+    throw new DatabaseSchemaError('invalid_row', 'A row rank must be a finite number.')
 }
 
 export function checkDatabaseId(id: string): void {
@@ -132,6 +134,13 @@ export function nextRow(
     values: clone(write.values) as JsonObject as StoredRow['values'],
     revision: (current?.revision ?? 0) + 1,
     seq: current?.seq ?? seq,
+    ...(write.rank === null
+      ? {}
+      : write.rank !== undefined
+        ? { rank: write.rank }
+        : current?.rank !== undefined
+          ? { rank: current.rank }
+          : {}),
     createdAt: current?.createdAt ?? now,
     updatedAt: now,
   }

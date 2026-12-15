@@ -298,3 +298,69 @@ describe('database engine: 1,000 rows against a reference', () => {
     expect(new Set(keys).size).toBe(1000)
   })
 })
+
+describe('manual row order', () => {
+  const setup = async () => {
+    const { engine, store } = make()
+    await engine.createDatabase({ id: 'd1', title: 'Order' })
+    await engine.edit('d1', {
+      steps: [
+        { op: 'addRow', id: 'a', values: { title: 'A' } },
+        { op: 'addRow', id: 'b', values: { title: 'B' } },
+        { op: 'addRow', id: 'c', values: { title: 'C' } },
+      ],
+    })
+    const titles = async () => {
+      const result = await engine.query('d1')
+      return (result.compact ?? '')
+        .split('\n')
+        .map((line) => line.split('] ')[1]?.split(' ')[0] ?? '')
+        .join('')
+    }
+    return { engine, store, titles }
+  }
+
+  it('moves a row before another and keeps that order in the store', async () => {
+    const { engine, store, titles } = await setup()
+    expect(await titles()).toBe('ABC')
+    const result = await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+    expect(result.ok).toBe(true)
+    expect(await titles()).toBe('CAB')
+    const rows = await store.listRows('d1')
+    expect(rows.find((r) => r.id === 'c')?.rank).toBeDefined()
+  })
+
+  it('moves a row to the end, and a new row still lands last', async () => {
+    const { engine, titles } = await setup()
+    await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'a', before: null }] })
+    expect(await titles()).toBe('BCA')
+    await engine.edit('d1', { steps: [{ op: 'addRow', id: 'd', values: { title: 'D' } }] })
+    expect(await titles()).toBe('BCAD')
+  })
+
+  it('keeps the order when the gap between neighbours runs out', async () => {
+    const { engine, titles } = await setup()
+    for (let i = 0; i < 60; i++) {
+      await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+      await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'b' }] })
+    }
+    const order = await titles()
+    expect(order.length).toBe(3)
+    expect(new Set(order.split('')).size).toBe(3)
+  })
+
+  it('refuses a move to a row that does not exist', async () => {
+    const { engine } = await setup()
+    const result = await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'a', before: 'nope' }] })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]?.code).toBe('unknown_row')
+  })
+
+  it('undoes a move', async () => {
+    const { engine, titles } = await setup()
+    await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+    expect(await titles()).toBe('CAB')
+    await engine.undo('d1')
+    expect(await titles()).toBe('ABC')
+  })
+})
