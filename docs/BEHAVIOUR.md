@@ -28,3 +28,11 @@ They are described in this package's own terms; nothing here refers to another p
   relative filters and the calendar's today marker use; without it the day is UTC. The database view passes
   the browser's zone, so a reader in a +5:30 zone sees the right day after midnight local time.
   (`dayAnchor` in `src/database/query.ts`, calendar view)
+
+## Chrome
+
+- **Toolbar.** Below 48rem the toolbar keeps the first two groups and the insert button inline and puts the
+  rest behind one "More tools" button, which opens a labelled panel with the remaining groups and the page
+  panels. Above that width every control is inline. (`Toolbar.tsx`, `Toolbar.test.tsx`)
+- **Narrow layout.** Below 48rem the page keeps a 16px margin, a simple table floors each column at 110px and
+  scrolls sideways instead of squeezing the text, and a header label fills its column so it is not truncated.

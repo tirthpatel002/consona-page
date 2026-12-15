@@ -64,8 +64,12 @@ What the table and list views do today:
 
 Limits in this version:
 
-- Manual row drag order is not stored; rows follow sort or creation order.
-- Long tables render every row. Virtualization is part of the hardening phase.
+- Manual row order is stored per row as `rank`: drag a row in an unsorted, ungrouped table view and the
+  engine's `moveRow` step writes one rank, or renumbers the source when the gap between neighbours runs
+  out. The first move in a source gives every row the rank it already had by creation order, so no source
+  is half ranked and older records need no migration. Rows without a rank follow creation order.
+- Long tables render through a window (`WINDOW_FROM` in `views.tsx`): above that many rows the table draws
+  a spacer for the rows above and below the viewport instead of every row.
 - Layouts other than table and list are in the data model and arrive in later phases.
 - Without `renderRowPage` a peek shows properties only. The demo app supplies one (app/RowPage.tsx): the row body is a page saved under the row id.
 
