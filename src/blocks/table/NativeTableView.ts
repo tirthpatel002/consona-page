@@ -23,6 +23,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
  * Cells are ordinary ProseMirror content inside `tbody`. Moving / the block menu come from the
  * editor's generic block gutter (drag handle), like every other top-level block.
  */
+
+/** A column narrower than this cannot show a word; the table scrolls sideways instead of squeezing it. */
+const MIN_COLUMN_PX = 110
+/** Floor for the whole table, so a four-column table on a phone keeps readable columns and scrolls. */
+function tableFloor(node: PMNode): string {
+  return `${Math.max(256, node.childCount * MIN_COLUMN_PX)}px`
+}
+
 export class NativeTableView implements NodeView {
   readonly dom: HTMLElement
   readonly contentDOM: HTMLElement
@@ -43,6 +51,7 @@ export class NativeTableView implements NodeView {
     this.table = el('table', 'native-table__table', scroll)
     this.colgroup = el('colgroup', '', this.table)
     updateColumns(node, this.colgroup, this.table, cellMinWidth)
+    this.table.style.minWidth = tableFloor(node)
     this.contentDOM = el('tbody', '', this.table)
     // Non-editable layer for the drag ghost and drop line (ProseMirror ignores it: it is outside contentDOM).
     const layer = el('div', 'native-table__reorder-layer', scroll)
@@ -57,6 +66,7 @@ export class NativeTableView implements NodeView {
     // a resize), so reset them; it re-applies every stored width.
     for (const col of this.colgroup.querySelectorAll('col')) col.style.width = ''
     updateColumns(node, this.colgroup, this.table, this.cellMinWidth)
+    this.table.style.minWidth = tableFloor(node)
     return true
   }
 

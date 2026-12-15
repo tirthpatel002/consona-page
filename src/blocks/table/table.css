@@ -29,6 +29,9 @@
 
 .native-table__table {
   width: 100%;
+  /* Four columns of real text stop being readable before this width; below it the shell scrolls sideways
+     instead of squeezing every word onto its own line. */
+  min-width: 30rem;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -51,7 +54,7 @@
   background: var(--page-bg);
   border-bottom: var(--nt-line-soft);
   border-right: var(--nt-line-soft);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .native-table__table tr > :last-child {
   border-right: 0;

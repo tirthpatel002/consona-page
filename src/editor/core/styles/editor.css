@@ -1241,3 +1241,10 @@ body.page-is-marqueeing {
   opacity: 0.6;
   font-size: 11px;
 }
+
+/* Phone and small tablet: keep a margin, stop spending half the screen on it. */
+@media (max-width: 48rem) {
+  .page-document {
+    padding: 24px 16px 96px;
+  }
+}
