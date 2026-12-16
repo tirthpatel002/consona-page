@@ -188,7 +188,8 @@ export function axisTicks(from: number, to: number, pxPerDay: number, zoom: Zoom
     if (d !== from && date.getUTCDate() !== 1) continue
     const month = date.getUTCMonth()
     if (zoom === 'month' || zoom === 'fit')
-      push(d, date.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), true)
+      // The band above already names the month; a second month name on the tick row reads as two headers.
+      push(d, '', true)
     else if (month % 3 === 0) push(d, `Q${String(month / 3 + 1)}`, true)
   }
   return out

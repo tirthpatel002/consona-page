@@ -172,9 +172,12 @@ describe('timeline scale and colours', () => {
     const week = axisTicks(from, to, PX_PER_DAY.week, 'week')
     expect(week.length).toBeGreaterThan(8)
     expect(week.every((t) => t.label.length <= 2)).toBe(true)
+    // The month row above the ticks already names each month, so the ticks carry no text of their own.
     const month = axisTicks(from, to, PX_PER_DAY.month, 'month')
-    expect(month.map((t) => t.label)).toEqual(['Jan', 'Feb', 'Mar'])
+    expect(month.map((t) => t.label)).toEqual(['', '', ''])
     expect(month.every((t) => t.major)).toBe(true)
+    const fit = axisTicks(from, to, PX_PER_DAY.fit, 'fit')
+    expect(fit.every((t) => t.label === '')).toBe(true)
     const quarter = axisTicks(from, to, PX_PER_DAY.quarter, 'quarter')
     expect(quarter.map((t) => t.label)).toEqual(['Q1'])
   })

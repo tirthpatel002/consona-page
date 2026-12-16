@@ -1314,7 +1314,7 @@
 }
 .page-db__tl-today-edge {
   position: absolute;
-  top: 1.3rem;
+  top: 2.6rem;
   z-index: 2;
   padding: 0 0.25rem;
   border-radius: 3px;
@@ -1327,7 +1327,8 @@
 }
 .page-db__tl-today-chip {
   position: absolute;
-  top: 1.3rem;
+  /* Below the two-row axis, inside the column body, so it never sits on a month label. */
+  top: 2.6rem;
   left: 2px;
   padding: 0 0.25rem;
   border-radius: 3px;
