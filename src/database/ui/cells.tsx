@@ -667,13 +667,14 @@ export function RelationCell({
       {disabled || free.length === 0 ? null : (
         <Select
           aria-label={`Add to ${property.name}`}
+          className="page-db__sel--chip"
           value=""
           onChange={(e) => {
             const id = e.currentTarget.value
             if (id) onCommit(limitOne ? [id] : [...ids, id])
           }}
         >
-          <option value="">{ids.length && limitOne ? 'Change…' : '+ Add'}</option>
+          <option value="">{ids.length && limitOne ? 'Change…' : '+'}</option>
           {free.map((o) => (
             <option key={o.id} value={o.id}>
               {o.title || 'Untitled'}

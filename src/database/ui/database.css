@@ -517,11 +517,24 @@
 .page-db__date input {
   width: auto;
 }
+.page-db {
+  --db-chip-gap: 6px;
+}
 .page-db__chips {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--db-chip-gap);
   align-items: center;
+}
+/* Adding a related page is a chip-sized button, so it sits at the end of the last chip's line. */
+.page-db__sel--chip {
+  padding: 0 6px;
+  min-width: 24px;
+  justify-content: center;
+  gap: 0;
+}
+.page-db__sel--chip .page-db__sel-chev {
+  display: none;
 }
 .page-db__chip {
   display: inline-flex;
@@ -976,7 +989,7 @@
 .page-db__relation {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--db-chip-gap);
   align-items: center;
 }
 .page-db__chip-x {
