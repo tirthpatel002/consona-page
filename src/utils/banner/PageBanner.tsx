@@ -282,7 +282,7 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             style={ink ? { color: ink } : undefined}
             onClick={(event) => setPickerAnchor(event.currentTarget.getBoundingClientRect())}
           >
-            {banner ? 'Change banner' : 'Add banner'}
+            {banner ? 'Change cover' : 'Add cover'}
           </button>
           {banner && (
             <button
@@ -321,7 +321,7 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             style={ink ? { color: ink } : undefined}
             onClick={(event) => setEmojiAnchor(event.currentTarget.getBoundingClientRect())}
           >
-            Add emoji
+            {emoji ? 'Change icon' : 'Add icon'}
           </button>
         </div>
       </div>
