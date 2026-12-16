@@ -258,7 +258,7 @@ function Card({
           </div>
           {/* Outside the clamped area: the count has to stay visible even though the fields it counts do not. */}
           {clipped.length ? (
-            <span className="page-db__card-rest">{`+${String(clipped.length)} more`}</span>
+            <span className="page-db__card-rest" title={clipped.join(', ')}>{`+${String(clipped.length)} more`}</span>
           ) : null}
         </div>
       ) : null}
