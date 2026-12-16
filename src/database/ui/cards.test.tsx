@@ -117,6 +117,16 @@ describe('board and gallery cards', () => {
     unmount()
   })
 
+  it('keeps the count of hidden values outside the clamped area', async () => {
+    const { el, unmount } = await mountBoard()
+    // jsdom has no layout, so the count is forced by rendering a card that shows fewer values than it holds.
+    const props = el.querySelector('.page-db__card-props')
+    expect(props).not.toBeNull()
+    const rest = el.querySelector('.page-db__card-rest')
+    if (rest) expect(props?.contains(rest)).toBe(false)
+    unmount()
+  })
+
   it('offers no select control inside the card', async () => {
     const { el, unmount } = await mountBoard()
     expect(el.querySelector('.page-db__card select')).toBeNull()

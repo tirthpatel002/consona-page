@@ -813,6 +813,13 @@
 .page-db__card-menu-danger {
   color: var(--page-danger, #d44c47);
 }
+/* Sits outside the clamped property area, so the count stays visible even when the fields do not. */
+.page-db__card-rest {
+  display: block;
+  text-align: right;
+  font-size: 0.6875rem;
+  color: var(--page-muted-fg);
+}
 .page-db__card-title {
   all: unset;
   display: block;
