@@ -271,10 +271,24 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
       <div className="app-banner__content">
         <div className="app-banner__identity">
           {icon && <img className="app-banner__icon" src={icon} alt="" />}
-          <h1 style={ink ? { color: ink } : undefined}>
-            {emoji && <span className="app-banner__emoji">{emoji}</span>}
-            {truncateTitle(title)}
-          </h1>
+          {showBanner ? (
+            <h1 style={ink ? { color: ink } : undefined}>
+              {emoji && <span className="app-banner__emoji">{emoji}</span>}
+              {truncateTitle(title)}
+            </h1>
+          ) : (
+            // Collapsed chrome carries where you are, not the page's name again: the heading below is the one title.
+            <nav className="app-banner__crumbs" aria-label="Breadcrumb">
+              <span className="app-banner__crumb">Pages</span>
+              <span className="app-banner__crumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="app-banner__crumb app-banner__crumb--current" aria-current="page" title={title}>
+                {emoji && <span className="app-banner__emoji">{emoji}</span>}
+                {title}
+              </span>
+            </nav>
+          )}
         </div>
         <div className="app-banner__actions">
           <button

@@ -84,6 +84,66 @@
   background-size: 160px 160px;
 }
 
+/* Collapsed chrome: cover and icon controls sit as ghosts above the breadcrumbs and appear on hover over the bar,
+   so they never take the corner of the page and never move anything when they show. */
+.app-banner:not(.is-open) .app-banner__content {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1px;
+}
+.app-banner:not(.is-open) .app-banner__actions {
+  order: -1;
+  justify-content: flex-start;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.app-banner:not(.is-open):hover .app-banner__actions,
+.app-banner:not(.is-open):focus-within .app-banner__actions {
+  opacity: 1;
+}
+.app-banner:not(.is-open) .app-banner__actions button {
+  border: 0;
+  background: none;
+  color: var(--page-muted-fg);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  padding: 1px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.app-banner:not(.is-open) .app-banner__actions button:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+.app-banner__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--page-muted-fg);
+}
+.app-banner__crumb-sep {
+  opacity: 0.6;
+}
+.app-banner__crumb--current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--page-fg);
+  font-weight: 600;
+}
+.app-banner:not(.is-open) .app-banner__identity {
+  padding: 0;
+  gap: 8px;
+}
+
 .app-banner.is-open .app-banner__content {
   flex-direction: column;
   justify-content: center;

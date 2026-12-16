@@ -21,11 +21,11 @@ export function startServer(port = 5199) {
   })
 }
 
-export async function launch() {
+export async function launch(extraArgs = []) {
   return puppeteer.launch({
     executablePath: CHROME,
     headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--window-size=1280,900'],
+    args: ['--no-sandbox', '--disable-gpu', '--window-size=1280,900', ...extraArgs],
     defaultViewport: { width: 1280, height: 900 },
   })
 }

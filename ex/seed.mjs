@@ -3,7 +3,10 @@ import { pageDoc, DATABASE_ID, PAGE_TITLE } from './content.mjs'
 
 const SHOTS = '/downloads/examples'
 const server = await startServer(5231)
-const browser = await launch()
+const browser = await launch([
+  // Report a mouse: headless Chrome otherwise says there is no pointer, which turns on the sidebar's touch rule.
+  '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2',
+])
 const page = await browser.newPage()
 const pause = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 const log = (...a) => console.log(...a)
@@ -255,17 +258,49 @@ try {
     log('shot', name)
   }
   await shot('page-desktop-top')
+  // The page bar: breadcrumbs where the title used to be, and the cover and icon controls as ghosts above them.
+  await page.setViewport({ width: 1280, height: 900 })
+  await pause(300)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await pause(200)
+  const barBox = await page.evaluate(() => {
+    const banner = document.querySelector('.app-banner')
+    const crumbs = document.querySelector('.app-banner__crumbs')
+    const actions = document.querySelector('.app-banner__actions')
+    const r = banner?.getBoundingClientRect()
+    return {
+      bannerHeight: r ? Math.round(r.height * 10) / 10 : null,
+      crumbsText: (crumbs?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      headingsInBar: banner?.querySelectorAll('h1').length ?? null,
+      actionsOpacity: actions ? getComputedStyle(actions).opacity : null,
+      actions: [...(actions?.querySelectorAll('button') ?? [])].map((b) => (b.textContent ?? '').trim()),
+      point: crumbs
+        ? { x: Math.round(crumbs.getBoundingClientRect().x + 40), y: Math.round(crumbs.getBoundingClientRect().y + 8) }
+        : null,
+    }
+  })
+  log('page bar', JSON.stringify(barBox))
+  await page.mouse.move(900, 700)
+  await pause(200)
+  await shot('page-bar-breadcrumbs')
+  if (barBox.point) {
+    await page.mouse.move(barBox.point.x, barBox.point.y)
+    await pause(300)
+  }
+  log(
+    'page bar hover',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const actions = document.querySelector('.app-banner__actions')
+        return { actionsOpacity: actions ? getComputedStyle(actions).opacity : null }
+      }),
+    ),
+  )
+  await shot('page-bar-breadcrumbs-hover')
+
   // The sidebar: a short title, the real one and a title far too long for the column, all in one shot.
   // Headless Chrome reports no pointer, which turns on the touch rule that shows every row's actions at once.
   // Tell it there is a mouse, then hover one row, so the shot shows what a desktop actually shows.
-  const cdp = await page.createCDPSession()
-  await cdp.send('Emulation.setEmulatedMedia', {
-    features: [
-      { name: 'hover', value: 'hover' },
-      { name: 'any-hover', value: 'hover' },
-      { name: 'pointer', value: 'fine' },
-    ],
-  })
   await page.mouse.move(900, 700)
   await pause(200)
   const shortRow = await page.evaluate(() => {
