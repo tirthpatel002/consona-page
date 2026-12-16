@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { createPortal } from 'react-dom'
+import { Popover } from '../../editor/core'
 
 interface Choice {
   readonly value: string
@@ -62,9 +62,8 @@ export function Select({ value, onChange, children, disabled, className, title, 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const [box, setBox] = useState<{ left: number; top: number; width: number } | null>(null)
+  const [width, setWidth] = useState(180)
   const trigger = useRef<HTMLButtonElement>(null)
-  const card = useRef<HTMLDivElement>(null)
   const listId = useId()
   const showSearch = searchable ?? choices.length > 8
   const q = query.trim().toLowerCase()
@@ -77,15 +76,8 @@ export function Select({ value, onChange, children, disabled, className, title, 
     if (refocus) trigger.current?.focus()
   }
   const openMenu = () => {
-    const r = trigger.current?.getBoundingClientRect()
-    if (!r) return
-    const width = Math.max(r.width, 180)
-    const below = window.innerHeight - r.bottom
-    setBox({
-      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
-      top: below < 260 && r.top > below ? Math.max(8, r.top - Math.min(280, shown.length * 32 + 16) - 4) : r.bottom + 4,
-      width,
-    })
+    if (!trigger.current) return
+    setWidth(Math.max(trigger.current.getBoundingClientRect().width, 180))
     setActive(
       Math.max(
         0,
@@ -101,21 +93,12 @@ export function Select({ value, onChange, children, disabled, className, title, 
   }
 
   useEffect(() => {
-    if (!open) return
-    const down = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (trigger.current?.contains(t) || card.current?.contains(t)) return
-      setOpen(false)
-      setQuery('')
-    }
-    document.addEventListener('mousedown', down)
-    return () => {
-      document.removeEventListener('mousedown', down)
-    }
-  }, [open])
-  useEffect(() => {
-    if (open) card.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [open, active])
+    if (open)
+      document
+        .getElementById(listId)
+        ?.querySelector<HTMLElement>('[data-active="true"]')
+        ?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, active, listId])
 
   const onKeys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -174,14 +157,15 @@ export function Select({ value, onChange, children, disabled, className, title, 
           <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </button>
-      {open && box
-        ? createPortal(
-            <div
-              ref={card}
-              className="page-db__pop-card page-db__sel-card"
-              style={{ position: 'fixed', left: box.left, top: box.top, minWidth: box.width, zIndex: 60 }}
-            >
-              {showSearch ? (
+      {open ? (
+        <Popover
+          anchor={() => trigger.current?.getBoundingClientRect() ?? null}
+          onClose={() => close(false)}
+          label={rest['aria-label'] ?? 'Choose an option'}
+          className="page-db__pop-card page-db__sel-card"
+          style={{ minWidth: width }}
+        >
+          {showSearch ? (
                 <input
                   className="page-db__tagpop-search"
                   aria-label="Search options"
@@ -231,10 +215,8 @@ export function Select({ value, onChange, children, disabled, className, title, 
                   </button>
                 ))}
               </div>
-            </div>,
-            document.body,
-          )
-        : null}
+        </Popover>
+      ) : null}
     </>
   )
 }

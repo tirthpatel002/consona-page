@@ -1,5 +1,5 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
-import { createPortal } from 'react-dom'
+import { Popover } from '../../editor/core'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
@@ -310,7 +310,6 @@ function RowActions({
   readonly onDelete: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null)
   const button = useRef<HTMLButtonElement | null>(null)
   return (
     <span className="page-db__row-actions">
@@ -322,27 +321,21 @@ function RowActions({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
-          // Fixed to the button: the table's scroll box clips anything drawn inside a row.
-          const box = button.current?.getBoundingClientRect()
-          if (box) {
-            const width = 224
-            setAt({
-              top: Math.min(box.bottom + 4, Math.max(8, window.innerHeight - 320)),
-              left: Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8)),
-            })
-          }
           setOpen((was) => !was)
         }}
       >
         <MoreHorizontal size={14} aria-hidden="true" />
       </button>
-      {open
-        ? createPortal(
-            <span
-              className="page-db__card-menu page-db__row-menu"
-              role="menu"
-              style={at ? { position: 'fixed', top: at.top, left: at.left, right: 'auto' } : undefined}
-            >
+      {open ? (
+        <Popover
+          anchor={() => button.current?.getBoundingClientRect() ?? null}
+          onClose={() => {
+            setOpen(false)
+          }}
+          label={`Actions for ${label}`}
+          className="page-db__card-menu page-db__row-menu"
+          role="menu"
+        >
           {locked || !onIcon ? null : (
             <RowIconMenuItem
               icon={icon}
@@ -387,10 +380,8 @@ function RowActions({
               Delete
             </button>
           )}
-            </span>,
-            document.body,
-          )
-        : null}
+        </Popover>
+      ) : null}
     </span>
   )
 }

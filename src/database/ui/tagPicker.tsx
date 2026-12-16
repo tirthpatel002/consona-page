@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Popover } from '../../editor/core'
 import type { Color, Property, SelectOption } from '../types'
 
 const TAG_COLORS: readonly Color[] = ['blue', 'green', 'orange', 'purple', 'pink', 'yellow', 'red', 'brown', 'gray']
@@ -65,32 +65,9 @@ export function TagPicker({
   }
   const current = options.find((o) => o.id === selected[0])
   const root = useRef<HTMLSpanElement>(null)
-  const card = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState<{ left: number; top: number } | null>(null)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (root.current?.contains(t) || card.current?.contains(t)) return
-      close()
-    }
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      close()
-    }
-    document.addEventListener('mousedown', down)
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('mousedown', down)
-      document.removeEventListener('keydown', key)
-    }
-  }, [open])
   const toggle = () => {
-    if (open) return close()
-    const r = root.current?.getBoundingClientRect()
-    if (r) setBox({ left: Math.max(8, Math.min(r.left, window.innerWidth - 248)), top: r.bottom + 4 })
-    setOpen(true)
+    if (open) close()
+    else setOpen(true)
   }
   return (
     <span className="page-db__tagpicker" ref={root}>
@@ -109,15 +86,13 @@ export function TagPicker({
           )}
         </button>
       )}
-      {open && box
-        ? createPortal(
-            <div
-              ref={card}
-              className="page-db__pop-card page-db__tagpop"
-              role="dialog"
-              aria-label={`${property.name} options`}
-              style={{ position: 'fixed', left: box.left, top: box.top, zIndex: 60 }}
-            >
+      {open ? (
+        <Popover
+          anchor={() => root.current?.getBoundingClientRect() ?? null}
+          onClose={close}
+          label={`${property.name} options`}
+          className="page-db__pop-card page-db__tagpop"
+        >
               <input
                 className="page-db__tagpop-search"
                 aria-label={`Add ${property.name} tag`}
@@ -181,10 +156,8 @@ export function TagPicker({
                   </button>
                 ) : null}
               </div>
-            </div>,
-            document.body,
-          )
-        : null}
+        </Popover>
+      ) : null}
     </span>
   )
 }

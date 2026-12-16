@@ -65,7 +65,7 @@ describe('timeline controls', () => {
     expect(
       [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.replace(/[^A-Za-z]/g, '')),
     ).toEqual(['Fittodates', 'Days', 'Weeks', 'Months', 'Quarters', 'Years'])
-    act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+    act(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
     await settle()
     expect(q(el, '.page-db__timeline')?.getAttribute('data-zoom')).toBe('week')
     await pickZoom(el, 'Quarters')

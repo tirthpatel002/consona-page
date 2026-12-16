@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Popover } from '../../editor/core'
 import { parseTypedDate } from './dateParse'
 
 const MONTHS = [
@@ -64,26 +64,14 @@ export function DateInput({ value, onChange, withTime, disabled, placeholder, cl
   const base = parsed.date || todayIso()
   const [year, setYear] = useState(() => Number(base.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(base.slice(5, 7)) - 1)
-  const [box, setBox] = useState<{ left: number; top: number } | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const card = useRef<HTMLDivElement>(null)
   const gridId = useId()
 
   const openCard = () => {
-    const r = trigger.current?.getBoundingClientRect()
-    if (!r) return
+    if (!trigger.current) return
     const shown = parts(value).date || todayIso()
     setYear(Number(shown.slice(0, 4)))
     setMonth(Number(shown.slice(5, 7)) - 1)
-    const height = withTime ? 320 : 288
-    const below = window.innerHeight - r.bottom
-    setBox({
-      left: Math.max(8, Math.min(r.left, window.innerWidth - 252)),
-      top: Math.max(
-        8,
-        Math.min(below < height && r.top > below ? r.top - height - 4 : r.bottom + 4, window.innerHeight - height - 8),
-      ),
-    })
     setOpen(true)
   }
   const close = (refocus: boolean) => {
@@ -99,27 +87,6 @@ export function DateInput({ value, onChange, withTime, disabled, placeholder, cl
     setMonth(((m % 12) + 12) % 12)
     setYear(year + Math.floor(m / 12))
   }
-
-  useEffect(() => {
-    if (!open) return
-    const down = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (trigger.current?.contains(t) || card.current?.contains(t)) return
-      setOpen(false)
-    }
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      e.preventDefault()
-      close(true)
-    }
-    document.addEventListener('mousedown', down)
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('mousedown', down)
-      document.removeEventListener('keydown', key)
-    }
-  }, [open])
 
   // Monday-first grid: blanks before the 1st, then the days of the month.
   const first = new Date(year, month, 1)
@@ -146,16 +113,14 @@ export function DateInput({ value, onChange, withTime, disabled, placeholder, cl
       >
         {label(value, Boolean(withTime)) || <span className="page-db__sel-empty">{placeholder ?? 'Pick a date'}</span>}
       </button>
-      {open && box
-        ? createPortal(
-            <div
-              ref={card}
-              id={gridId}
-              role="dialog"
-              aria-label={rest['aria-label']}
-              className="page-db__pop-card page-db__datepop"
-              style={{ position: 'fixed', left: box.left, top: box.top }}
-            >
+      {open ? (
+        <Popover
+          anchor={() => trigger.current?.getBoundingClientRect() ?? null}
+          onClose={() => close(true)}
+          label={rest['aria-label'] ?? 'Pick a date'}
+          className="page-db__pop-card page-db__datepop"
+          id={gridId}
+        >
               <input
                 className="page-db__input page-db__datepop-type"
                 aria-label="Type a date"
@@ -244,10 +209,8 @@ export function DateInput({ value, onChange, withTime, disabled, placeholder, cl
                   Clear
                 </button>
               </div>
-            </div>,
-            document.body,
-          )
-        : null}
+        </Popover>
+      ) : null}
     </>
   )
 }
