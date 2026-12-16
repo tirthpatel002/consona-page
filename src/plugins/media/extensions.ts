@@ -14,6 +14,7 @@ import {
   isSafeMediaSrc,
   type MediaKind,
 } from './sources'
+import { proxyImage } from './linkPreviewClient'
 
 /** Frame shape that requires a rebuild (would remount audio/video if replaced casually). */
 const frameKey = (node: ProseMirrorNode) => {
@@ -147,8 +148,19 @@ export const Media = Node.create({
       const mark = (event: Event, broken: boolean) => {
         const target = event.target
         if (!(target instanceof Element) || !target.matches('img, video, audio')) return
-        // A bookmarked page's icon is decoration, not the block's media: its failure is not the block's.
-        if (target.closest('.page-media__bookmark-icon')) return
+        // A bookmarked page's icon is decoration, not the block's media: if the proxied icon fails,
+        // the picture is removed and the placeholder element left behind shows instead.
+        if (target instanceof Element && target.closest('.page-media__bookmark-icon')) {
+          // An interrupted load is not a failure: only a picture that is finished and still empty is
+          // removed, and then the placeholder element takes its place.
+          if (broken) {
+            const picture = target as HTMLImageElement
+            window.setTimeout(() => {
+              if (picture.isConnected && picture.complete && picture.naturalWidth === 0) picture.remove()
+            }, 500)
+          }
+          return
+        }
         const frame = target.closest('.page-media__frame')
         if (broken) frame?.setAttribute('data-broken', '')
         else frame?.removeAttribute('data-broken')
@@ -324,21 +336,21 @@ export const Media = Node.create({
       frame = [
         'a',
         { class: 'page-media__bookmark', href: src, target: '_blank', rel: 'noopener noreferrer', title: src },
+        ['span', { class: 'page-media__bookmark-icon page-media__bookmark-icon--none' }],
         ...(icon
           ? [
               [
                 'img',
                 {
                   class: 'page-media__bookmark-icon',
-                  src: icon,
+                  src: proxyImage(icon),
                   alt: '',
-                  loading: 'lazy',
                   decoding: 'async',
                   referrerpolicy: 'no-referrer',
                 },
               ],
             ]
-          : [['span', { class: 'page-media__bookmark-icon page-media__bookmark-icon--none' }]]),
+          : []),
         [
           'span',
           { class: 'page-media__bookmark-text' },

@@ -13,6 +13,14 @@ export interface LinkPreviewData {
 
 export const LINK_PREVIEW_ROUTE = '/api/link-preview'
 
+/** Icons and images come through the same guarded route, so the browser never reaches the site itself. */
+export const LINK_PREVIEW_IMAGE_ROUTE = '/api/link-preview/image'
+
+export function proxyImage(url: string, route: string = LINK_PREVIEW_IMAGE_ROUTE): string {
+  if (!url) return ''
+  return `${route}?url=${encodeURIComponent(url)}`
+}
+
 export interface PreviewAnswer {
   readonly ok: boolean
   readonly url: string

@@ -873,3 +873,13 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+/* The placeholder shows only when there is no icon picture left to show: the proxied image is removed
+   when it fails, so the card falls back to a neutral block rather than a torn-image marker. */
+.tiptap .page-media__bookmark-icon--none {
+  display: none;
+  background: var(--page-muted);
+}
+.tiptap .page-media__bookmark:not(:has(img.page-media__bookmark-icon)) .page-media__bookmark-icon--none {
+  display: block;
+}

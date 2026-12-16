@@ -294,6 +294,8 @@ function attachResize(view: EditorView, editor: Editor) {
     // A bar above a video would cover its player chrome; audio keeps the bar below its custom player.
     const kind = slot.closest<HTMLElement>('.page-media')?.dataset.kind
     if (kind === 'video' || kind === 'embed') slot.dataset.placement = 'inside'
+    // A bookmark card is only a few lines tall: a bar above it would cover the card above or its own text.
+    else if (kind === 'bookmark') slot.dataset.placement = 'below'
     else if (kind === 'audio' || rect.top < Math.max(toolbarBottom, 0) + 4) slot.dataset.placement = 'below'
     rect = slot.getBoundingClientRect()
     const left = host.left
