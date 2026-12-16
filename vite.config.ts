@@ -1,13 +1,15 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { analyze } from './scripts/analyze-plugin.ts'
+import { linkPreviewPlugin } from './server/linkPreview/node.ts'
 
 // Build-analysis switches (see README "Bundle size"):
 //   ANALYZE=<file.json>   write per-module rendered sizes
 //   SOURCEMAP=1           emit source maps (for source-map-explorer)
 
 export default defineConfig({
-  plugins: [react(), ...(process.env.ANALYZE ? [analyze(process.env.ANALYZE)] : [])],
+  // The bookmark card asks the server for a page's preview; in dev the same route is served here.
+  plugins: [react(), linkPreviewPlugin(), ...(process.env.ANALYZE ? [analyze(process.env.ANALYZE)] : [])],
   server: {
     port: 5173,
     strictPort: false,

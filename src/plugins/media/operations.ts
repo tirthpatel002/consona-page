@@ -28,6 +28,10 @@ function changeAttrs(state: EditorState, tr: Transaction, pos: number, attrs: Re
 export interface MediaExtras {
   readonly alt?: string
   readonly name?: string
+  /** Bookmark card details read by the server; absent means the card shows the domain alone. */
+  readonly description?: string
+  readonly icon?: string
+  readonly image?: string
   readonly size?: number | null
   readonly showCaption?: boolean
   readonly link?: string

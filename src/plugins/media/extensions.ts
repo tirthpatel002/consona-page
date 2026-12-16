@@ -100,6 +100,10 @@ export const Media = Node.create({
         return isBlobRef(ref) && asKind(el.getAttribute('data-kind')) !== 'embed' ? ref : ''
       }),
       name: attr('name', '', (el) => asText(el.getAttribute('data-name'), 200)),
+      // What the server read from a bookmarked page; empty means the card shows the domain alone.
+      description: attr('description', '', (el) => asText(el.getAttribute('data-description'), 300)),
+      icon: attr('icon', '', (el) => asText(el.getAttribute('data-icon'), 500)),
+      image: attr('image', '', (el) => asText(el.getAttribute('data-image'), 500)),
       size: attr('size', null, (el) => asSize(num(el, 'data-size'))),
     }
   },
@@ -143,6 +147,8 @@ export const Media = Node.create({
       const mark = (event: Event, broken: boolean) => {
         const target = event.target
         if (!(target instanceof Element) || !target.matches('img, video, audio')) return
+        // A bookmarked page's icon is decoration, not the block's media: its failure is not the block's.
+        if (target.closest('.page-media__bookmark-icon')) return
         const frame = target.closest('.page-media__frame')
         if (broken) frame?.setAttribute('data-broken', '')
         else frame?.removeAttribute('data-broken')
@@ -150,7 +156,9 @@ export const Media = Node.create({
       dom.addEventListener('error', (event) => mark(event, true), true)
       // Listeners on the element itself too (a source that fails before the frame is attached, or is already known bad).
       const watch = () => {
-        for (const el of (dom as HTMLElement).querySelectorAll<HTMLImageElement>('img, video, audio')) {
+        for (const el of (dom as HTMLElement).querySelectorAll<HTMLImageElement>(
+          '.page-media__frame img:not(.page-media__bookmark-icon), .page-media__frame video, .page-media__frame audio',
+        )) {
           const frame = el.closest('.page-media__frame')
           el.addEventListener('error', () => frame?.setAttribute('data-broken', ''), { once: true })
           if (
@@ -277,6 +285,9 @@ export const Media = Node.create({
     const alt = asText(node.attrs.alt, 300)
     const link = isSafeLink(node.attrs.link) ? node.attrs.link.trim() : ''
     const name = asText(node.attrs.name, 200)
+    const description = asText(node.attrs.description, 300)
+    const icon = asText(node.attrs.icon, 500)
+    const image = asText(node.attrs.image, 500)
     const size = asSize(node.attrs.size)
     const shape = asShape(node.attrs.shape)
     const zoom = asZoom(node.attrs.zoom)
@@ -313,8 +324,29 @@ export const Media = Node.create({
       frame = [
         'a',
         { class: 'page-media__bookmark', href: src, target: '_blank', rel: 'noopener noreferrer', title: src },
-        ['span', { class: 'page-media__bookmark-title' }, name || host],
-        ['span', { class: 'page-media__bookmark-url' }, src.replace(/^https?:\/\//i, '').slice(0, 80)],
+        ...(icon
+          ? [
+              [
+                'img',
+                {
+                  class: 'page-media__bookmark-icon',
+                  src: icon,
+                  alt: '',
+                  loading: 'lazy',
+                  decoding: 'async',
+                  referrerpolicy: 'no-referrer',
+                },
+              ],
+            ]
+          : [['span', { class: 'page-media__bookmark-icon page-media__bookmark-icon--none' }]]),
+        [
+          'span',
+          { class: 'page-media__bookmark-text' },
+          ['span', { class: 'page-media__bookmark-title' }, name || host],
+          description
+            ? ['span', { class: 'page-media__bookmark-desc' }, description]
+            : ['span', { class: 'page-media__bookmark-url' }, src.replace(/^https?:\/\//i, '').slice(0, 80)],
+        ],
       ]
     } else if (kind === 'file') {
       frame = [
@@ -376,6 +408,9 @@ export const Media = Node.create({
     if (kind === 'embed') attrs['data-src'] = src
     if (kind === 'embed') attrs['data-original'] = embedOriginal(src)
     if (name) attrs['data-name'] = name
+    if (description) attrs['data-description'] = description
+    if (icon) attrs['data-icon'] = icon
+    if (image) attrs['data-image'] = image
     if (isBlobRef(node.attrs.blob) && !['embed', 'bookmark'].includes(kind)) attrs['data-blob'] = node.attrs.blob
     if (typeof node.attrs.commentThread === 'string' && node.attrs.commentThread) {
       attrs['data-comment-thread'] = node.attrs.commentThread

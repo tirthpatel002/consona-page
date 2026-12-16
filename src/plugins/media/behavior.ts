@@ -306,7 +306,9 @@ function attachResize(view: EditorView, editor: Editor) {
   }
   /** Marks pictures that failed to load so the block shows a notice rather than collapsing. */
   const markBroken = () => {
-    for (const img of view.dom.querySelectorAll<HTMLImageElement>('.page-media__frame img[src]')) {
+    for (const img of view.dom.querySelectorAll<HTMLImageElement>(
+      '.page-media__frame img[src]:not(.page-media__bookmark-icon)',
+    )) {
       const frame = img.closest('.page-media__frame')
       if (img.complete && img.naturalWidth === 0) frame?.setAttribute('data-broken', '')
       else if (img.complete) frame?.removeAttribute('data-broken')
