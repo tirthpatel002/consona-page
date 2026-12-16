@@ -10,10 +10,10 @@ const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)))
 
 /** Renders the block the way the node view would: validated props plus a render context. */
 function mount({
-  headings = [] as readonly { level: number; text: string }[],
+  headings = [] as readonly { level: number; text: string; id?: string }[],
   onDocChange,
 }: {
-  readonly headings?: readonly { level: number; text: string }[]
+  readonly headings?: readonly { level: number; text: string; id?: string }[]
   readonly onDocChange?: (listener: () => void) => () => void
 }) {
   const host = document.createElement('div')
@@ -109,5 +109,36 @@ describe('toc block', () => {
   it('has an empty props template and validates any extra keys away', () => {
     expect(tocBlock.type).toBe('toc')
     expect(tocBlock.validate({ extra: 'dropped' }).ok).toBe(true)
+  })
+})
+
+describe('toc entries are links to their heading', () => {
+  it('renders an anchor per heading and jumps to that block on click', async () => {
+    const heading = document.createElement('h2')
+    heading.setAttribute('data-block-id', 'blk_alpha')
+    const scrolled: string[] = []
+    heading.scrollIntoView = () => scrolled.push('blk_alpha')
+    document.body.appendChild(heading)
+    const { host, unmount } = mount({
+      headings: [
+        { level: 2, text: 'Alpha', id: 'blk_alpha' },
+        { level: 2, text: 'Beta', id: 'blk_beta' },
+      ],
+    })
+    await settle()
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('.page-toc__link')]
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#blk_alpha', '#blk_beta'])
+    expect(links[0].textContent).toBe('Alpha')
+    act(() => links[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+    expect(scrolled).toEqual(['blk_alpha'])
+    unmount()
+  })
+
+  it('leaves a heading without an id as plain text', async () => {
+    const { host, unmount } = mount({ headings: [{ level: 1, text: 'No id' }] })
+    await settle()
+    expect(host.querySelector('.page-toc__link')).toBeNull()
+    expect(host.querySelector('.page-toc__item')?.textContent).toBe('No id')
+    unmount()
   })
 })

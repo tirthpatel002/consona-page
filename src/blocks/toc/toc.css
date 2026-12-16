@@ -1,11 +1,24 @@
-.page-toc__list {
+.ProseMirror .page-toc__list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .page-toc__item {
-  padding: 0.15rem 0;
   color: var(--page-fg);
+}
+.ProseMirror .page-toc__link {
+  display: block;
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.page-toc__link:hover {
+  background: var(--page-hover-fill, rgba(0, 0, 0, 0.04));
+}
+.page-toc__link:focus-visible {
+  outline: 2px solid var(--page-accent, rgb(35, 131, 226));
+  outline-offset: 1px;
 }
 .page-toc__empty {
   margin: 0;

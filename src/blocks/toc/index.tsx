@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import * as z from 'zod/mini'
-import { blockPlugin, defineBlock, type DocHeading } from '../../editor/core'
+import { blockPlugin, defineBlock, isBlockId, type DocHeading } from '../../editor/core'
+import './toc.css'
 
 const tocSchema = z.object({})
 
@@ -16,7 +17,22 @@ function Toc({ headings }: { readonly headings: readonly DocHeading[] }) {
       <ul className="page-toc__list">
         {headings.map((h, i) => (
           <li key={i} className="page-toc__item" style={{ paddingLeft: `${String((h.level - min) * 1.25)}rem` }}>
-            {h.text || 'Untitled heading'}
+            {isBlockId(h.id) ? (
+              <a
+                className="page-toc__link"
+                href={`#${h.id}`}
+                onClick={(event) => {
+                  const target = document.querySelector(`[data-block-id="${h.id}"]`)
+                  if (!target) return
+                  event.preventDefault()
+                  target.scrollIntoView({ block: 'center' })
+                }}
+              >
+                {h.text || 'Untitled heading'}
+              </a>
+            ) : (
+              (h.text || 'Untitled heading')
+            )}
           </li>
         ))}
       </ul>

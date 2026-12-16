@@ -89,6 +89,8 @@ export interface BlockHost {
 export interface DocHeading {
   readonly level: number
   readonly text: string
+  /** The heading block's id, so an outline entry can link to it. */
+  readonly id?: string
 }
 
 export type BlockValidation =
