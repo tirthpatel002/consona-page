@@ -64,7 +64,7 @@ describe('timeline controls', () => {
     // The chosen option carries a tick, so compare the words only.
     expect(
       [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.replace(/[^A-Za-z]/g, '')),
-    ).toEqual(['Days', 'Weeks', 'Months', 'Quarters', 'Years'])
+    ).toEqual(['Fittodates', 'Days', 'Weeks', 'Months', 'Quarters', 'Years'])
     act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
     await settle()
     expect(q(el, '.page-db__timeline')?.getAttribute('data-zoom')).toBe('week')

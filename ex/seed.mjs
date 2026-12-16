@@ -43,7 +43,7 @@ const views = [
   view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
   view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
   view('v_time', 'Quarter timeline', 'timeline', {
-    options: { zoom: 'week', dateProperty: 'target', colourBy: 'status' },
+    options: { zoom: 'fit', dateProperty: 'target', colourBy: 'status' },
   }),
 ]
 const PROJECTS = [

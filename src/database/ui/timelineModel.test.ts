@@ -8,6 +8,7 @@ import {
   axisTicks,
   barColour,
   barsOf,
+  fitPx,
   dayOf,
   dependencyLinks,
   dragBar,
@@ -91,10 +92,20 @@ describe('timeline model', () => {
 })
 
 describe('timeline zoom and axis labels', () => {
-  it('offers five zoom levels, each with a wider span than the last', () => {
-    expect(ZOOMS.map((z) => z.label)).toEqual(['Days', 'Weeks', 'Months', 'Quarters', 'Years'])
-    const spans = ZOOMS.map((z) => PX_PER_DAY[z.id])
+  it('offers a fit level and five fixed ones, each wider than the last', () => {
+    expect(ZOOMS.map((z) => z.label)).toEqual(['Fit to dates', 'Days', 'Weeks', 'Months', 'Quarters', 'Years'])
+    const spans = ZOOMS.filter((z) => z.id !== 'fit').map((z) => PX_PER_DAY[z.id])
     expect(spans).toEqual([...spans].sort((a, b) => b - a))
+  })
+  it('fits the whole date range into the visible width', () => {
+    const from = dayOf('2027-01-08')
+    const to = dayOf('2027-04-19')
+    const px = fitPx(from, to, 700)
+    expect(px * (to - from + 1)).toBeLessThanOrEqual(700)
+    expect(px).toBeGreaterThan(0.35)
+    // A very narrow viewport still gets the 240px floor rather than an unreadable scale.
+    expect(fitPx(from, to, 100)).toBe(fitPx(from, to, 240))
+    expect(fitPx(from, dayOf('2027-01-09'), 900)).toBe(40)
   })
   it('reads a stored zoom and falls back to weeks for anything it does not know', () => {
     expect(zoomOf('quarter')).toBe('quarter')

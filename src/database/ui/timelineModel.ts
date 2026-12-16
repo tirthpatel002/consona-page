@@ -4,16 +4,24 @@ const DAY = 86_400_000
 export const dayOf = (iso: string): number => Math.floor(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / DAY)
 export const isoOfDay = (day: number): string => new Date(day * DAY).toISOString().slice(0, 10)
 
-export type Zoom = 'day' | 'week' | 'month' | 'quarter' | 'year'
+export type Zoom = 'fit' | 'day' | 'week' | 'month' | 'quarter' | 'year'
 /** Zoom levels in the order the picker shows them, with the label each one reads as. */
 export const ZOOMS: readonly { readonly id: Zoom; readonly label: string }[] = [
+  { id: 'fit', label: 'Fit to dates' },
   { id: 'day', label: 'Days' },
   { id: 'week', label: 'Weeks' },
   { id: 'month', label: 'Months' },
   { id: 'quarter', label: 'Quarters' },
   { id: 'year', label: 'Years' },
 ]
-export const PX_PER_DAY: Readonly<Record<Zoom, number>> = { day: 40, week: 16, month: 5, quarter: 2, year: 0.8 }
+export const PX_PER_DAY: Readonly<Record<Zoom, number>> = { fit: 8, day: 40, week: 16, month: 5, quarter: 2, year: 0.8 }
+
+/** Pixels per day that put the whole date range in the visible width, within readable bounds. */
+export function fitPx(from: number, to: number, viewportWidth: number): number {
+  const days = Math.max(1, to - from + 1)
+  const raw = (Math.max(viewportWidth, 240) - 16) / days
+  return Math.min(40, Math.max(0.35, raw))
+}
 
 /** Reads a stored zoom option, falling back to weeks for anything unrecognised. */
 export function zoomOf(value: unknown): Zoom {
@@ -116,6 +124,8 @@ export interface MonthBand {
   /** Days the month covers inside the axis. */
   readonly days: number
   readonly label: string
+  /** Just the month, for a band too narrow to hold the year. */
+  readonly short: string
 }
 
 /** One band per month the axis touches, so the scale reads as months even when the ticks are days. */
@@ -131,6 +141,7 @@ export function monthBands(from: number, to: number): MonthBand[] {
       at: start - from,
       days: end - start + 1,
       label: date.toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+      short: date.toLocaleString('en', { month: 'short', timeZone: 'UTC' }),
     })
   }
   return out
@@ -145,7 +156,7 @@ export interface AxisTick {
 }
 
 /** The step, in days, between ticks at each zoom: every day, every week, every month, every quarter. */
-const TICK_STEP: Readonly<Record<Zoom, number>> = { day: 1, week: 7, month: 0, quarter: 0, year: 0 }
+const TICK_STEP: Readonly<Record<Zoom, number>> = { fit: 0, day: 1, week: 7, month: 0, quarter: 0, year: 0 }
 
 /**
  * Ticks along the axis at the step the zoom calls for, labelled the way the step reads: day numbers at day and
@@ -176,7 +187,8 @@ export function axisTicks(from: number, to: number, pxPerDay: number, zoom: Zoom
     const date = new Date(d * DAY)
     if (d !== from && date.getUTCDate() !== 1) continue
     const month = date.getUTCMonth()
-    if (zoom === 'month') push(d, date.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), true)
+    if (zoom === 'month' || zoom === 'fit')
+      push(d, date.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), true)
     else if (month % 3 === 0) push(d, `Q${String(month / 3 + 1)}`, true)
   }
   return out

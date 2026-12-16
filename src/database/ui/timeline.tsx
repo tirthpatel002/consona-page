@@ -6,6 +6,7 @@ import {
   axisRange,
   axisTicks,
   barColour,
+  fitPx,
   monthBands,
   dependencyLinks,
   barsOf,
@@ -37,11 +38,13 @@ export function TimelineView(props: ViewBodyProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   // Hooks stay above the early return; these are safe to compute without a date property.
-  const px = PX_PER_DAY[zoom]
   const bars = dateProp ? barsOf(rows, dateProp.id) : []
   const today = dayOf(new Date(now).toISOString())
+  const { from, to } = axisRange(bars, today)
+  // Fit puts the whole date range in the visible width, so no row with dates is off-screen.
+  const px = zoom === 'fit' ? fitPx(from, to, viewWidth) : PX_PER_DAY[zoom]
   // Open on the first project rather than on the empty weeks before it.
-  const openAt = openingScrollLeft(axisRange(bars, today).from, bars, today, px, true)
+  const openAt = openingScrollLeft(from, bars, today, px, true)
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -58,7 +61,6 @@ export function TimelineView(props: ViewBodyProps) {
   }, [openAt])
 
   if (!dateProp) return <p className="page-db__muted">Add a date property to use the timeline.</p>
-  const { from, to } = axisRange(bars, today)
   const width = (to - from + 1) * px
   const byId = new Map(bars.map((b) => [b.id, b]))
   const name = (id: string) => String(rows.find((r) => r.id === id)?.values[title?.id ?? ''] ?? '') || 'Untitled'
@@ -195,7 +197,7 @@ export function TimelineView(props: ViewBodyProps) {
               <div className="page-db__tl-bands">
                 {bands.map((b) => (
                   <span key={b.at} className="page-db__tl-band" style={{ left: b.at * px, width: b.days * px }}>
-                    {b.days * px >= 44 ? b.label : null}
+                    {b.days * px >= 96 ? b.label : b.days * px >= 40 ? b.short : null}
                   </span>
                 ))}
               </div>
@@ -256,8 +258,9 @@ export function TimelineView(props: ViewBodyProps) {
               const live = drag?.id === b.id ? dragBar(b, drag.edge, drag.delta) : b
               const single = live.start === live.end
               const barWidth = single ? Math.max(px, 14) : (live.end - live.start + 1) * px
-              // A bar too narrow to hold its name shows the name beside it, where it stays readable.
-              const narrow = barWidth < 72
+              // A bar that cannot hold its whole name shows the name beside it rather than clipping it.
+              const nameWidth = name(b.id).length * 6.6 + 14
+              const narrow = barWidth < 72 || barWidth < nameWidth
               return (
                 <div key={b.id} className="page-db__tl-row" data-row={b.id}>
                   <div
@@ -316,10 +319,16 @@ export function TimelineView(props: ViewBodyProps) {
                       onPointerUp={finish}
                     />
                   </div>
-                  {narrow && !showNames ? (
+                  {narrow ? (
                     <span
-                      className="page-db__tl-label page-db__tl-label--out"
-                      style={{ left: (live.start - from) * px + barWidth + 6 }}
+                      className={`page-db__tl-label page-db__tl-label--out${
+                        (live.start - from) * px + barWidth + nameWidth > width ? ' is-left' : ''
+                      }`}
+                      style={
+                        (live.start - from) * px + barWidth + nameWidth > width
+                          ? { left: Math.max(0, (live.start - from) * px - nameWidth - 6) }
+                          : { left: (live.start - from) * px + barWidth + 6 }
+                      }
                     >
                       {name(b.id)}
                     </span>
