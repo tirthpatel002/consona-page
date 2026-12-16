@@ -49,15 +49,46 @@ describe('a row icon from the table', () => {
     unmount()
   })
 
-  it('offers emoji first and named glyphs as well', async () => {
+  it('finds an icon by name, and remembers the last one used', async () => {
     const { el, unmount } = await mountTable()
     act(() => el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
-    const grids = document.querySelectorAll('.page-db__icon-picker .page-db__icon-grid')
-    expect(grids.length).toBe(2)
-    const emoji = [...(grids[0]?.querySelectorAll('button') ?? [])].map((b) => b.textContent ?? '')
+    const search = document.querySelector<HTMLInputElement>('.page-db__icon-picker input[aria-label="Search icons"]')
+    expect(search).not.toBeNull()
+    act(() => {
+      if (!search) return
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(search, 'rocket')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await settle()
+    const hits = [...document.querySelectorAll<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')]
+    expect(hits.length).toBeGreaterThan(0)
+    expect(hits.every((b) => (b.getAttribute('aria-label') ?? '').toLowerCase().includes('rocket'))).toBe(true)
+    act(() => hits[0]?.click())
+    await settle()
+    // Reopen: the icon just chosen is offered under Recently used.
+    act(() => el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
+    await settle()
+    expect(document.querySelector('.page-db__icon-recent')?.textContent ?? '').toContain('Recently used')
+    unmount()
+  })
+
+  it('offers emoji by category, a search field, and the named glyphs as well', async () => {
+    const { el, unmount } = await mountTable()
+    act(() => el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
+    expect(document.querySelector('.page-db__icon-picker input[aria-label="Search icons"]')).not.toBeNull()
+    const cats = [...document.querySelectorAll('.page-db__icon-picker [role="tab"]')].map((b) => b.textContent ?? '')
+    expect(cats).toEqual(expect.arrayContaining(['Work', 'People', 'Nature', 'Symbols', 'Icons']))
+    const first = document.querySelectorAll('.page-db__icon-picker .page-db__icon-grid')[0]
+    const emoji = [...(first?.querySelectorAll('button') ?? [])].map((b) => b.textContent ?? '')
     expect(emoji.some((text) => /\p{Emoji}/u.test(text))).toBe(true)
-    const glyphs = grids[1]?.querySelectorAll('svg').length ?? 0
-    expect(glyphs).toBeGreaterThan(0)
+    // The named glyphs live under the Icons tab.
+    const iconsTab = [...document.querySelectorAll<HTMLButtonElement>('.page-db__icon-picker [role="tab"]')].find(
+      (b) => b.textContent === 'Icons',
+    )
+    act(() => iconsTab?.click())
+    await settle()
+    expect(document.querySelectorAll('.page-db__icon-picker .page-db__icon-grid svg').length).toBeGreaterThan(0)
     unmount()
   })
 })

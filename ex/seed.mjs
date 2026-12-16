@@ -322,6 +322,25 @@ try {
       row?.querySelector('.page-db__row-menu-btn')?.click()
     })
     await pause(500)
+    // Seed a couple of recently used icons so the picker's memory is visible in the shot.
+    await page.evaluate(() => {
+      const search = document.querySelector('.page-db__icon-picker input[aria-label="Search icons"]')
+      if (search) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        setter?.call(search, 'rocket')
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    })
+    await pause(300)
+    await page.evaluate(() => {
+      document.querySelector('.page-db__icon-picker .page-db__icon-grid button')?.click()
+    })
+    await pause(400)
+    await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.page-db__row')]
+      rows[0]?.querySelector('.page-db__row-menu-btn')?.click()
+    })
+    await pause(500)
     // Say out loud where the menu landed, so a clipped menu cannot pass as a good shot.
     log(
       'row menu box',
