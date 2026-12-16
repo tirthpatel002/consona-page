@@ -13,6 +13,12 @@ export interface SlashExtensionOptions {
 
 const slashPluginKey = new PluginKey('slashMenu')
 
+/**
+ * How the "/" menu is triggered. A query may hold spaces ("table of contents", "2 columns"), so the trigger
+ * keeps them instead of closing the menu the moment one is typed.
+ */
+export const slashTrigger = { char: '/', allowSpaces: true } as const
+
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     slashMenu: {
@@ -113,7 +119,8 @@ export function createSlashExtension(options: SlashExtensionOptions) {
         Suggestion<SlashItem, SlashItem>({
           editor: this.editor,
           pluginKey: slashPluginKey,
-          char: '/',
+          char: slashTrigger.char,
+          allowSpaces: slashTrigger.allowSpaces,
           allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name !== 'codeBlock',
           items: ({ query }) => filterSlashItems(items, query),
           command: ({ editor, range, props: item }) => {
