@@ -1,0 +1,137 @@
+/* An embed fills its own width and keeps 16:9, so it never sets the page's height by accident. */
+.page-embed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+}
+.page-embed__frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 70vh;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--page-hover-fill);
+}
+.page-embed__iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.page-embed__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+.page-embed__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 20px;
+  color: var(--page-muted-fg);
+  font-size: 12px;
+  text-decoration: none;
+}
+.page-embed__link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-embed__link:hover {
+  color: var(--page-fg);
+  text-decoration: underline;
+}
+/* Remove is a hover or focus control: the bar reads as the embed's address, not as a toolbar. */
+.page-embed__remove {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--page-muted-fg);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+}
+/* A pointer over the framed page belongs to that page, so the bar itself is the reliable
+   way in: hovering the bar, or focusing the control, reveals it. */
+.page-embed:hover .page-embed__remove,
+.page-embed__bar:hover .page-embed__remove,
+.page-embed:focus-within .page-embed__remove,
+.page-embed__remove:focus-visible {
+  opacity: 1;
+  visibility: visible;
+}
+.page-embed__remove:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+.page-embed__form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 32px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: 4px;
+}
+.page-embed__form:hover {
+  background: var(--page-hover-fill);
+}
+.page-embed__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--page-muted-fg);
+}
+.page-embed__input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.page-embed__input:focus-visible {
+  outline: 2px solid var(--page-accent, #2383e2);
+  outline-offset: 1px;
+}
+.page-embed__submit {
+  flex: none;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.page-embed__submit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.page-embed__error {
+  color: #d44c47;
+  font-size: 12px;
+}
