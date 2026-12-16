@@ -28,6 +28,23 @@ afterEach(() => {
 })
 
 describe('synced block', () => {
+  it('an empty shared body says what it is instead of showing a blank box', async () => {
+    const pages = createMemoryStore()
+    const one = mount(pages, 'empty1')
+    await settle()
+    expect(one.host.querySelector('.page-synced__hint')?.textContent).toContain('every copy updates')
+    expect(one.host.querySelector('.page-synced')?.getAttribute('data-empty')).toBe('true')
+    await act(async () => {
+      await pages.put(syncedKey('empty1'), {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'filled in' }] }],
+      })
+    })
+    await settle()
+    expect(one.host.querySelector('.page-synced__hint')).toBeNull()
+    one.unmount()
+  })
+
   it('two copies share one body: typing in one shows in the other', async () => {
     const pages = createMemoryStore()
     const a = mount(pages, 's1')

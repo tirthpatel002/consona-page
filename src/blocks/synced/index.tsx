@@ -31,6 +31,7 @@ function SyncedBody({
 }) {
   const [editor, setEditor] = useState<Editor | null>(null)
   const [failed, setFailed] = useState(false)
+  const [empty, setEmpty] = useState(true)
   const lastWrite = useRef(0)
   const selfWrites = useRef(0)
   useEffect(() => {
@@ -44,6 +45,7 @@ function SyncedBody({
           content: stored?.doc ?? { type: 'doc', content: [{ type: 'paragraph' }] },
           editable,
           onUpdate: ({ editor: e }) => {
+            setEmpty(e.isEmpty)
             selfWrites.current += 1
             void pages
               .put(syncedKey(syncId), e.getJSON() as JsonObject)
@@ -56,6 +58,7 @@ function SyncedBody({
               })
           },
         })
+        setEmpty(instance.isEmpty)
         setEditor(instance)
       },
       () => {
@@ -82,13 +85,19 @@ function SyncedBody({
         }
         lastWrite.current = stored.revision
         editor.commands.setContent(stored.doc, { emitUpdate: false })
+        setEmpty(editor.isEmpty)
       })
     })
   }, [pages, syncId, editor])
   if (failed) return <p className="page-synced__problem">This synced block could not be loaded.</p>
   return (
-    <div className="page-synced" data-sync={syncId}>
+    <div className="page-synced" data-sync={syncId} data-empty={editor && empty ? 'true' : undefined}>
       {editor ? <EditorContent editor={editor} /> : <p className="page-synced__loading">Loading…</p>}
+      {editor && empty ? (
+        <span className="page-synced__hint" aria-hidden="true">
+          Shared block: type here and every copy updates
+        </span>
+      ) : null}
     </div>
   )
 }

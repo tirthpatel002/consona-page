@@ -57,13 +57,22 @@ describe('template button block', () => {
     unmount()
   })
 
-  it('renames the button on blur and rejects an empty label', async () => {
+  it('shows its label once, and edits it in place', async () => {
     const updateProps = vi.fn()
     const { host, unmount } = mount({ updateProps })
+    await settle()
+    // One name on screen: the button, with no second field repeating it.
+    expect(host.textContent?.match(/Add a section/g)).toHaveLength(1)
+    expect(host.querySelector('.page-tplbtn__label')).toBeNull()
+    const button = host.querySelector<HTMLButtonElement>('.page-tplbtn__button')
+    act(() => {
+      button?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
     await settle()
     const input = host.querySelector<HTMLInputElement>('.page-tplbtn__label')
     expect(input).not.toBeNull()
     if (!input) return
+    expect(host.querySelector('.page-tplbtn__button')).toBeNull()
     act(() => {
       input.value = '  Weekly review  '
       input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -72,13 +81,27 @@ describe('template button block', () => {
     await settle()
     expect(updateProps).toHaveBeenCalledTimes(1)
     expect(updateProps.mock.calls[0][0]).toMatchObject({ label: 'Weekly review' })
+    unmount()
+  })
+
+  it('rejects an empty label instead of renaming to nothing', async () => {
+    const updateProps = vi.fn()
+    const { host, unmount } = mount({ updateProps })
+    await settle()
+    const button = host.querySelector<HTMLButtonElement>('.page-tplbtn__button')
+    act(() => {
+      button?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    await settle()
+    const input = host.querySelector<HTMLInputElement>('.page-tplbtn__label')
+    if (!input) throw new Error('the label field should open for editing')
     act(() => {
       input.value = '   '
       input.dispatchEvent(new Event('input', { bubbles: true }))
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     })
     await settle()
-    expect(updateProps).toHaveBeenCalledTimes(1)
+    expect(updateProps).not.toHaveBeenCalled()
     unmount()
   })
 
