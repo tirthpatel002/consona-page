@@ -516,6 +516,28 @@ try {
     })
     await pause(700)
     log(
+      `toolbar ${tag}`,
+      JSON.stringify(
+        await page.evaluate(() => {
+          const bar = document.querySelector('.page-db__toolbar')
+          if (!bar) return null
+          const r = bar.getBoundingClientRect()
+          const rows = new Set([...bar.children].map((c) => Math.round(c.getBoundingClientRect().top)))
+          const newBtn = bar.querySelector('.page-db__new')
+          const nb = newBtn?.getBoundingClientRect()
+          return {
+            height: Math.round(r.height),
+            rows: rows.size,
+            newOnRight: nb ? Math.round(r.right - nb.right) : null,
+            moreVisible: (() => {
+              const m = bar.querySelector('.page-db__toolbar-more')
+              return m ? getComputedStyle(m).display !== 'none' : false
+            })(),
+          }
+        }),
+      ),
+    )
+    log(
       `tabs ${tag}`,
       JSON.stringify(
         await page.evaluate(() => {
@@ -535,6 +557,12 @@ try {
       ),
     )
     await shot(`view-tabs-${tag}`)
+    await page.evaluate(() => {
+      const bar = document.querySelector('.page-db__toolbar')
+      bar?.scrollIntoView({ block: 'center' })
+    })
+    await pause(300)
+    await shot(`view-toolbar-${tag}`)
   }
 
   // The view options with the card-property checkboxes, so the shot shows the control exists.

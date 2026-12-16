@@ -161,9 +161,26 @@
 .page-db__toolbar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  /* One row, always: what does not fit folds into the tools menu rather than dropping to a new line. */
+  flex-wrap: nowrap;
   gap: 0.25rem;
+  min-width: 0;
 }
+.page-db__toolbar > * {
+  flex: 0 0 auto;
+}
+.page-db__toolbar-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.page-db__new {
+  flex: 0 0 auto;
+}
+/* The tools menu is the narrow-width home for the search and the lock. */
+.page-db__toolbar-more {
+  display: none;
+}
+
 .page-db__toolbar .page-db__btn {
   border-color: transparent;
 }
@@ -2670,4 +2687,23 @@
 .page-db__emoji {
   font-size: 0.875rem;
   line-height: 1;
+}
+
+/* Narrow widths: labels go, then the search and the lock fold into the tools menu, so the row stays one line. */
+@media (max-width: 820px) {
+  .page-db__toolbar .page-db__tool-text {
+    display: none;
+  }
+  .page-db__toolbar .page-db__search {
+    width: 6rem;
+  }
+}
+@media (max-width: 620px) {
+  .page-db__toolbar .page-db__search-wrap,
+  .page-db__toolbar .page-db__lock {
+    display: none;
+  }
+  .page-db__toolbar .page-db__toolbar-more {
+    display: inline-flex;
+  }
 }

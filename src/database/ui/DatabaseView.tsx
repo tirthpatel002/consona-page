@@ -9,6 +9,7 @@ import {
   ListFilter,
   Lock,
   LockOpen,
+  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -98,6 +99,7 @@ function Loaded({
   const { state } = handle
   const [viewId, setViewId] = useState<string | null>(initialViewId ?? null)
   const [panel, setPanel] = useState<PanelName | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState<string | null>(null)
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false)
   const [addViewOpen, setAddViewOpen] = useState(false)
@@ -664,6 +666,50 @@ function Loaded({
         >
           {locked ? <Lock size={15} /> : <LockOpen size={15} />}
         </button>
+        {/* Narrow widths fold the search and the lock in here, so the row stays one line and New keeps its place. */}
+        <Popover
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          label="More tools"
+          align="end"
+          trigger={({ toggle }) => (
+            <button
+              type="button"
+              className="page-db__icon-btn page-db__toolbar-more"
+              aria-label="More tools"
+              aria-expanded={moreOpen}
+              title="More tools"
+              onClick={toggle}
+            >
+              <MoreHorizontal size={15} />
+            </button>
+          )}
+        >
+          <p className="page-db__pop-title">More tools</p>
+          <span className="page-db__search-wrap">
+            <Search size={14} aria-hidden="true" />
+            <input
+              className="page-db__search"
+              type="search"
+              aria-label="Search rows from the tools menu"
+              placeholder="Search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.currentTarget.value)
+              }}
+            />
+          </span>
+          <button
+            type="button"
+            className="page-db__btn"
+            onClick={() => {
+              edit([{ op: 'lock', locked: !locked }])
+              setMoreOpen(false)
+            }}
+          >
+            {locked ? 'Unlock this database' : 'Lock this database'}
+          </button>
+        </Popover>
         <div className="page-db__new">
           <button
             type="button"
