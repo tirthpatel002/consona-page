@@ -190,6 +190,13 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
           aria-label={label}
           defaultValue={typeof value === 'string' ? value : ''}
           disabled={disabled}
+          // A phone opens the keyboard the value calls for.
+          {...(property.type === 'url' ? { inputMode: 'url' as const } : {})}
+          {...(property.type === 'email' ? { inputMode: 'email' as const } : {})}
+          {...(property.type === 'phone' ? { inputMode: 'tel' as const } : {})}
+          {...(property.type === 'url' || property.type === 'email' || property.type === 'phone'
+            ? { autoComplete: 'off', spellCheck: false }
+            : {})}
           onKeyDown={commitOnEnter}
           onBlur={(e) => {
             if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
@@ -209,7 +216,14 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
           onBlur={(e) => {
             const raw = e.currentTarget.value.trim()
             if (raw === e.currentTarget.defaultValue) return
-            onCommit(raw === '' ? null : Number(raw))
+            if (raw === '') return onCommit(null)
+            // "1,200" is a number people type; "abc" is not a number at all and must not be stored.
+            const parsed = Number(raw.replace(/,/g, ''))
+            if (!Number.isFinite(parsed)) {
+              e.currentTarget.value = e.currentTarget.defaultValue
+              return
+            }
+            onCommit(parsed)
           }}
         />
       )
