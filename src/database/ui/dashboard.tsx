@@ -34,6 +34,7 @@ function ScrollBody({ children }: { readonly children: ReactNode }) {
     if (!el) return
     const check = () => setScrolls(el.scrollHeight > el.clientHeight + 1)
     check()
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(check)
     observer.observe(el)
     return () => observer.disconnect()

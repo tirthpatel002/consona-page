@@ -28,6 +28,7 @@ export function MapView(props: ViewBodyProps) {
     if (!el) return
     const measure = () => setSize({ w: Math.max(160, el.clientWidth), h: Math.max(160, el.clientHeight) })
     measure()
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
