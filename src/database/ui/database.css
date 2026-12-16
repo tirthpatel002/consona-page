@@ -709,6 +709,7 @@
   position: relative;
 }
 .page-db__card {
+  --card-check-slot: 1.25rem;
   border: var(--page-border-width) solid var(--page-border);
   border-radius: var(--page-r-atom);
   background: var(--page-bg, transparent);
@@ -731,23 +732,54 @@
   height: 7rem;
   object-fit: cover;
 }
+.page-db__card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+/* The select box belongs with the title, and only shows when the card is hovered or already chosen. */
+.page-db__card-check {
+  flex: 0 0 auto;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--page-accent, #2383e2);
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+.page-db__card:hover .page-db__card-check,
+.page-db__card-check:checked,
+.page-db__card-check:focus-visible {
+  opacity: 1;
+}
+.page-db__card.is-selected {
+  box-shadow: inset 0 0 0 2px var(--page-accent, #2383e2);
+}
+.page-db__card-more {
+  font-size: 0.75rem;
+  color: var(--page-muted-fg);
+}
 .page-db__card-title {
   all: unset;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
   cursor: pointer;
   font-weight: 500;
+  line-height: 1.3;
 }
 .page-db__card-props {
   display: flex;
+  margin-left: var(--card-check-slot, 1.25rem);
   flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
   font-size: 0.8125rem;
   color: var(--page-muted-fg);
+  min-width: 0;
 }
-.page-db__card-move {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  max-width: 100%;
-}
+
 .page-db__gallery {
   display: grid;
   gap: 0.75rem;
@@ -1765,21 +1797,7 @@
 .page-db__card-wrap:active {
   cursor: grabbing;
 }
-.page-db__card-move {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 24px;
-  height: 22px;
-  opacity: 0;
-  font-size: 11px;
-  transition: opacity 0.12s ease;
-}
-.page-db__card-wrap:hover .page-db__card-move,
-.page-db__card-move:focus {
-  opacity: 1;
-  width: auto;
-}
+
 .page-db__col-new {
   opacity: 0.55;
   text-align: left;

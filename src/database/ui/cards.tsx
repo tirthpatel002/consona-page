@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { Property, StoredRow } from '../types'
 import { CellDisplay } from './cells'
 import type { ViewBodyProps } from './views'
-import { Select } from './select'
 
 /** The value a card takes when it moves into a group, or `undefined` when the property cannot be set by moving. */
 export function valueForGroup(property: Property | undefined, key: string): { value: unknown } | null {
@@ -29,6 +28,9 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
   return null
 }
 
+/** How many properties a card shows before the rest become a count. Notion calls this the card preview. */
+export const CARD_PREVIEW = 3
+
 function Card({
   props,
   row,
@@ -39,15 +41,42 @@ function Card({
   readonly cover?: string | null
 }) {
   const title = props.columns.find((c) => c.property.type === 'title')
-  const extras = props.columns.filter((c) => c.visible && c.property.type !== 'title')
   const text = title ? String(row.values[title.property.id] ?? '') : ''
   const groupProp = props.view.group
     ? props.schema.properties.find((p) => p.id === props.view.group?.property)
     : undefined
   const movable = valueForGroup(groupProp, '') !== null && !props.locked
+  const chosen = typeof props.view.options['preview'] === 'number' ? props.view.options['preview'] : CARD_PREVIEW
+
+  // The properties a card previews: the first few that hold a value, in column order.
+  const previews: { id: string; name: string; node: React.ReactNode }[] = []
+  for (const c of props.columns) {
+    if (!c.visible || c.property.type === 'title' || c.property.type === 'files') continue
+    if (c.source?.type === 'relation') {
+      const ids = (props.stored?.get(row.id)?.values[c.source.id] as readonly string[] | undefined) ?? []
+      if (!ids.length) continue
+      previews.push({
+        id: c.property.id,
+        name: c.property.name,
+        node: <span className="page-db__muted">{ids.map((id) => props.titles?.get(id) ?? '').join(', ')}</span>,
+      })
+      continue
+    }
+    const raw = row.values[c.property.id]
+    if (raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)) continue
+    previews.push({
+      id: c.property.id,
+      name: c.property.name,
+      node: <CellDisplay property={c.property} row={row} />,
+    })
+  }
+  const shown = previews.slice(0, Math.max(0, chosen))
+  const hidden = previews.length - shown.length
+  const checked = props.selected.has(row.id)
+
   return (
     <article
-      className="page-db__card"
+      className={`page-db__card${checked ? ' is-selected' : ''}`}
       data-row={row.id}
       draggable={movable}
       onDragStart={(e) => {
@@ -56,35 +85,42 @@ function Card({
       }}
     >
       {cover ? <img className="page-db__card-cover" src={cover} alt="" loading="lazy" /> : null}
-      <button
-        type="button"
-        className="page-db__card-title"
-        onClick={() => {
-          props.onOpen(row.id)
-        }}
-      >
-        {text || 'Untitled'}
-      </button>
-      <div className="page-db__card-props">
-        {extras.map((c) => {
-          if (c.source?.type === 'relation') {
-            const ids = (props.stored?.get(row.id)?.values[c.source.id] as readonly string[] | undefined) ?? []
-            return ids.length ? (
-              <span key={c.property.id} className="page-db__muted" title={c.property.name}>
-                {ids.map((id) => props.titles?.get(id) ?? '').join(', ')}
-              </span>
-            ) : null
-          }
-          const raw = row.values[c.property.id]
-          if (raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)) return null
-          if (c.property.type === 'files') return null
-          return (
-            <span key={c.property.id} className="page-db__card-prop" title={c.property.name}>
-              <CellDisplay property={c.property} row={row} />
-            </span>
-          )
-        })}
+      <div className="page-db__card-head">
+        {props.locked ? null : (
+          <input
+            type="checkbox"
+            className="page-db__card-check"
+            aria-label={`Select ${text || 'Untitled'}`}
+            checked={checked}
+            onChange={(e) => {
+              props.onSelect(row.id, e.currentTarget.checked)
+            }}
+          />
+        )}
+        <button
+          type="button"
+          className="page-db__card-title"
+          onClick={() => {
+            props.onOpen(row.id)
+          }}
+        >
+          {text || 'Untitled'}
+        </button>
       </div>
+      {shown.length || hidden > 0 ? (
+        <div className="page-db__card-props">
+          {shown.map((p) => (
+            <span key={p.id} className="page-db__card-prop" title={p.name}>
+              {p.node}
+            </span>
+          ))}
+          {hidden > 0 ? (
+            <span className="page-db__card-more" title={previews.map((p) => p.name).join(', ')}>
+              {'\u2026'}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   )
 }
@@ -132,22 +168,6 @@ export function BoardView(props: ViewBodyProps) {
           {g.rows.map((r) => (
             <div key={r.id} className="page-db__card-wrap">
               <Card props={props} row={r} />
-              {settable && !locked ? (
-                <Select
-                  className="page-db__card-move"
-                  aria-label={`Move ${String(r.values[props.columns.find((c) => c.property.type === 'title')?.property.id ?? ''] ?? 'card')}`}
-                  value={g.key}
-                  onChange={(e) => {
-                    move(r.id, e.currentTarget.value)
-                  }}
-                >
-                  {groups.map((o) => (
-                    <option key={o.key} value={o.key}>
-                      {o.label || 'No value'}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
             </div>
           ))}
           {locked ? null : (

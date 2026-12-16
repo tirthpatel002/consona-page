@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDatabaseEngine } from '../engine'
+import { createMemoryDatabaseStore } from '../memoryStore'
+import { DatabaseView } from './DatabaseView'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)))
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+async function mountBoard() {
+  const store = createMemoryDatabaseStore()
+  const engine = createDatabaseEngine({ store })
+  await engine.createDatabase({ id: 'd1', title: 'Plan' })
+  try { await engine.edit('d1', {
+    steps: [
+      { op: 'addProperty', id: 'stage', name: 'Stage', type: 'select', config: { options: [{ id: 'doing', name: 'Doing', color: 'blue' }] } },
+      { op: 'addProperty', id: 'owner', name: 'Owner', type: 'text' },
+      { op: 'addProperty', id: 'area', name: 'Area', type: 'text' },
+      { op: 'addProperty', id: 'note', name: 'Note', type: 'text' },
+      { op: 'addView', id: 'v_board', layout: 'board', name: 'Board' },
+      {
+        op: 'updateView',
+        id: 'v_board',
+        changes: { group: { property: 'stage', hideEmpty: false, order: [], hidden: [] } },
+      },
+      {
+        op: 'addRow',
+        id: 'r1',
+        values: { title: 'Billing migration', stage: 'doing', owner: 'Priya', area: 'Discovery', note: 'x' },
+      },
+    ],
+  }) } catch (e) { console.log('EDITFAIL', String(e)) }
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<DatabaseView databaseId="d1" host={{ store, engine }} initialViewId="v_board" />))
+  await settle()
+  return { el, engine, unmount: () => act(() => root.unmount()) }
+}
+
+describe('board and gallery cards', () => {
+  it('puts the row checkbox before the title in the card head', async () => {
+    const { el, unmount } = await mountBoard()
+    const head = el.querySelector('.page-db__card-head')
+    expect(head).not.toBeNull()
+    const children = [...(head?.children ?? [])]
+    const check = children[0] as HTMLInputElement | undefined
+    const title = children[1] as HTMLElement | undefined
+    expect(check?.getAttribute('type')).toBe('checkbox')
+    expect(title?.className).toContain('page-db__card-title')
+    expect(title?.textContent).toBe('Billing migration')
+    unmount()
+  })
+
+  it('shows three previewed properties and counts the rest', async () => {
+    const { el, unmount } = await mountBoard()
+    const props = el.querySelector('.page-db__card-props')
+    const items = [...(props?.children ?? [])] as HTMLElement[]
+    const more = items.find((n) => n.className.includes('page-db__card-more'))
+    expect(items.filter((n) => !n.className.includes('page-db__card-more'))).toHaveLength(3)
+    expect(more?.textContent?.trim()).toBe('…')
+    expect(more?.getAttribute('title') ?? '').toContain('Note')
+    expect(props?.textContent ?? '').not.toContain('Note')
+    unmount()
+  })
+
+  it('offers no select control inside the card', async () => {
+    const { el, unmount } = await mountBoard()
+    expect(el.querySelector('.page-db__card select')).toBeNull()
+    expect(el.querySelector('.page-db__card-move')).toBeNull()
+    unmount()
+  })
+})
