@@ -126,7 +126,7 @@ export const Media = Node.create({
       let heldUrl = ''
       const showHeld = () => {
         if (!heldUrl) return
-        const media = (dom as HTMLElement).querySelector('img, video, audio')
+        const media = (dom as HTMLElement).querySelector('img:not(.page-media__bookmark-icon), video, audio')
         if (media && media.getAttribute('src') !== heldUrl) media.setAttribute('src', heldUrl)
       }
       const syncBlob = (node: typeof initial) => {
@@ -151,13 +151,20 @@ export const Media = Node.create({
         // A bookmarked page's icon is decoration, not the block's media: if the proxied icon fails,
         // the picture is removed and the placeholder element left behind shows instead.
         if (target instanceof Element && target.closest('.page-media__bookmark-icon')) {
-          // An interrupted load is not a failure: only a picture that is finished and still empty is
-          // removed, and then the placeholder element takes its place.
+          // A failed icon is hidden, never removed: the placeholder beside it takes its place, and the
+          // picture gets one more try, so a request cut short by a redraw does not lose the icon for good.
           if (broken) {
             const picture = target as HTMLImageElement
             window.setTimeout(() => {
-              if (picture.isConnected && picture.complete && picture.naturalWidth === 0) picture.remove()
-            }, 500)
+              if (!picture.isConnected || !picture.complete || picture.naturalWidth > 0) return
+              const src = picture.getAttribute('src') ?? ''
+              if (!picture.dataset.retried && src) {
+                picture.dataset.retried = '1'
+                picture.src = `${src}${src.includes('?') ? '&' : '?'}retry=1`
+                return
+              }
+              picture.dataset.failed = ''
+            }, 400)
           }
           return
         }
@@ -166,6 +173,16 @@ export const Media = Node.create({
         else frame?.removeAttribute('data-broken')
       }
       dom.addEventListener('error', (event) => mark(event, true), true)
+      dom.addEventListener(
+        'load',
+        (event) => {
+          const target = event.target
+          if (target instanceof HTMLImageElement && target.classList.contains('page-media__bookmark-icon')) {
+            delete target.dataset.failed
+          }
+        },
+        true,
+      )
       // Listeners on the element itself too (a source that fails before the frame is attached, or is already known bad).
       const watch = () => {
         for (const el of (dom as HTMLElement).querySelectorAll<HTMLImageElement>(
@@ -196,7 +213,7 @@ export const Media = Node.create({
       }
       const patchMedia = (next: typeof initial) => {
         const figure = dom as HTMLElement
-        const media = figure.querySelector('img, video, audio')
+        const media = figure.querySelector('img:not(.page-media__bookmark-icon), video, audio')
         const kind = asKind(next.attrs.kind)
         const src = isSafeMediaSrc(kind, next.attrs.src) ? String(next.attrs.src).trim() : ''
         // Blob-backed sources are applied by syncBlob; only patch explicit document src here.

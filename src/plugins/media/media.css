@@ -880,6 +880,9 @@
   display: none;
   background: var(--page-muted);
 }
-.tiptap .page-media__bookmark:not(:has(img.page-media__bookmark-icon)) .page-media__bookmark-icon--none {
+.tiptap .page-media__bookmark:not(:has(img.page-media__bookmark-icon:not([data-failed]))) .page-media__bookmark-icon--none {
   display: block;
+}
+.tiptap .page-media__bookmark img.page-media__bookmark-icon[data-failed] {
+  display: none;
 }
