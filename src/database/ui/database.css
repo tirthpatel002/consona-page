@@ -2215,6 +2215,12 @@
   border: 1px solid rgba(55, 53, 47, 0.2);
   border-radius: 6px;
 }
+/* The same focus treatment as the other inputs in the card, not the browser's black ring. */
+.page-db__tagpop-search:focus,
+.page-db__tagpop-search:focus-visible {
+  outline: none;
+  border-color: rgba(35, 131, 226, 0.5);
+}
 .page-db__tagpop-list {
   max-height: 240px;
   overflow: auto;
