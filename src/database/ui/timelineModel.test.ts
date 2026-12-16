@@ -6,6 +6,7 @@ import {
   ZOOMS,
   axisRange,
   axisTicks,
+  todayInWindow,
   barColour,
   barsOf,
   fitPx,
@@ -255,5 +256,22 @@ describe('timeline label placement', () => {
     ]
     const plan = planLabels(bars, nameOf, from, 3, 380, true)
     expect([...plan.values()].every((p) => p.where === 'none' || p.where === 'inside')).toBe(true)
+  })
+})
+
+describe('today inside the visible window', () => {
+  it('is inside when the marker sits within the scrolled slice', () => {
+    expect(todayInWindow(120, 0, 400)).toBe(true)
+    expect(todayInWindow(120, 100, 400)).toBe(true)
+  })
+
+  it('is outside before the slice starts and after it ends', () => {
+    expect(todayInWindow(-40, 0, 400)).toBe(false)
+    expect(todayInWindow(900, 0, 400)).toBe(false)
+  })
+
+  it('counts as inside before the width is known, as long as it is not behind the slice', () => {
+    expect(todayInWindow(10, 0, 0)).toBe(true)
+    expect(todayInWindow(-10, 0, 0)).toBe(false)
   })
 })

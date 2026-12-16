@@ -5,6 +5,7 @@ import {
   ZOOMS,
   axisRange,
   axisTicks,
+  todayInWindow,
   barColour,
   fitPx,
   planLabels,
@@ -90,6 +91,7 @@ export function TimelineView(props: ViewBodyProps) {
     return row ? barColour(schema, colourBy, row.values) : null
   }
   const todayLeft = (today - from) * px
+  const todayInView = todayInWindow(todayLeft, scrolled, viewWidth)
   const ticks = axisTicks(from, to, px, zoom)
   const bands = monthBands(from, to)
   // Where each name goes: inside its bar, beside it, or nowhere when it would collide or run off the grid.
@@ -239,7 +241,7 @@ export function TimelineView(props: ViewBodyProps) {
               />
             ))}
             <div className="page-db__tl-today" style={{ left: todayLeft }}>
-              <span className="page-db__tl-today-chip">Today</span>
+              {todayInView ? <span className="page-db__tl-today-chip">Today</span> : null}
             </div>
             {todayLeft < scrolled - 1 ? (
               <span className="page-db__tl-today-edge" style={{ left: scrolled + 4 }}>

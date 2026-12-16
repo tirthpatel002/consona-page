@@ -155,6 +155,15 @@ export interface AxisTick {
   readonly major: boolean
 }
 
+/**
+ * Whether today falls inside the visible slice of the axis. When it does not, only the arrow marker
+ * speaks for it: a pill clamped at the edge would show as a sliver behind that marker.
+ */
+export function todayInWindow(todayLeft: number, scrolled: number, viewWidth: number): boolean {
+  if (todayLeft < scrolled - 1) return false
+  return viewWidth === 0 || todayLeft <= scrolled + viewWidth + 1
+}
+
 /** The step, in days, between ticks at each zoom: every day, every week, every month, every quarter. */
 const TICK_STEP: Readonly<Record<Zoom, number>> = { fit: 0, day: 1, week: 7, month: 0, quarter: 0, year: 0 }
 
