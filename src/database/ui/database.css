@@ -1640,33 +1640,34 @@
   flex: 1;
   overflow: auto;
   padding: 0 8px;
-  /* A thin, always-visible bar so a fixed-height widget never hides that it scrolls. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--page-border) transparent;
+  /* A painted bar, not an overlay one: a still has to show that a widget scrolls. The
+     standard scrollbar properties are deliberately not set, because setting them makes
+     Chrome drop the ::-webkit-scrollbar rules below. */
 }
 .page-db__dash-body::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
+}
+.page-db__dash-body::-webkit-scrollbar-track {
+  background: transparent;
 }
 .page-db__dash-body::-webkit-scrollbar-thumb {
-  background: var(--page-border);
-  border-radius: 4px;
+  background: color-mix(in oklab, var(--page-muted-fg) 45%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 6px;
 }
-/* The fade only appears when there is more below, so an uncut widget stays clean. */
+.page-db__dash-body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--page-muted-fg) 70%, transparent);
+  background-clip: padding-box;
+}
+/* The fade has to eat into the content itself: a gradient to the page background is
+   invisible when the widget's own cards are that same background. */
 .page-db__dash-widget {
   position: relative;
 }
-.page-db__dash-widget:has(.page-db__dash-body[data-scrolls])::after {
-  content: '';
-  position: absolute;
-  left: 1px;
-  right: 9px;
-  bottom: 1px;
-  height: 24px;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--page-bg));
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
+.page-db__dash-body[data-scrolls] .page-db__dash-mask {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent 100%);
 }
 /* A widget's own view tabs and filter bar stay on one line: a wrapped bar looks broken in a card. */
 .page-db__dash-body .page-db__tabs,

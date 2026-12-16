@@ -40,7 +40,8 @@ function ScrollBody({ children }: { readonly children: ReactNode }) {
   }, [children])
   return (
     <div ref={ref} className="page-db__dash-body" data-scrolls={scrolls || undefined}>
-      {children}
+      {/* The fade lives on an inner wrapper so it never masks the scrollbar itself. */}
+      <div className="page-db__dash-mask">{children}</div>
     </div>
   )
 }
