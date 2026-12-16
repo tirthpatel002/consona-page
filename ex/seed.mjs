@@ -462,6 +462,48 @@ try {
   })
   await pause(200)
 
+  // The select cell: clicking it must open the option card in a real browser.
+  await page.setViewport({ width: 1280, height: 900 })
+  await page.evaluate(() => {
+    const db = document.querySelector('.page-db')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Monday review')
+    tab?.click()
+  })
+  await pause(700)
+  const stagePoint = await page.evaluate(() => {
+    const chip = document.querySelector('.page-db__td .page-db__tag-trigger .page-db__chip')
+    const r = chip?.getBoundingClientRect()
+    return r ? { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } : null
+  })
+  if (stagePoint) {
+    await page.mouse.move(stagePoint.x, stagePoint.y)
+    await page.mouse.click(stagePoint.x, stagePoint.y)
+  }
+  await pause(500)
+  log(
+    'select card',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const card = document.querySelector('.page-db__tagpop')
+        const trigger = document.querySelector('.page-db__tag-trigger')
+        return {
+          open: card !== null,
+          triggerExpanded: trigger?.getAttribute('aria-expanded'),
+          options: [...(card?.querySelectorAll('[role="option"]') ?? [])].length,
+          box: card
+            ? (() => {
+                const r = card.getBoundingClientRect()
+                return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }
+              })()
+            : null,
+        }
+      }),
+    ),
+  )
+  await shot('cell-select-card')
+  await page.keyboard.press('Escape')
+  await pause(300)
+
   // The remove control: absent from the static view, revealed on hover, and nothing moves between the two.
   const measureRow = async () =>
     page.evaluate(() => {
@@ -491,36 +533,6 @@ try {
   await pause(350)
   log('remove x hover', JSON.stringify(await measureRow()))
   await shot('remove-x-hover')
-  // A close-up of the corner, so the glyph is judged at its real pixels rather than in a thumbnail of a screenshot.
-  await page.evaluate(() => {
-    const db = document.querySelector('[data-database="db_hiring"]')
-    const slot = db?.querySelector('.page-db__file-slot')
-    slot?.scrollIntoView({ block: 'center' })
-  })
-  await pause(400)
-  const corner = await page.evaluate(() => {
-    const db = document.querySelector('[data-database="db_hiring"]')
-    const slot = db?.querySelector('.page-db__file-slot')
-    const r = slot?.getBoundingClientRect()
-    if (!r) return null
-    return {
-      x: Math.round(r.x - 4),
-      y: Math.round(r.y - 4),
-      width: 72,
-      height: 72,
-      cx: Math.round(r.x + r.width / 2),
-      cy: Math.round(r.y + r.height / 2),
-    }
-  })
-  if (corner) {
-    await page.mouse.move(corner.cx, corner.cy)
-    await pause(300)
-  }
-  if (corner) {
-    await page.screenshot({ path: '/downloads/examples/remove-x-corner.png', clip: corner })
-    log('corner shot', JSON.stringify(corner))
-  }
-
   // A Files cell holding a picture, a video and a document: same square for both kinds of media, chip for the PDF.
   await page.setViewport({ width: 1280, height: 900 })
   await pause(300)

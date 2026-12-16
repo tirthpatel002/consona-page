@@ -2677,9 +2677,13 @@
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  background: rgba(15, 15, 15, 0.62);
+  /* Solid enough to sit on a white photo or a black one, with a hairline edge so it never merges with the image. */
+  background: rgba(0, 0, 0, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
   color: #fff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  /* The glyph is drawn, not typed: two white strokes, so no inherited colour can dim it. */
+  font-size: 0;
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.12s ease-out;
@@ -2688,6 +2692,23 @@
 .page-db__file-slot:focus-within .page-db__file-x {
   visibility: visible;
   opacity: 1;
+}
+.page-db__file-x::before,
+.page-db__file-x::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: #fff;
+}
+.page-db__file-x::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.page-db__file-x::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
 }
 /* An option chip is its own colour control: the chip opens the picker, so no swatch sits beside it. */
 .page-db__chip--control {
