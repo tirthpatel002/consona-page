@@ -863,9 +863,57 @@
 }
 
 /* timeline */
+.page-db__timeline-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  max-width: 100%;
+}
+.page-db__tl-spacer {
+  flex: 1;
+}
+/* The row names sit outside the scrolling canvas, so they stay put while the axis moves. */
+.page-db__tl-names {
+  flex: 0 0 auto;
+  width: 9.5rem;
+  max-width: 34vw;
+  border-top: var(--page-border-width) solid var(--page-border);
+  border-right: var(--page-border-width) solid var(--page-border);
+}
+.page-db__tl-names-head {
+  height: 1.5rem;
+  border-bottom: var(--page-border-width) solid var(--page-border);
+}
+.page-db__tl-name {
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  margin-top: 0.25rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--page-fg);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.page-db__tl-name:hover {
+  background: var(--page-hover-fill);
+}
 .page-db__tl-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
   border-top: var(--page-border-width) solid var(--page-border);
+}
+@media (max-width: 480px) {
+  .page-db__tl-names {
+    width: 6.5rem;
+  }
 }
 .page-db__tl-canvas {
   position: relative;
@@ -919,6 +967,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+}
+.page-db__tl-label--out {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  flex: none;
+  padding: 0;
+  max-width: 12rem;
 }
 .page-db__tl-handle {
   width: 0.5rem;

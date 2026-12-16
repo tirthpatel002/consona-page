@@ -185,6 +185,24 @@ try {
     await pause(900)
     await shot(`view-board-${tag}`)
   }
+  for (const [width, height, tag] of [
+    [390, 844, 'phone'],
+    [768, 1024, 'tablet'],
+    [1280, 900, 'desktop-v2'],
+  ]) {
+    await page.setViewport({ width, height })
+    await pause(600)
+    await page.evaluate((label) => {
+      const tab = [...document.querySelectorAll('button, [role="tab"]')].find((el) => el.textContent.trim() === label)
+      tab?.click()
+    }, 'Quarter timeline')
+    await pause(900)
+    await page.evaluate(() => {
+      document.querySelector('.page-db__timeline')?.scrollIntoView({ block: 'start' })
+    })
+    await pause(400)
+    await shot(`view-timeline-${tag}`)
+  }
   await page.setViewport({ width: 390, height: 844 })
   await pause(500)
   const diag = await page.evaluate(() => {
@@ -329,6 +347,10 @@ try {
     tab?.click()
   }, 'Cutover calendar')
   await pause(900)
+  await page.evaluate(() => {
+    document.querySelector('.page-db__calendar')?.scrollIntoView({ block: 'start' })
+  })
+  await pause(400)
   const calState = async () =>
     JSON.stringify(
       await page.evaluate(() => ({

@@ -4,8 +4,21 @@ const DAY = 86_400_000
 export const dayOf = (iso: string): number => Math.floor(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / DAY)
 export const isoOfDay = (day: number): string => new Date(day * DAY).toISOString().slice(0, 10)
 
-export type Zoom = 'day' | 'week' | 'month'
-export const PX_PER_DAY: Readonly<Record<Zoom, number>> = { day: 40, week: 16, month: 5 }
+export type Zoom = 'day' | 'week' | 'month' | 'quarter' | 'year'
+/** Zoom levels in the order the picker shows them, with the label each one reads as. */
+export const ZOOMS: readonly { readonly id: Zoom; readonly label: string }[] = [
+  { id: 'day', label: 'Days' },
+  { id: 'week', label: 'Weeks' },
+  { id: 'month', label: 'Months' },
+  { id: 'quarter', label: 'Quarters' },
+  { id: 'year', label: 'Years' },
+]
+export const PX_PER_DAY: Readonly<Record<Zoom, number>> = { day: 40, week: 16, month: 5, quarter: 2, year: 0.8 }
+
+/** Reads a stored zoom option, falling back to weeks for anything unrecognised. */
+export function zoomOf(value: unknown): Zoom {
+  return ZOOMS.some((z) => z.id === value) ? (value as Zoom) : 'week'
+}
 
 export interface Bar {
   readonly id: string
@@ -53,18 +66,43 @@ export function withBounds(value: DateValue | undefined, start: number, end: num
   return { ...rest, start: isoOfDay(start) + time, ...(end > start ? { end: isoOfDay(end) + endTime } : {}) }
 }
 
-/** Month labels with their offset in days from the start of the axis. */
-export function monthTicks(from: number, to: number): { label: string; at: number }[] {
+/** The smallest gap two axis labels may have before one is dropped, so labels never overlap. */
+export const MIN_TICK_GAP_PX = 56
+
+/**
+ * Month labels with their offset in days from the start of the axis. Pass the pixels-per-day of the current
+ * zoom to drop labels that would sit closer than `MIN_TICK_GAP_PX`, which is what keeps the axis readable on a
+ * phone and at the wider zooms; leave it out and every month boundary gets a label.
+ */
+export function monthTicks(from: number, to: number, pxPerDay = 0): { label: string; at: number }[] {
   const out: { label: string; at: number }[] = []
+  let lastLeft: number | null = null
   for (let d = from; d <= to; d++) {
     const date = new Date(d * DAY)
-    if (d === from || date.getUTCDate() === 1)
-      out.push({
-        label: date.toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
-        at: d - from,
-      })
+    if (d !== from && date.getUTCDate() !== 1) continue
+    const at = d - from
+    const left = at * pxPerDay
+    if (pxPerDay > 0 && lastLeft !== null && left - lastLeft < MIN_TICK_GAP_PX) continue
+    out.push({ label: date.toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }), at })
+    lastLeft = left
   }
   return out
+}
+
+/**
+ * Where the timeline opens: on the first project, not on the empty weeks before it. With no dated rows it
+ * opens on today. A little margin keeps the first bar off the very edge.
+ */
+export function openingScrollLeft(from: number, bars: readonly Bar[], today: number, pxPerDay: number): number {
+  const first = bars.reduce<number | null>((min, b) => (min === null || b.start < min ? b.start : min), null)
+  const day = first ?? today
+  return Math.max(0, Math.round((day - from) * pxPerDay) - 8)
+}
+
+/** Where the scroll container has to sit so `today` is in view: a third in from the left edge. */
+export function todayScrollLeft(from: number, today: number, pxPerDay: number, viewportWidth: number): number {
+  const offset = (today - from) * pxPerDay
+  return Math.max(0, Math.round(offset - viewportWidth / 3))
 }
 
 export interface Link {

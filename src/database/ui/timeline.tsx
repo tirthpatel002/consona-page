@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DateValue } from '../types'
 import {
   PX_PER_DAY,
+  ZOOMS,
   axisRange,
   dependencyLinks,
   barsOf,
@@ -9,8 +10,10 @@ import {
   dragBar,
   isoOfDay,
   monthTicks,
+  openingScrollLeft,
+  todayScrollLeft,
   withBounds,
-  type Zoom,
+  zoomOf,
 } from './timelineModel'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
@@ -21,16 +24,26 @@ export function TimelineView(props: ViewBodyProps) {
   const dateProps = schema.properties.filter((p) => p.type === 'date')
   const chosen = typeof view.options['dateProperty'] === 'string' ? view.options['dateProperty'] : ''
   const dateProp = dateProps.find((p) => p.id === chosen) ?? dateProps[0]
-  const zoom: Zoom = view.options['zoom'] === 'day' || view.options['zoom'] === 'month' ? view.options['zoom'] : 'week'
+  const zoom = zoomOf(view.options['zoom'])
   const title = props.columns.find((c) => c.property.type === 'title')?.property
   const [drag, setDrag] = useState<{ id: string; edge: 'move' | 'start' | 'end'; delta: number } | null>(null)
   const origin = useRef(0)
   const [ghost, setGhost] = useState<number | null>(null)
+  const [showNames, setShowNames] = useState(true)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  // Hooks stay above the early return; these are safe to compute without a date property.
+  const px = PX_PER_DAY[zoom]
+  const bars = dateProp ? barsOf(rows, dateProp.id) : []
+  const today = dayOf(new Date(now).toISOString())
+  // Open on the first project rather than on the empty weeks before it.
+  const openAt = openingScrollLeft(axisRange(bars, today).from, bars, today, px)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.scrollLeft = openAt
+  }, [openAt])
 
   if (!dateProp) return <p className="page-db__muted">Add a date property to use the timeline.</p>
-  const px = PX_PER_DAY[zoom]
-  const bars = barsOf(rows, dateProp.id)
-  const today = dayOf(new Date(now).toISOString())
   const { from, to } = axisRange(bars, today)
   const width = (to - from + 1) * px
   const byId = new Map(bars.map((b) => [b.id, b]))
@@ -41,6 +54,12 @@ export function TimelineView(props: ViewBodyProps) {
     : []
   const rowIndex = new Map(bars.map((b, i) => [b.id, i]))
   const undated = rows.filter((r) => !byId.has(r.id))
+  /** Brings today back into view, a third in from the left edge. */
+  const jumpToToday = () => {
+    const el = scrollRef.current
+    if (!el) return
+    el.scrollLeft = todayScrollLeft(from, today, px, el.clientWidth)
+  }
 
   const begin = (e: React.PointerEvent, id: string, edge: 'move' | 'start' | 'end') => {
     if (locked) return
@@ -65,20 +84,18 @@ export function TimelineView(props: ViewBodyProps) {
   return (
     <div className="page-db__timeline" data-zoom={zoom}>
       <div className="page-db__cal-head">
-        <span className="page-db__muted">Zoom</span>
-        {(['day', 'week', 'month'] as const).map((z) => (
-          <button
-            key={z}
-            type="button"
-            className={`page-db__btn${zoom === z ? ' is-active' : ''}`}
-            aria-pressed={zoom === z}
-            disabled={locked}
-            onClick={() => props.onViewOptions?.({ ...view.options, zoom: z })}
-          >
-            {z[0]?.toUpperCase()}
-            {z.slice(1)}
-          </button>
-        ))}
+        <button
+          type="button"
+          className="page-db__btn page-db__tl-colbtn"
+          aria-pressed={showNames}
+          aria-label={showNames ? 'Hide row names' : 'Show row names'}
+          title={showNames ? 'Hide row names' : 'Show row names'}
+          onClick={() => {
+            setShowNames((shown) => !shown)
+          }}
+        >
+          {showNames ? '\u00ab' : '\u00bb'}
+        </button>
         {dateProps.length > 1 ? (
           <Select
             aria-label="Timeline date property"
@@ -93,122 +110,168 @@ export function TimelineView(props: ViewBodyProps) {
             ))}
           </Select>
         ) : null}
+        <span className="page-db__tl-spacer" />
+        <Select
+          aria-label="Timeline zoom"
+          value={zoom}
+          disabled={locked}
+          onChange={(e) => props.onViewOptions?.({ ...view.options, zoom: e.currentTarget.value })}
+        >
+          {ZOOMS.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.label}
+            </option>
+          ))}
+        </Select>
+        <button type="button" className="page-db__btn" onClick={jumpToToday}>
+          Today
+        </button>
       </div>
-      <div className="page-db__tl-scroll">
-        <div className="page-db__tl-canvas" style={{ width }}>
-          <div className="page-db__tl-axis">
-            {monthTicks(from, to).map((t) => (
-              <span key={t.at} className="page-db__tl-tick" style={{ left: t.at * px }}>
-                {t.label}
-              </span>
+      <div className="page-db__timeline-body">
+        {showNames ? (
+          <div className="page-db__tl-names">
+            <div className="page-db__tl-names-head" />
+            {bars.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className="page-db__tl-name"
+                title={name(b.id)}
+                onClick={() => props.onOpen(b.id)}
+              >
+                {name(b.id)}
+              </button>
             ))}
           </div>
-          <div className="page-db__tl-today" style={{ left: (today - from) * px }} aria-hidden="true" />
-          {links.length ? (
-            <svg className="page-db__tl-links" width={width} height={bars.length * 32 + 24} aria-hidden="true">
-              {links.map((l) => {
-                const a = rowIndex.get(l.from) ?? 0
-                const b = rowIndex.get(l.to) ?? 0
-                const x1 = (l.fromEnd - from + 1) * px
-                const x2 = (l.toStart - from) * px
-                const y1 = 24 + a * 32 + 16
-                const y2 = 24 + b * 32 + 16
-                const mid = Math.max(x1 + 6, x2 - 6)
-                return (
-                  <path
-                    key={`${l.from}>${l.to}`}
-                    className={l.conflict ? 'page-db__tl-link is-conflict' : 'page-db__tl-link'}
-                    d={`M${String(x1)} ${String(y1)} H${String(mid)} V${String(y2)} H${String(x2)}`}
-                  />
-                )
-              })}
-            </svg>
-          ) : null}
-          {bars.map((b) => {
-            const live = drag?.id === b.id ? dragBar(b, drag.edge, drag.delta) : b
-            return (
-              <div key={b.id} className="page-db__tl-row" data-row={b.id}>
-                <div
-                  className="page-db__tl-bar"
-                  role="button"
-                  tabIndex={0}
-                  style={{ left: (live.start - from) * px, width: (live.end - live.start + 1) * px }}
-                  onPointerDown={(e) => begin(e, b.id, 'move')}
-                  onPointerMove={moveTo}
-                  onPointerUp={finish}
-                  onDoubleClick={() => props.onOpen(b.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') props.onOpen(b.id)
-                    if (locked) return
-                    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
-                    const row = rows.find((r) => r.id === b.id)
-                    if (step && row) {
-                      const next = dragBar(b, 'move', step)
-                      props.onCell(
-                        row.id,
-                        dateProp,
-                        withBounds(row.values[dateProp.id] as DateValue | undefined, next.start, next.end),
-                      )
-                    }
-                  }}
-                >
-                  <span
-                    className="page-db__tl-handle page-db__tl-handle--start"
-                    hidden={px * (live.end - live.start + 1) < 40}
-                    onPointerDown={(e) => {
-                      e.stopPropagation()
-                      begin(e, b.id, 'start')
-                    }}
-                    onPointerMove={moveTo}
-                    onPointerUp={finish}
-                  />
-                  <span className="page-db__tl-label">{name(b.id)}</span>
-                  <span
-                    className="page-db__tl-handle page-db__tl-handle--end"
-                    hidden={px * (live.end - live.start + 1) < 40}
-                    onPointerDown={(e) => {
-                      e.stopPropagation()
-                      begin(e, b.id, 'end')
-                    }}
-                    onPointerMove={moveTo}
-                    onPointerUp={finish}
-                  />
-                </div>
-              </div>
-            )
-          })}
-          {locked || !props.onAddRowValues ? null : (
-            <div
-              className="page-db__tl-row page-db__tl-row--new"
-              role="button"
-              tabIndex={0}
-              aria-label="Add an item on a day"
-              title="Click a day to add an item"
-              onMouseMove={(e) => {
-                const box = e.currentTarget.getBoundingClientRect()
-                setGhost(from + Math.floor((e.clientX - box.left) / px))
-              }}
-              onMouseLeave={() => {
-                setGhost(null)
-              }}
-              onClick={(e) => {
-                const box = e.currentTarget.getBoundingClientRect()
-                const day = from + Math.floor((e.clientX - box.left) / px)
-                props.onAddRowValues?.({ [dateProp.id]: { start: isoOfDay(day) } })
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') props.onAddRowValues?.({ [dateProp.id]: { start: isoOfDay(today) } })
-              }}
-            >
-              {ghost === null ? (
-                <span className="page-db__tl-newhint">+ Add an item</span>
-              ) : (
-                <span className="page-db__tl-ghost" style={{ left: (ghost - from) * px, width: px }}>
-                  <span className="page-db__tl-ghost-plus">+ {isoOfDay(ghost)}</span>
+        ) : null}
+        <div className="page-db__tl-scroll" ref={scrollRef}>
+          <div className="page-db__tl-canvas" style={{ width }}>
+            <div className="page-db__tl-axis">
+              {monthTicks(from, to, px).map((t) => (
+                <span key={t.at} className="page-db__tl-tick" style={{ left: t.at * px }}>
+                  {t.label}
                 </span>
-              )}
+              ))}
             </div>
-          )}
+            <div className="page-db__tl-today" style={{ left: (today - from) * px }} aria-hidden="true" />
+            {links.length ? (
+              <svg className="page-db__tl-links" width={width} height={bars.length * 32 + 24} aria-hidden="true">
+                {links.map((l) => {
+                  const a = rowIndex.get(l.from) ?? 0
+                  const b = rowIndex.get(l.to) ?? 0
+                  const x1 = (l.fromEnd - from + 1) * px
+                  const x2 = (l.toStart - from) * px
+                  const y1 = 24 + a * 32 + 16
+                  const y2 = 24 + b * 32 + 16
+                  const mid = Math.max(x1 + 6, x2 - 6)
+                  return (
+                    <path
+                      key={`${l.from}>${l.to}`}
+                      className={l.conflict ? 'page-db__tl-link is-conflict' : 'page-db__tl-link'}
+                      d={`M${String(x1)} ${String(y1)} H${String(mid)} V${String(y2)} H${String(x2)}`}
+                    />
+                  )
+                })}
+              </svg>
+            ) : null}
+            {bars.map((b) => {
+              const live = drag?.id === b.id ? dragBar(b, drag.edge, drag.delta) : b
+              const barWidth = (live.end - live.start + 1) * px
+              // A bar too narrow to hold its name shows the name beside it, where it stays readable.
+              const narrow = barWidth < 72
+              return (
+                <div key={b.id} className="page-db__tl-row" data-row={b.id}>
+                  <div
+                    className="page-db__tl-bar"
+                    role="button"
+                    tabIndex={0}
+                    style={{ left: (live.start - from) * px, width: (live.end - live.start + 1) * px }}
+                    title={`${isoOfDay(live.start)}${live.end > live.start ? ` to ${isoOfDay(live.end)}` : ''}`}
+                    onPointerDown={(e) => begin(e, b.id, 'move')}
+                    onPointerMove={moveTo}
+                    onPointerUp={finish}
+                    onDoubleClick={() => props.onOpen(b.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') props.onOpen(b.id)
+                      if (locked) return
+                      const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+                      const row = rows.find((r) => r.id === b.id)
+                      if (step && row) {
+                        const next = dragBar(b, 'move', step)
+                        props.onCell(
+                          row.id,
+                          dateProp,
+                          withBounds(row.values[dateProp.id] as DateValue | undefined, next.start, next.end),
+                        )
+                      }
+                    }}
+                  >
+                    <span
+                      className="page-db__tl-handle page-db__tl-handle--start"
+                      hidden={px * (live.end - live.start + 1) < 40}
+                      onPointerDown={(e) => {
+                        e.stopPropagation()
+                        begin(e, b.id, 'start')
+                      }}
+                      onPointerMove={moveTo}
+                      onPointerUp={finish}
+                    />
+                    {narrow ? null : <span className="page-db__tl-label">{name(b.id)}</span>}
+                    <span
+                      className="page-db__tl-handle page-db__tl-handle--end"
+                      hidden={px * (live.end - live.start + 1) < 40}
+                      onPointerDown={(e) => {
+                        e.stopPropagation()
+                        begin(e, b.id, 'end')
+                      }}
+                      onPointerMove={moveTo}
+                      onPointerUp={finish}
+                    />
+                  </div>
+                  {narrow && !showNames ? (
+                    <span
+                      className="page-db__tl-label page-db__tl-label--out"
+                      style={{ left: (live.start - from) * px + barWidth + 6 }}
+                    >
+                      {name(b.id)}
+                    </span>
+                  ) : null}
+                </div>
+              )
+            })}
+            {locked || !props.onAddRowValues ? null : (
+              <div
+                className="page-db__tl-row page-db__tl-row--new"
+                role="button"
+                tabIndex={0}
+                aria-label="Add an item on a day"
+                title="Click a day to add an item"
+                onMouseMove={(e) => {
+                  const box = e.currentTarget.getBoundingClientRect()
+                  setGhost(from + Math.floor((e.clientX - box.left) / px))
+                }}
+                onMouseLeave={() => {
+                  setGhost(null)
+                }}
+                onClick={(e) => {
+                  const box = e.currentTarget.getBoundingClientRect()
+                  const day = from + Math.floor((e.clientX - box.left) / px)
+                  props.onAddRowValues?.({ [dateProp.id]: { start: isoOfDay(day) } })
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') props.onAddRowValues?.({ [dateProp.id]: { start: isoOfDay(today) } })
+                }}
+              >
+                {ghost === null ? (
+                  <span className="page-db__tl-newhint">+ Add an item</span>
+                ) : (
+                  <span className="page-db__tl-ghost" style={{ left: (ghost - from) * px, width: px }}>
+                    <span className="page-db__tl-ghost-plus">+ {isoOfDay(ghost)}</span>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
       {undated.length ? (

@@ -1,6 +1,21 @@
 import type { StoredRow } from '../types'
 import { describe, expect, it } from 'vitest'
-import { dependencyLinks, axisRange, barsOf, dayOf, dragBar, isoOfDay, monthTicks, withBounds } from './timelineModel'
+import {
+  MIN_TICK_GAP_PX,
+  PX_PER_DAY,
+  ZOOMS,
+  axisRange,
+  barsOf,
+  dayOf,
+  dependencyLinks,
+  dragBar,
+  isoOfDay,
+  monthTicks,
+  openingScrollLeft,
+  todayScrollLeft,
+  withBounds,
+  zoomOf,
+} from './timelineModel'
 
 const row = (id: string, start?: string, end?: string): StoredRow => ({
   id,
@@ -59,5 +74,66 @@ describe('timeline model', () => {
       ['a', 'b', false],
       ['a', 'c', true],
     ])
+  })
+})
+
+describe('timeline zoom and axis labels', () => {
+  it('offers five zoom levels, each with a wider span than the last', () => {
+    expect(ZOOMS.map((z) => z.label)).toEqual(['Days', 'Weeks', 'Months', 'Quarters', 'Years'])
+    const spans = ZOOMS.map((z) => PX_PER_DAY[z.id])
+    expect(spans).toEqual([...spans].sort((a, b) => b - a))
+  })
+  it('reads a stored zoom and falls back to weeks for anything it does not know', () => {
+    expect(zoomOf('quarter')).toBe('quarter')
+    expect(zoomOf('year')).toBe('year')
+    expect(zoomOf('fortnight')).toBe('week')
+    expect(zoomOf(undefined)).toBe('week')
+  })
+  it('drops axis labels that would sit closer together than the minimum gap', () => {
+    const from = dayOf('2027-01-01')
+    const to = dayOf('2027-12-31')
+    const wide = monthTicks(from, to, PX_PER_DAY.month)
+    const narrow = monthTicks(from, to, PX_PER_DAY.year)
+    expect(wide.length).toBe(12)
+    expect(narrow.length).toBeLessThan(wide.length)
+    for (const ticks of [wide, narrow]) {
+      const px = ticks === wide ? PX_PER_DAY.month : PX_PER_DAY.year
+      const lefts = ticks.map((t) => t.at * px)
+      for (let i = 1; i < lefts.length; i++) expect(lefts[i] - lefts[i - 1]).toBeGreaterThanOrEqual(MIN_TICK_GAP_PX)
+    }
+    expect(narrow[0]?.label).toContain('2027')
+  })
+  it('keeps the first label when the axis starts mid-month', () => {
+    const ticks = monthTicks(dayOf('2027-03-18'), dayOf('2027-06-30'), PX_PER_DAY.week)
+    expect(ticks[0]).toEqual({ label: 'Mar 2027', at: 0 })
+  })
+  it('scrolls today a third in from the left edge and never behind the start', () => {
+    const from = dayOf('2027-01-01')
+    const today = dayOf('2027-02-10')
+    const px = PX_PER_DAY.week
+    expect(todayScrollLeft(from, today, px, 900)).toBe((today - from) * px - 300)
+    expect(todayScrollLeft(from, today, px, 100_000)).toBe(0)
+    expect(todayScrollLeft(from, from, px, 390)).toBe(0)
+  })
+})
+
+describe('timeline opening position', () => {
+  it('opens on the first project instead of the empty weeks before it', () => {
+    const from = dayOf('2026-12-09')
+    const bars = [
+      { id: 'a', start: dayOf('2027-01-18'), end: dayOf('2027-01-29') },
+      { id: 'b', start: dayOf('2027-02-08'), end: dayOf('2027-02-08') },
+    ]
+    const today = dayOf('2026-12-16')
+    const left = openingScrollLeft(from, bars, today, PX_PER_DAY.week)
+    const firstBarLeft = (bars[0].start - from) * PX_PER_DAY.week
+    expect(left).toBe(firstBarLeft - 8)
+    expect(left).toBeGreaterThan(0)
+  })
+  it('opens on today when nothing is dated, and never behind the start', () => {
+    const from = dayOf('2026-12-09')
+    const today = dayOf('2026-12-16')
+    expect(openingScrollLeft(from, [], today, PX_PER_DAY.week)).toBe(7 * PX_PER_DAY.week - 8)
+    expect(openingScrollLeft(today, [], today, PX_PER_DAY.week)).toBe(0)
   })
 })
