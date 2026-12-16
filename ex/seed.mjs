@@ -90,6 +90,7 @@ const SPANS = [
 ]
 const plusDays = (iso, days) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+const ICONS = ['rocket', '', '', 'zap', '', 'pin', '', '', '', 'flame', '', '']
 const now = Date.parse('2026-12-15T18:30:00Z')
 // A second database with different properties, to show the same card code reads any schema.
 const HIRING_ID = 'db_hiring'
@@ -145,6 +146,7 @@ const rows = PROJECTS.map(([title, owner, stage, status, tags, target, budget, a
   key: `${DATABASE_ID}\u0000r${String(i + 1).padStart(2, '0')}`,
   id: `r${String(i + 1).padStart(2, '0')}`,
   databaseId: DATABASE_ID,
+  ...(ICONS[i % ICONS.length] ? { icon: ICONS[i % ICONS.length] } : {}),
   values: {
     title,
     owner,

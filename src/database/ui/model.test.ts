@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newDatabaseSchema, makeProperty } from '../schema'
-import type { DatabaseSchema, StoredRow, View } from '../types'
+import type { DatabaseSchema, Property, StoredRow, View } from '../types'
 import { cardPropertyChoices, colorsFor, columnsFor, conditionsToFilter, defaultColumnWidth, flatConditions, formatNumber, moveColumn, moveTarget, progressOf, searchRows, setColumnVisible, setColumnWidth, toggleCardProperty } from './model'
 
 function fixture() {

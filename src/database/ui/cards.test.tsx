@@ -43,7 +43,7 @@ async function mountBoard() {
   const root = createRoot(el)
   act(() => root.render(<DatabaseView databaseId="d1" host={{ store, engine }} initialViewId="v_board" />))
   await settle()
-  return { el, engine, unmount: () => act(() => root.unmount()) }
+  return { el, engine, store, unmount: () => act(() => root.unmount()) }
 }
 
 describe('board and gallery cards', () => {
@@ -100,8 +100,8 @@ describe('board and gallery cards', () => {
     const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
     expect(button?.getAttribute('aria-haspopup')).toBe('menu')
     act(() => button?.click())
-    const items = [...el.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent)
-    expect(items).toEqual(['Open', 'Duplicate', 'Delete'])
+    const items = [...el.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent ?? '')
+    expect(items).toEqual(expect.arrayContaining(['Open', 'Duplicate', 'Delete']))
     act(() => {
       const del = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((n) => n.textContent === 'Delete')
       del?.click()
@@ -124,6 +124,20 @@ describe('board and gallery cards', () => {
     expect(props).not.toBeNull()
     const rest = el.querySelector('.page-db__card-rest')
     if (rest) expect(props?.contains(rest)).toBe(false)
+    unmount()
+  })
+
+  it('sets a row icon from the card menu and shows it in the head', async () => {
+    const { el, store, unmount } = await mountBoard()
+    const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
+    act(() => button?.click())
+    const pick = el.querySelector<HTMLButtonElement>('.page-db__card-icons button')
+    expect(pick).not.toBeNull()
+    act(() => pick?.click())
+    await settle()
+    const stored = (await store.getRow('d1', 'r1'))?.icon
+    expect(stored).toBeTruthy()
+    expect(el.querySelector('.page-db__row-icon svg')).not.toBeNull()
     unmount()
   })
 

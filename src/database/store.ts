@@ -131,6 +131,11 @@ export function nextRow(
   return {
     id: write.id,
     databaseId,
+    ...(write.icon === undefined
+      ? current?.icon === undefined
+        ? {}
+        : { icon: current.icon }
+      : { icon: write.icon }),
     values: clone(write.values) as JsonObject as StoredRow['values'],
     revision: (current?.revision ?? 0) + 1,
     seq: current?.seq ?? seq,

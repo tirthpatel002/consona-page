@@ -68,6 +68,7 @@ export type DatabaseStep =
     }
   | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
   | { readonly op: 'deleteRow'; readonly id: string }
+  | { readonly op: 'setRowIcon'; readonly id: string; readonly icon: string | null }
   /** Manual order: put row `id` immediately before row `before`, or last when `before` is null. */
   | { readonly op: 'moveRow'; readonly id: string; readonly before: string | null }
   /** Sets the same values on rows by id or by filter (all rows when neither is given). */
@@ -297,6 +298,8 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const rows = new Map<string, StoredRow>(rowsList.map((r) => [r.id, r]))
       // Working values only; stored rows are replaced at the end.
       const work = new Map<string, Record<string, PropertyValue> | null>()
+      // A row's icon is not a property value, so it travels beside the values rather than inside them.
+      const icons = new Map<string, string | null>()
       // Manual order changes, applied on top of the stored ranks when the batch commits.
       const ranks = new Map<string, number>()
       const added: string[] = []
@@ -517,6 +520,13 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             noteEdit(s.id, Object.keys(s.values))
             break
           }
+          case 'setRowIcon': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (s.icon !== null && (typeof s.icon !== 'string' || s.icon.length > 16))
+              throw new Refusal('invalid_step', 'An icon is a short string or null.', index)
+            icons.set(s.id, s.icon)
+            break
+          }
           case 'deleteRow':
             if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
             touch(s.id, null)
@@ -695,7 +705,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const writes: RowWrite[] = []
       const deletes: string[] = []
       const rowsBefore = new Map<string, StoredRow | null>()
-      for (const [rid, values] of work) {
+      for (const rid of new Set([...work.keys(), ...icons.keys()])) {
+        // A row can change only its icon, so the values come from the stored row when work has none for it.
+        const values = work.has(rid) ? (work.get(rid) ?? null) : currentValues(rid)
         const stored = rows.get(rid)
         if (values === null) {
           if (stored) {
@@ -704,13 +716,15 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           }
           continue
         }
-        if (stored && sameValues(stored.values, values)) continue
+        const iconChange = icons.has(rid) ? icons.get(rid) !== (stored?.icon ?? null) : false
+        if (stored && sameValues(stored.values, values) && !iconChange) continue
         rowsBefore.set(rid, stored ?? null)
         writes.push({
           id: rid,
           values,
           expectedRevision: stored ? stored.revision : null,
           ...(ranks.has(rid) ? { rank: ranks.get(rid) } : {}),
+          ...(icons.has(rid) ? { icon: icons.get(rid) ?? null } : {}),
         })
       }
       // Rows that only moved keep their values and take the new rank.

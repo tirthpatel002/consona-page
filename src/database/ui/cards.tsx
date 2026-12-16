@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MoreHorizontal } from 'lucide-react'
+import { AlertTriangle, BarChart3, Bug, CalendarDays, Check, Flame, Lightbulb, MoreHorizontal, Pin, Rocket, Zap } from 'lucide-react'
 import type { Property, StoredRow } from '../types'
 import { CellDisplay } from './cells'
 import type { ViewBodyProps } from './views'
@@ -27,6 +27,28 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
     if (f.url && /^https?:|^data:image\//i.test(f.url)) return f.url
   }
   return null
+}
+
+/** The icons a row can take. Small on purpose: a row icon is a signpost, not a picture library. */
+export const ROW_ICONS = ['rocket', 'pin', 'check', 'flame', 'zap', 'bug', 'chart', 'calendar', 'lightbulb', 'alert'] as const
+
+const ROW_ICON_NODES: Readonly<Record<string, typeof Rocket>> = {
+  rocket: Rocket,
+  pin: Pin,
+  check: Check,
+  flame: Flame,
+  zap: Zap,
+  bug: Bug,
+  chart: BarChart3,
+  calendar: CalendarDays,
+  lightbulb: Lightbulb,
+  alert: AlertTriangle,
+}
+
+/** A row icon is stored as a name; anything unrecognised is drawn as the text it is, so emoji still work. */
+export function rowIconNode(icon: string, size = 14): React.ReactNode {
+  const Node = ROW_ICON_NODES[icon]
+  return Node ? <Node size={size} aria-hidden="true" /> : <span>{icon}</span>
 }
 
 /** How many property values a card shows before the rest are counted. A view can widen or narrow this. */
@@ -180,6 +202,11 @@ function Card({
             }}
           />
         )}
+        {row.icon ? (
+          <span className="page-db__row-icon" aria-hidden="true">
+            {rowIconNode(row.icon)}
+          </span>
+        ) : null}
         <button
           type="button"
           className="page-db__card-title"
@@ -204,6 +231,35 @@ function Card({
           </button>
           {menuOpen ? (
             <span className="page-db__card-menu" role="menu">
+              {props.locked ? null : (
+                <span className="page-db__card-icons">
+                  {ROW_ICONS.map((icon) => (
+                    <button
+                      key={icon}
+                      type="button"
+                      role="menuitem"
+                      aria-label={`Row icon ${icon}`}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        props.onEdit?.([{ op: 'setRowIcon', id: row.id, icon }])
+                      }}
+                    >
+                      {rowIconNode(icon, 13)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-label="No row icon"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      props.onEdit?.([{ op: 'setRowIcon', id: row.id, icon: null }])
+                    }}
+                  >
+                    {'\u2298'}
+                  </button>
+                </span>
+              )}
               <button
                 type="button"
                 role="menuitem"

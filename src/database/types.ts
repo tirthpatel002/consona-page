@@ -349,6 +349,8 @@ export type DatabaseSummary = Pick<StoredDatabase, 'id' | 'revision' | 'updatedA
 export interface StoredRow {
   readonly id: string
   readonly databaseId: string
+  /** A short glyph or emoji the row shows before its title, in the table and on its card. */
+  readonly icon?: string | null
   /** Stored values by property id. Missing means empty. */
   readonly values: Readonly<Record<string, PropertyValue>>
   readonly revision: number
@@ -366,6 +368,8 @@ export interface StoredRow {
 export interface RowWrite {
   readonly id: string
   readonly values: Readonly<Record<string, PropertyValue>>
+  /** The row's icon; omit to keep the stored one, null to clear it. */
+  readonly icon?: string | null
   /** Manual position; omit to keep the row's stored rank, null to clear it. */
   readonly rank?: number | null
   /** Optimistic concurrency, as for pages: a number, `null` (must not exist), or omitted (unconditional). */
