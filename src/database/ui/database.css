@@ -2663,21 +2663,23 @@
 }
 .page-db__file-x {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 14px;
-  height: 14px;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 3px;
-  font-size: 10px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  background: color-mix(in oklab, #000 55%, transparent);
+  background: rgba(15, 15, 15, 0.62);
   color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.12s ease-out;
@@ -2725,8 +2727,27 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: 0 0 auto;
+  /* Pinned to the cell's visible edge: revealed on hover without being cut off by the cell's overflow. */
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  padding-left: 4px;
+  background: var(--page-bg);
   opacity: 0;
   transition: opacity 0.12s ease-out;
+}
+/* A cell that already holds media shows the media: adding another file is not offered where it would be clipped. */
+.page-db__chips:has(.page-db__file-media) .page-db__file-tools {
+  display: none;
+}
+/* The media clips in the middle of the cell; the add control keeps its slot at the end and is never cut off. */
+.page-db__chips:has(.page-db__file-media) {
+  overflow: hidden;
+}
+.page-db__chips:has(.page-db__file-media) > .page-db__file-slot {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .page-db__td:hover .page-db__file-tools,
 .page-db__td:focus-within .page-db__file-tools,

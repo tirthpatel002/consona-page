@@ -491,6 +491,35 @@ try {
   await pause(350)
   log('remove x hover', JSON.stringify(await measureRow()))
   await shot('remove-x-hover')
+  // A close-up of the corner, so the glyph is judged at its real pixels rather than in a thumbnail of a screenshot.
+  await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    const slot = db?.querySelector('.page-db__file-slot')
+    slot?.scrollIntoView({ block: 'center' })
+  })
+  await pause(400)
+  const corner = await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    const slot = db?.querySelector('.page-db__file-slot')
+    const r = slot?.getBoundingClientRect()
+    if (!r) return null
+    return {
+      x: Math.round(r.x - 4),
+      y: Math.round(r.y - 4),
+      width: 72,
+      height: 72,
+      cx: Math.round(r.x + r.width / 2),
+      cy: Math.round(r.y + r.height / 2),
+    }
+  })
+  if (corner) {
+    await page.mouse.move(corner.cx, corner.cy)
+    await pause(300)
+  }
+  if (corner) {
+    await page.screenshot({ path: '/downloads/examples/remove-x-corner.png', clip: corner })
+    log('corner shot', JSON.stringify(corner))
+  }
 
   // A Files cell holding a picture, a video and a document: same square for both kinds of media, chip for the PDF.
   await page.setViewport({ width: 1280, height: 900 })
