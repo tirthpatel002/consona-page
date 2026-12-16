@@ -247,9 +247,13 @@
 .page-db__bulk .page-db__btn {
   white-space: nowrap;
 }
-.page-db__bulk select {
+.page-db__bulk .page-db__sel {
   flex: 0 0 auto;
-  min-width: 7rem;
+  min-width: 8rem;
+}
+.page-db__bulk .page-db__input {
+  flex: 1 1 10rem;
+  min-width: 8rem;
 }
 .page-db__empty,
 .page-db__count {
