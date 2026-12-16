@@ -31,6 +31,9 @@ const props = [
   { id: 'brief', name: 'Brief', type: 'text', config: {} },
   { id: 'cover', name: 'Cover', type: 'files', config: {} },
   { id: 'ref', name: 'Ref', type: 'unique_id', config: { prefix: 'Q1' } },
+  { id: 'hours', name: 'Hours', type: 'number', config: { format: 'number', showAs: 'number', divideBy: 1 } },
+  { id: 'spec', name: 'Spec', type: 'url', config: {} },
+  { id: 'mail', name: 'Owner email', type: 'email', config: {} },
 ]
 const views = [
   view('v_table', 'Monday review', 'table', {
@@ -47,6 +50,14 @@ const views = [
   }),
   // A plain table with no sort and no grouping: the one place a person's own row order is what shows.
   view('v_all', 'All projects', 'table', {}),
+  // A narrow table, one of each cell kind, so a cell can be shown on its own without scrolling.
+  view('v_cells', 'Cell gallery', 'table', {
+    columns: ['title', 'stage', 'tags', 'approved', 'when', 'hours', 'spec', 'mail'].map((id) => ({
+      property: id,
+      visible: true,
+      width: 130,
+    })),
+  }),
   view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
   view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
   view('v_time', 'Quarter timeline', 'timeline', {
@@ -158,7 +169,11 @@ const rows = PROJECTS.map(([title, owner, stage, status, tags, target, budget, a
     target: SPANS[i] ? { start: target, end: plusDays(target, SPANS[i] - 1) } : { start: target },
     budget,
     approved,
-    brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1 },
+    brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1,
+    hours: 8 + ((i * 7) % 40),
+    spec: `https://intranet.example.com/specs/q1-${String(i + 1).padStart(2, '0')}`,
+    mail: `${owner.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`,
+  },
   revision: 1, seq: i + 1, createdAt: now + i * 60000, updatedAt: now + i * 60000,
 }))
 const database = {
@@ -228,43 +243,38 @@ try {
     log('shot', name)
   }
 
-  await page.setViewport({ width: 1280, height: 900 })
+  await page.setViewport({ width: 1700, height: 900 })
   await page.evaluate(() => {
     const db = document.querySelector('.page-db')
-    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'All projects')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Cell gallery')
     tab?.click()
   })
   await pause(900)
-  const box = await page.evaluate(() => {
-    const row = document.querySelectorAll('.page-db__row')[1]
-    row?.scrollIntoView({ block: 'center' })
-    const r = row?.getBoundingClientRect()
-    return r ? { x: r.x, y: r.y, h: r.height } : null
-  })
-  if (box) { await page.mouse.move(box.x + 12, box.y + box.h / 2); await pause(500) }
-  const report = await page.evaluate(() => {
-    const out = []
-    for (const el of document.querySelectorAll('button, [role="button"]')) {
-      const t = (el.textContent || '').trim()
-      if (t !== '+' && t !== 'Open' && t !== '\u2b50') continue
-      const r = el.getBoundingClientRect()
-      if (r.width === 0) continue
-      out.push({ text: t, cls: el.className, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) })
-    }
-    const row = document.querySelectorAll('.page-db__row')[1]
-    const td = row?.querySelector('.page-db__td')
-    const cs = td ? getComputedStyle(td) : null
-    const rowCs = row ? getComputedStyle(row) : null
+  const info = await page.evaluate(() => {
+    const btn = document.querySelector('.page-db__row [aria-label="Stage"]')
+    if (!btn) return { found: false }
+    btn.scrollIntoView({ block: 'center' })
+    const r = btn.getBoundingClientRect()
+    const at = document.elementFromPoint(r.x + 10, r.y + r.height / 2)
     return {
-      buttons: out,
-      tdOutline: cs ? `${cs.outline} | ${cs.boxShadow} | bt:${cs.borderTop}` : null,
-      rowOutline: rowCs ? `${rowCs.outline} | ${rowCs.boxShadow}` : null,
-      rowHtml: row ? row.outerHTML.slice(0, 1200) : null,
+      found: true,
+      rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
+      atPoint: at ? `${at.tagName}.${at.className}` : null,
+      btnClass: btn.className,
     }
   })
-  log(JSON.stringify(report, null, 1))
+  log('info', JSON.stringify(info))
+  const r = info.rect
+  if (r) {
+    await page.mouse.click(r.x + 10, r.y + r.height / 2)
+  }
+  await pause(150)
+  log('after 150ms', await page.evaluate(() => Boolean(document.querySelector('.page-db__tagpop'))))
+  log('peek?', await page.evaluate(() => Boolean(document.querySelector('.page-db__peek'))))
+  await pause(600)
+  log('after 750ms', await page.evaluate(() => Boolean(document.querySelector('.page-db__tagpop'))))
+  log('cards', await page.evaluate(() => document.querySelectorAll('.page-db__pop-card').length))
 
 } finally {
   await browser.close()
-  await server.close()
 }

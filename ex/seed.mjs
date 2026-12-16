@@ -503,6 +503,40 @@ try {
     await shot('cell-checks-tags')
   }
 
+  // The view row at a narrow width: one line, scrolling, with Add view at the end of the scroll.
+  for (const [width, tag] of [[900, 'wide'], [560, 'narrow']]) {
+    await page.setViewport({ width, height: 900 })
+    await pause(600)
+    await page.evaluate(() => {
+      const db = document.querySelector('.page-db')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Cell gallery')
+      tab?.click()
+      const strip = document.querySelector('.page-db__tabs')
+      strip?.scrollIntoView({ block: 'center' })
+    })
+    await pause(700)
+    log(
+      `tabs ${tag}`,
+      JSON.stringify(
+        await page.evaluate(() => {
+          const strip = document.querySelector('.page-db__tabs')
+          if (!strip) return null
+          const r = strip.getBoundingClientRect()
+          const rows = new Set(
+            [...strip.children].map((c) => Math.round(c.getBoundingClientRect().top)),
+          )
+          return {
+            height: Math.round(r.height),
+            rows: rows.size,
+            scrolls: strip.scrollWidth > strip.clientWidth + 1,
+            addViewInside: Boolean(strip.querySelector('.page-db__tab-add-text')),
+          }
+        }),
+      ),
+    )
+    await shot(`view-tabs-${tag}`)
+  }
+
   // The view options with the card-property checkboxes, so the shot shows the control exists.
   {
     await page.setViewport({ width: 1280, height: 900 })

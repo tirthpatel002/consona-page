@@ -112,9 +112,19 @@
 .page-db__tabs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  /* One row, never two: the row scrolls sideways when the views outgrow the width. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   gap: 0.125rem;
   border-bottom: var(--page-border-width) solid var(--page-border);
+}
+.page-db__tabs::-webkit-scrollbar {
+  display: none;
+}
+.page-db__tabs > * {
+  flex: 0 0 auto;
 }
 .page-db__tab {
   border: 0;
