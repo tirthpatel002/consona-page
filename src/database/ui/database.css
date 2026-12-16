@@ -1519,36 +1519,109 @@
 .page-db__map {
   padding: 8px 0;
 }
-.page-db__map-svg {
+.page-db__tilemap {
+  position: relative;
   width: 100%;
   max-width: 720px;
+  height: 360px;
   border: 1px solid var(--page-border);
   border-radius: 6px;
-  background: var(--page-bg-soft, #fafafa);
+  overflow: hidden;
+  background: #eef1f2;
+  isolation: isolate;
 }
-.page-db__grid-lines line {
-  stroke: var(--page-border);
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
+.page-db__tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  user-select: none;
+  pointer-events: none;
 }
 .page-db__pin {
+  position: absolute;
+  display: block;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
   outline: none;
 }
 .page-db__pin-dot {
-  fill: rgba(35, 131, 226, 0.25);
-  stroke: rgb(35, 131, 226);
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(35, 131, 226, 0.3);
+  border: 2px solid rgb(35, 131, 226);
+  box-sizing: border-box;
+  transition: background 120ms ease;
 }
-.page-db__pin:focus .page-db__pin-dot,
-.page-db__pin:hover .page-db__pin-dot {
-  fill: rgba(35, 131, 226, 0.45);
+.page-db__pin-dot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgb(35, 131, 226);
 }
-.page-db__pin-core {
-  fill: rgb(35, 131, 226);
+.page-db__pin:hover .page-db__pin-dot,
+.page-db__pin:focus-visible .page-db__pin-dot {
+  background: rgba(35, 131, 226, 0.5);
+}
+.page-db__pin:focus-visible .page-db__pin-dot {
+  box-shadow: 0 0 0 3px rgba(35, 131, 226, 0.35);
 }
 .page-db__pin-label {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  color: var(--page-text);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
+.page-db__pin-label.is-right {
+  left: 10px;
+  top: -9px;
+}
+.page-db__pin-label.is-left {
+  right: 10px;
+  top: -9px;
+}
+.page-db__pin-label.is-above {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 10px;
+}
+.page-db__pin-label.is-below {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 10px;
+}
+.page-db__map-credit {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
   font-size: 10px;
-  fill: var(--page-text);
+  line-height: 14px;
+  color: #4b5563;
+  background: rgba(255, 255, 255, 0.8);
+}
+.page-db__map-credit a {
+  color: inherit;
+  text-decoration: none;
 }
 .page-db__map-unplaced {
   display: flex;
