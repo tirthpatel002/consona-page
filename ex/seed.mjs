@@ -275,6 +275,23 @@ try {
     await shot('view-card-menu-desktop')
   }
 
+  // The view options with the card-property checkboxes, so the shot shows the control exists.
+  {
+    await page.setViewport({ width: 1280, height: 900 })
+    await pause(400)
+    await page.evaluate(() => {
+      const db = document.querySelector('.page-db')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Standup board')
+      tab?.click()
+    })
+    await pause(800)
+    await page.evaluate(() => {
+      document.querySelector("[aria-label=\"View settings\"]")?.click()
+    })
+    await pause(600)
+    await shot('view-card-properties-options')
+  }
+
   for (const [width, height, tag] of [[390, 844, 'phone'], [768, 1024, 'tablet']]) {
     await page.setViewport({ width, height })
     await pause(600)
