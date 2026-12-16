@@ -5,11 +5,14 @@ import {
   PX_PER_DAY,
   ZOOMS,
   axisRange,
+  axisTicks,
+  barColour,
   barsOf,
   dayOf,
   dependencyLinks,
   dragBar,
   isoOfDay,
+  monthBands,
   monthTicks,
   openingScrollLeft,
   todayScrollLeft,
@@ -35,12 +38,22 @@ describe('timeline model', () => {
       ['b', 0],
     ])
   })
-  it('covers every bar and today', () => {
+  it('covers every bar with a margin on both sides', () => {
     const bars = barsOf([row('a', '2026-12-01', '2026-12-03')], 'when')
-    const today = dayOf('2026-12-04')
-    const { from, to } = axisRange(bars, today)
-    expect(from).toBeLessThanOrEqual(dayOf('2026-12-01'))
-    expect(to).toBeGreaterThanOrEqual(today + 30)
+    const { from, to } = axisRange(bars, dayOf('2026-12-04'))
+    expect(from).toBe(dayOf('2026-11-28'))
+    expect(to).toBe(dayOf('2026-12-10'))
+  })
+  it('does not open a next-quarter plan on weeks of empty space before it', () => {
+    const bars = barsOf([row('a', '2027-01-18', '2027-01-29')], 'when')
+    const today = dayOf('2026-12-16')
+    const { from } = axisRange(bars, today)
+    expect(from).toBe(dayOf('2027-01-15'))
+    expect(from).toBeGreaterThan(today + 14)
+  })
+  it('falls back to a month around today when nothing is dated', () => {
+    const today = dayOf('2026-12-16')
+    expect(axisRange([], today)).toEqual({ from: today - 7, to: today + 30 })
   })
   it('moves and resizes without inverting a bar', () => {
     const bar = { id: 'a', start: 10, end: 12 }
@@ -135,5 +148,50 @@ describe('timeline opening position', () => {
     const today = dayOf('2026-12-16')
     expect(openingScrollLeft(from, [], today, PX_PER_DAY.week)).toBe(7 * PX_PER_DAY.week - 8)
     expect(openingScrollLeft(today, [], today, PX_PER_DAY.week)).toBe(0)
+  })
+})
+
+describe('timeline scale and colours', () => {
+  it('bands the axis by month and ticks it by the zoom step', () => {
+    const from = dayOf('2027-01-04')
+    const to = dayOf('2027-03-31')
+    expect(monthBands(from, to).map((b) => b.label)).toEqual(['Jan 2027', 'Feb 2027', 'Mar 2027'])
+    const week = axisTicks(from, to, PX_PER_DAY.week, 'week')
+    expect(week.length).toBeGreaterThan(8)
+    expect(week.every((t) => t.label.length <= 2)).toBe(true)
+    const month = axisTicks(from, to, PX_PER_DAY.month, 'month')
+    expect(month.map((t) => t.label)).toEqual(['Jan', 'Feb', 'Mar'])
+    expect(month.every((t) => t.major)).toBe(true)
+    const quarter = axisTicks(from, to, PX_PER_DAY.quarter, 'quarter')
+    expect(quarter.map((t) => t.label)).toEqual(['Q1'])
+  })
+  it('gives day zoom one tick per day and drops none of them', () => {
+    const from = dayOf('2027-02-01')
+    const to = dayOf('2027-02-10')
+    const ticks = axisTicks(from, to, PX_PER_DAY.day, 'day')
+    expect(ticks.map((t) => t.label)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
+    expect(ticks[0]?.major).toBe(true)
+    expect(ticks[1]?.major).toBe(false)
+  })
+  it('takes a bar colour from the option picked in a select or status property', () => {
+    const schema = {
+      properties: [
+        {
+          id: 'status',
+          type: 'status',
+          config: {
+            options: [
+              { id: 's_doing', color: 'blue' },
+              { id: 's_blocked', color: 'red' },
+            ],
+          },
+        },
+        { id: 'title', type: 'title' },
+      ],
+    }
+    expect(barColour(schema, 'status', { status: 's_blocked' })).toBe('red')
+    expect(barColour(schema, 'status', {})).toBeNull()
+    expect(barColour(schema, 'title', { title: 'x' })).toBeNull()
+    expect(barColour(schema, '', { status: 's_doing' })).toBeNull()
   })
 })

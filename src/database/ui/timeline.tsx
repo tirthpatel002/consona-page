@@ -4,12 +4,14 @@ import {
   PX_PER_DAY,
   ZOOMS,
   axisRange,
+  axisTicks,
+  barColour,
+  monthBands,
   dependencyLinks,
   barsOf,
   dayOf,
   dragBar,
   isoOfDay,
-  monthTicks,
   openingScrollLeft,
   todayScrollLeft,
   withBounds,
@@ -30,6 +32,8 @@ export function TimelineView(props: ViewBodyProps) {
   const origin = useRef(0)
   const [ghost, setGhost] = useState<number | null>(null)
   const [showNames, setShowNames] = useState(true)
+  const [scrolled, setScrolled] = useState(0)
+  const [viewWidth, setViewWidth] = useState(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   // Hooks stay above the early return; these are safe to compute without a date property.
@@ -37,10 +41,20 @@ export function TimelineView(props: ViewBodyProps) {
   const bars = dateProp ? barsOf(rows, dateProp.id) : []
   const today = dayOf(new Date(now).toISOString())
   // Open on the first project rather than on the empty weeks before it.
-  const openAt = openingScrollLeft(axisRange(bars, today).from, bars, today, px)
+  const openAt = openingScrollLeft(axisRange(bars, today).from, bars, today, px, true)
   useEffect(() => {
     const el = scrollRef.current
-    if (el) el.scrollLeft = openAt
+    if (!el) return
+    el.scrollLeft = openAt
+    setViewWidth(el.clientWidth)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      setViewWidth(el.clientWidth)
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
   }, [openAt])
 
   if (!dateProp) return <p className="page-db__muted">Add a date property to use the timeline.</p>
@@ -54,6 +68,16 @@ export function TimelineView(props: ViewBodyProps) {
     : []
   const rowIndex = new Map(bars.map((b, i) => [b.id, i]))
   const undated = rows.filter((r) => !byId.has(r.id))
+  const colourProps = schema.properties.filter((p) => p.type === 'select' || p.type === 'status')
+  const colourBy = typeof view.options['colourBy'] === 'string' ? view.options['colourBy'] : ''
+  const colourOf = (id: string): string | null => {
+    if (!colourBy) return null
+    const row = rows.find((r) => r.id === id)
+    return row ? barColour(schema, colourBy, row.values) : null
+  }
+  const todayLeft = (today - from) * px
+  const ticks = axisTicks(from, to, px, zoom)
+  const bands = monthBands(from, to)
   /** Brings today back into view, a third in from the left edge. */
   const jumpToToday = () => {
     const el = scrollRef.current
@@ -110,6 +134,21 @@ export function TimelineView(props: ViewBodyProps) {
             ))}
           </Select>
         ) : null}
+        {colourProps.length ? (
+          <Select
+            aria-label="Colour bars by"
+            value={colourBy}
+            disabled={locked}
+            onChange={(e) => props.onViewOptions?.({ ...view.options, colourBy: e.currentTarget.value })}
+          >
+            <option value="">No colour</option>
+            {colourProps.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <span className="page-db__tl-spacer" />
         <Select
           aria-label="Timeline zoom"
@@ -144,16 +183,55 @@ export function TimelineView(props: ViewBodyProps) {
             ))}
           </div>
         ) : null}
-        <div className="page-db__tl-scroll" ref={scrollRef}>
+        <div
+          className="page-db__tl-scroll"
+          ref={scrollRef}
+          onScroll={(e) => {
+            setScrolled(e.currentTarget.scrollLeft)
+          }}
+        >
           <div className="page-db__tl-canvas" style={{ width }}>
             <div className="page-db__tl-axis">
-              {monthTicks(from, to, px).map((t) => (
-                <span key={t.at} className="page-db__tl-tick" style={{ left: t.at * px }}>
-                  {t.label}
-                </span>
-              ))}
+              <div className="page-db__tl-bands">
+                {bands.map((b) => (
+                  <span key={b.at} className="page-db__tl-band" style={{ left: b.at * px, width: b.days * px }}>
+                    {b.days * px >= 44 ? b.label : null}
+                  </span>
+                ))}
+              </div>
+              <div className="page-db__tl-ticks">
+                {ticks.map((t) => (
+                  <span
+                    key={t.at}
+                    className={`page-db__tl-tick${t.major ? ' is-major' : ''}`}
+                    style={{ left: t.at * px }}
+                  >
+                    {t.label}
+                  </span>
+                ))}
+              </div>
             </div>
-            <div className="page-db__tl-today" style={{ left: (today - from) * px }} aria-hidden="true" />
+            {ticks.map((t) => (
+              <span
+                key={`grid-${String(t.at)}`}
+                className={`page-db__tl-gridline${t.major ? ' is-major' : ''}`}
+                style={{ left: t.at * px }}
+                aria-hidden="true"
+              />
+            ))}
+            <div className="page-db__tl-today" style={{ left: todayLeft }}>
+              <span className="page-db__tl-today-chip">Today</span>
+            </div>
+            {todayLeft < scrolled - 1 ? (
+              <span className="page-db__tl-today-edge" style={{ left: scrolled + 4 }}>
+                {`\u2190 Today`}
+              </span>
+            ) : null}
+            {viewWidth > 0 && todayLeft > scrolled + viewWidth ? (
+              <span className="page-db__tl-today-edge" style={{ left: scrolled + viewWidth - 64 }}>
+                {`Today \u2192`}
+              </span>
+            ) : null}
             {links.length ? (
               <svg className="page-db__tl-links" width={width} height={bars.length * 32 + 24} aria-hidden="true">
                 {links.map((l) => {
@@ -176,16 +254,22 @@ export function TimelineView(props: ViewBodyProps) {
             ) : null}
             {bars.map((b) => {
               const live = drag?.id === b.id ? dragBar(b, drag.edge, drag.delta) : b
-              const barWidth = (live.end - live.start + 1) * px
+              const single = live.start === live.end
+              const barWidth = single ? Math.max(px, 14) : (live.end - live.start + 1) * px
               // A bar too narrow to hold its name shows the name beside it, where it stays readable.
               const narrow = barWidth < 72
               return (
                 <div key={b.id} className="page-db__tl-row" data-row={b.id}>
                   <div
-                    className="page-db__tl-bar"
+                    className={`page-db__tl-bar${single ? ' is-point' : ''}${
+                      colourOf(b.id) ? ` page-db__chip--${String(colourOf(b.id))}` : ''
+                    }`}
                     role="button"
                     tabIndex={0}
-                    style={{ left: (live.start - from) * px, width: (live.end - live.start + 1) * px }}
+                    style={{
+                      left: (live.start - from) * px,
+                      width: single ? Math.max(px, 14) : (live.end - live.start + 1) * px,
+                    }}
                     title={`${isoOfDay(live.start)}${live.end > live.start ? ` to ${isoOfDay(live.end)}` : ''}`}
                     onPointerDown={(e) => begin(e, b.id, 'move')}
                     onPointerMove={moveTo}
@@ -216,7 +300,11 @@ export function TimelineView(props: ViewBodyProps) {
                       onPointerMove={moveTo}
                       onPointerUp={finish}
                     />
-                    {narrow ? null : <span className="page-db__tl-label">{name(b.id)}</span>}
+                    {single ? (
+                      <span className="page-db__tl-dot" aria-hidden="true" />
+                    ) : narrow ? null : (
+                      <span className="page-db__tl-label">{name(b.id)}</span>
+                    )}
                     <span
                       className="page-db__tl-handle page-db__tl-handle--end"
                       hidden={px * (live.end - live.start + 1) < 40}

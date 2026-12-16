@@ -42,7 +42,9 @@ const views = [
   view('v_gallery', 'Gallery', 'gallery', { options: { cardSize: 'medium', cover: 'cover' } }),
   view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
   view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
-  view('v_time', 'Quarter timeline', 'timeline', { options: { zoom: 'week', dateProperty: 'target' } }),
+  view('v_time', 'Quarter timeline', 'timeline', {
+    options: { zoom: 'week', dateProperty: 'target', colourBy: 'status' },
+  }),
 ]
 const PROJECTS = [
   ['Warehouse cutover', 'Tom Okafor', 'st_build', 's_blocked', ['t_data', 't_vendor'], '2027-01-18', 240000, false, 'Move the analytics warehouse to the new platform, with a two-week parallel run.'],
@@ -76,12 +78,28 @@ const PROJECTS = [
   ['Retire old composer', 'Ana Duarte', 'st_launch', 's_done', [], '2027-01-30', 0, true, 'Old composer removed after the docs workspace moved.'],
   ['Programme budget review', 'Priya Raman', 'st_design', 's_todo', ['t_finance'], '2027-03-19', 0, false, 'Quarter spend against the approved budget.'],
 ]
+// Days each project runs for. Undefined keeps it a single date, so the timeline shows both kinds.
+const SPANS = [
+  11, 7, 6, undefined, 4, undefined, 12, undefined, undefined, 5, 3, undefined, undefined, 6, undefined, 4, 8,
+  undefined, undefined, 3, 7, undefined, 5, 6, 4, undefined, undefined, undefined, 2, undefined,
+]
+const plusDays = (iso, days) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 const now = Date.parse('2026-12-15T18:30:00Z')
 const rows = PROJECTS.map(([title, owner, stage, status, tags, target, budget, approved, brief], i) => ({
   key: `${DATABASE_ID}\u0000r${String(i + 1).padStart(2, '0')}`,
   id: `r${String(i + 1).padStart(2, '0')}`,
   databaseId: DATABASE_ID,
-  values: { title, owner, stage, status, tags, target: { start: target }, budget, approved, brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1 },
+  values: {
+    title,
+    owner,
+    stage,
+    status,
+    tags,
+    target: SPANS[i] ? { start: target, end: plusDays(target, SPANS[i] - 1) } : { start: target },
+    budget,
+    approved,
+    brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1 },
   revision: 1, seq: i + 1, createdAt: now + i * 60000, updatedAt: now + i * 60000,
 }))
 const database = {

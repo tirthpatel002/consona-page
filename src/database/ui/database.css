@@ -875,13 +875,14 @@
 /* The row names sit outside the scrolling canvas, so they stay put while the axis moves. */
 .page-db__tl-names {
   flex: 0 0 auto;
-  width: 9.5rem;
-  max-width: 34vw;
+  width: max-content;
+  min-width: 8rem;
+  max-width: 22rem;
   border-top: var(--page-border-width) solid var(--page-border);
   border-right: var(--page-border-width) solid var(--page-border);
 }
 .page-db__tl-names-head {
-  height: 1.5rem;
+  height: 2.5rem;
   border-bottom: var(--page-border-width) solid var(--page-border);
 }
 .page-db__tl-name {
@@ -912,7 +913,8 @@
 }
 @media (max-width: 480px) {
   .page-db__tl-names {
-    width: 6.5rem;
+    min-width: 6rem;
+    max-width: 45vw;
   }
 }
 .page-db__tl-canvas {
@@ -921,8 +923,78 @@
 }
 .page-db__tl-axis {
   position: relative;
-  height: 1.5rem;
+  height: 2.5rem;
   border-bottom: var(--page-border-width) solid var(--page-border);
+}
+/* Month band over numbered ticks: the scale reads as months and as days at the same time. */
+.page-db__tl-bands {
+  position: relative;
+  height: 1.25rem;
+}
+.page-db__tl-band {
+  position: absolute;
+  top: 0;
+  height: 1.25rem;
+  padding-left: 0.375rem;
+  border-left: var(--page-border-width) solid var(--page-border);
+  font-size: 0.75rem;
+  color: var(--page-fg);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.page-db__tl-ticks {
+  position: relative;
+  height: 1.25rem;
+}
+.page-db__tl-tick {
+  position: absolute;
+  top: 0;
+  padding-left: 0.25rem;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--page-muted-fg);
+  white-space: nowrap;
+}
+.page-db__tl-tick.is-major {
+  color: var(--page-fg);
+  font-weight: 600;
+}
+.page-db__tl-gridline {
+  position: absolute;
+  top: 2.5rem;
+  bottom: 0;
+  width: 1px;
+  background: var(--page-border);
+  pointer-events: none;
+}
+.page-db__tl-gridline.is-major {
+  background: color-mix(in oklch, var(--page-border) 45%, var(--page-fg));
+}
+.page-db__tl-today-edge {
+  position: absolute;
+  top: 1.3rem;
+  z-index: 2;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--page-fg);
+  color: var(--page-bg);
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.page-db__tl-today-chip {
+  position: absolute;
+  top: 1.3rem;
+  left: 2px;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--page-fg);
+  color: var(--page-bg);
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .page-db__tl-tick {
   position: absolute;
@@ -939,7 +1011,8 @@
   bottom: 0;
   width: 1px;
   background: var(--page-fg);
-  opacity: 0.4;
+  opacity: 0.55;
+  z-index: 1;
 }
 .page-db__tl-row {
   position: relative;
@@ -952,7 +1025,22 @@
   height: 1.5rem;
   display: flex;
   align-items: center;
-  background: var(--page-hover-fill);
+  background: color-mix(in oklch, var(--chip, var(--page-hover-fill)) 78%, var(--page-fg) 22%);
+  border-radius: 3px;
+}
+.page-db__tl-bar.is-point {
+  background: none;
+}
+.page-db__tl-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.625rem;
+  height: 0.625rem;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--chip, var(--page-fg)) 70%, var(--page-fg) 30%);
+  pointer-events: none;
   border: var(--page-border-width) solid var(--page-border);
   border-radius: var(--page-r-atom);
   font-size: 0.8125rem;

@@ -40,10 +40,15 @@ export function barsOf(rows: readonly StoredRow[], propertyId: string): Bar[] {
   return out
 }
 
-/** The days the axis covers: all bars plus today, with a margin, and at least a month. */
+/**
+ * The days the axis covers: every bar with a margin, so the projects fill the view instead of a plan for next
+ * quarter opening on weeks of empty space. Today is included only when the projects already reach it; when it
+ * sits outside, the today marker pins to the edge of the view. With no dated rows the axis is today plus a month.
+ */
 export function axisRange(bars: readonly Bar[], today: number): { from: number; to: number } {
-  let from = today - 7
-  let to = today + 30
+  if (bars.length === 0) return { from: today - 7, to: today + 30 }
+  let from = Infinity
+  let to = -Infinity
   for (const b of bars) {
     from = Math.min(from, b.start - 3)
     to = Math.max(to, b.end + 7)
@@ -67,7 +72,7 @@ export function withBounds(value: DateValue | undefined, start: number, end: num
 }
 
 /** The smallest gap two axis labels may have before one is dropped, so labels never overlap. */
-export const MIN_TICK_GAP_PX = 56
+export const MIN_TICK_GAP_PX = 36
 
 /**
  * Month labels with their offset in days from the start of the axis. Pass the pixels-per-day of the current
@@ -93,10 +98,110 @@ export function monthTicks(from: number, to: number, pxPerDay = 0): { label: str
  * Where the timeline opens: on the first project, not on the empty weeks before it. With no dated rows it
  * opens on today. A little margin keeps the first bar off the very edge.
  */
-export function openingScrollLeft(from: number, bars: readonly Bar[], today: number, pxPerDay: number): number {
+export function openingScrollLeft(
+  from: number,
+  bars: readonly Bar[],
+  today: number,
+  pxPerDay: number,
+  withToday = false,
+): number {
   const first = bars.reduce<number | null>((min, b) => (min === null || b.start < min ? b.start : min), null)
-  const day = first ?? today
+  // `withToday` keeps the today line on screen when the view opens; otherwise the projects lead.
+  const day = first === null || withToday ? Math.min(first ?? today, today) : first
   return Math.max(0, Math.round((day - from) * pxPerDay) - 8)
+}
+
+export interface MonthBand {
+  readonly at: number
+  /** Days the month covers inside the axis. */
+  readonly days: number
+  readonly label: string
+}
+
+/** One band per month the axis touches, so the scale reads as months even when the ticks are days. */
+export function monthBands(from: number, to: number): MonthBand[] {
+  const out: MonthBand[] = []
+  for (let d = from; d <= to; d++) {
+    const date = new Date(d * DAY)
+    if (d !== from && date.getUTCDate() !== 1) continue
+    const monthEnd = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0) / DAY
+    const start = Math.max(d, from)
+    const end = Math.min(monthEnd, to)
+    out.push({
+      at: start - from,
+      days: end - start + 1,
+      label: date.toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+    })
+  }
+  return out
+}
+
+export interface AxisTick {
+  /** Offset in days from the start of the axis. */
+  readonly at: number
+  readonly label: string
+  /** A month boundary, drawn heavier than the ticks inside the month. */
+  readonly major: boolean
+}
+
+/** The step, in days, between ticks at each zoom: every day, every week, every month, every quarter. */
+const TICK_STEP: Readonly<Record<Zoom, number>> = { day: 1, week: 7, month: 0, quarter: 0, year: 0 }
+
+/**
+ * Ticks along the axis at the step the zoom calls for, labelled the way the step reads: day numbers at day and
+ * week zoom, month names at month zoom, quarters at quarter and year zoom. Ticks too close to the previous one
+ * are dropped, so the scale stays readable on a phone.
+ */
+export function axisTicks(from: number, to: number, pxPerDay: number, zoom: Zoom): AxisTick[] {
+  const out: AxisTick[] = []
+  let lastLeft: number | null = null
+  const push = (day: number, label: string, major: boolean) => {
+    const at = day - from
+    const left = at * pxPerDay
+    if (lastLeft !== null && left - lastLeft < MIN_TICK_GAP_PX) return
+    out.push({ at, label, major })
+    lastLeft = left
+  }
+  const step = TICK_STEP[zoom]
+  if (step > 0) {
+    let d = from
+    if (step === 7) d += (8 - new Date(d * DAY).getUTCDay()) % 7
+    for (; d <= to; d += step) {
+      const date = new Date(d * DAY)
+      push(d, String(date.getUTCDate()), date.getUTCDate() === 1)
+    }
+    return out
+  }
+  for (let d = from; d <= to; d++) {
+    const date = new Date(d * DAY)
+    if (d !== from && date.getUTCDate() !== 1) continue
+    const month = date.getUTCMonth()
+    if (zoom === 'month') push(d, date.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), true)
+    else if (month % 3 === 0) push(d, `Q${String(month / 3 + 1)}`, true)
+  }
+  return out
+}
+
+/** The colour a row's bar takes from the view's colour-by select or status property. */
+export function barColour(
+  schema: { readonly properties: readonly { readonly id: string; readonly type: string; readonly config?: unknown }[] },
+  colourBy: string,
+  values: Readonly<Record<string, unknown>>,
+): string | null {
+  const property = schema.properties.find((p) => p.id === colourBy)
+  if (!property || (property.type !== 'select' && property.type !== 'status')) return null
+  const chosen = values[colourBy]
+  const ids = Array.isArray(chosen)
+    ? chosen.map(String)
+    : chosen === undefined || chosen === null
+      ? []
+      : [String(chosen)]
+  const config = property.config as { options?: readonly { id: string; color?: string }[] } | undefined
+  for (const id of ids) {
+    const option = config?.options?.find((o) => o.id === id)
+    if (option?.color) return option.color
+  }
+  return null
 }
 
 /** Where the scroll container has to sit so `today` is in view: a third in from the left edge. */
