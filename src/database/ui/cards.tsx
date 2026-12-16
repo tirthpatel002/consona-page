@@ -28,7 +28,7 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
   return null
 }
 
-/** How many properties a card shows before the rest become a count. Notion calls this the card preview. */
+/** How many properties a card shows before the rest become a count. */
 export const CARD_PREVIEW = 3
 
 function Card({
@@ -52,6 +52,8 @@ function Card({
   const previews: { id: string; name: string; node: React.ReactNode }[] = []
   for (const c of props.columns) {
     if (!c.visible || c.property.type === 'title' || c.property.type === 'files') continue
+    // The column already says what the group-by property holds, so the card does not repeat it.
+    if (c.property.id === props.view.group?.property || c.property.id === props.view.subGroup?.property) continue
     if (c.source?.type === 'relation') {
       const ids = (props.stored?.get(row.id)?.values[c.source.id] as readonly string[] | undefined) ?? []
       if (!ids.length) continue
@@ -76,7 +78,7 @@ function Card({
 
   return (
     <article
-      className={`page-db__card${checked ? ' is-selected' : ''}`}
+      className={`page-db__card${checked ? ' page-db__card--selected' : ''}`}
       data-row={row.id}
       draggable={movable}
       onDragStart={(e) => {
@@ -106,6 +108,11 @@ function Card({
         >
           {text || 'Untitled'}
         </button>
+        {hidden > 0 ? (
+          <span className="page-db__card-more" title={previews.map((p) => p.name).join(', ')}>
+            {'\u2026'}
+          </span>
+        ) : null}
       </div>
       {shown.length || hidden > 0 ? (
         <div className="page-db__card-props">
@@ -114,11 +121,6 @@ function Card({
               {p.node}
             </span>
           ))}
-          {hidden > 0 ? (
-            <span className="page-db__card-more" title={previews.map((p) => p.name).join(', ')}>
-              {'\u2026'}
-            </span>
-          ) : null}
         </div>
       ) : null}
     </article>

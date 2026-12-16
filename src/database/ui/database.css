@@ -752,12 +752,14 @@
 .page-db__card-check:focus-visible {
   opacity: 1;
 }
-.page-db__card.is-selected {
+.page-db__card--selected {
   box-shadow: inset 0 0 0 2px var(--page-accent, #2383e2);
 }
 .page-db__card-more {
   font-size: 0.75rem;
   color: var(--page-muted-fg);
+  margin-left: auto;
+  align-self: flex-start;
 }
 .page-db__card-title {
   all: unset;
@@ -2338,4 +2340,15 @@
 .page-db__row:hover .page-db__grip,
 .page-db__grip:focus-visible {
   opacity: 1;
+}
+
+/* One column per swipe on a phone: the next column starts off-screen instead of being sliced. */
+@media (max-width: 480px) {
+  .page-db__board {
+    scroll-snap-type: x mandatory;
+  }
+  .page-db__column {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+  }
 }

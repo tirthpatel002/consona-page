@@ -24,6 +24,7 @@ async function mountBoard() {
       { op: 'addProperty', id: 'owner', name: 'Owner', type: 'text' },
       { op: 'addProperty', id: 'area', name: 'Area', type: 'text' },
       { op: 'addProperty', id: 'note', name: 'Note', type: 'text' },
+      { op: 'addProperty', id: 'extra', name: 'Extra', type: 'text' },
       { op: 'addView', id: 'v_board', layout: 'board', name: 'Board' },
       {
         op: 'updateView',
@@ -33,7 +34,7 @@ async function mountBoard() {
       {
         op: 'addRow',
         id: 'r1',
-        values: { title: 'Billing migration', stage: 'doing', owner: 'Priya', area: 'Discovery', note: 'x' },
+        values: { title: 'Billing migration', stage: 'doing', owner: 'Priya', area: 'Discovery', note: 'x', extra: 'y' },
       },
     ],
   }) } catch (e) { console.log('EDITFAIL', String(e)) }
@@ -63,11 +64,13 @@ describe('board and gallery cards', () => {
     const { el, unmount } = await mountBoard()
     const props = el.querySelector('.page-db__card-props')
     const items = [...(props?.children ?? [])] as HTMLElement[]
-    const more = items.find((n) => n.className.includes('page-db__card-more'))
-    expect(items.filter((n) => !n.className.includes('page-db__card-more'))).toHaveLength(3)
+    expect(items).toHaveLength(3)
+    const more = el.querySelector('.page-db__card-more')
+    expect(more?.parentElement?.className).toContain('page-db__card-head')
     expect(more?.textContent?.trim()).toBe('…')
-    expect(more?.getAttribute('title') ?? '').toContain('Note')
-    expect(props?.textContent ?? '').not.toContain('Note')
+    expect(more?.getAttribute('title') ?? '').toContain('Extra')
+    expect(props?.textContent ?? '').not.toContain('Extra')
+    expect(props?.textContent ?? '').not.toContain('Doing')
     unmount()
   })
 
