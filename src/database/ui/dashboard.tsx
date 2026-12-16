@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   parseWidgets,
   widgetHeight,
@@ -22,6 +22,29 @@ const newWidgetId = (): string => `w${Math.random().toString(36).slice(2, 10)}`
  * height. Widgets update when a row changes because each one subscribes to the store. Edit mode adds, removes,
  * retargets and resizes widgets.
  */
+/**
+ * A widget body with a fixed height. When its content is taller than the widget it says so:
+ * a fade at the bottom and a thin scrollbar, so a cut card reads as scrollable, not broken.
+ */
+function ScrollBody({ children }: { readonly children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => setScrolls(el.scrollHeight > el.clientHeight + 1)
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [children])
+  return (
+    <div ref={ref} className="page-db__dash-body" data-scrolls={scrolls || undefined}>
+      {children}
+    </div>
+  )
+}
+
 export function DashboardView(props: ViewBodyProps) {
   const { view, locked } = props
   const depth = useContext(DashboardDepth)
@@ -100,7 +123,7 @@ export function DashboardView(props: ViewBodyProps) {
                 </button>
               </div>
             ) : null}
-            <div className="page-db__dash-body">
+            <ScrollBody>
               <DashboardDepth.Provider value={depth + 1}>
                 <Nested
                   databaseId={w.databaseId}
@@ -109,7 +132,7 @@ export function DashboardView(props: ViewBodyProps) {
                   onViewChange={(viewId) => patch(w.id, { viewId })}
                 />
               </DashboardDepth.Provider>
-            </div>
+            </ScrollBody>
           </section>
         ))}
       </div>

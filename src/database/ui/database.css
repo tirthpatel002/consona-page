@@ -1640,6 +1640,40 @@
   flex: 1;
   overflow: auto;
   padding: 0 8px;
+  /* A thin, always-visible bar so a fixed-height widget never hides that it scrolls. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--page-border) transparent;
+}
+.page-db__dash-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.page-db__dash-body::-webkit-scrollbar-thumb {
+  background: var(--page-border);
+  border-radius: 4px;
+}
+/* The fade only appears when there is more below, so an uncut widget stays clean. */
+.page-db__dash-widget {
+  position: relative;
+}
+.page-db__dash-widget:has(.page-db__dash-body[data-scrolls])::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 9px;
+  bottom: 1px;
+  height: 24px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--page-bg));
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+/* A widget's own view tabs and filter bar stay on one line: a wrapped bar looks broken in a card. */
+.page-db__dash-body .page-db__tabs,
+.page-db__dash-body .page-db__toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .page-db__new {
