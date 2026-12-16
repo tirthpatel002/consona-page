@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newDatabaseSchema, makeProperty } from '../schema'
 import type { DatabaseSchema, StoredRow, View } from '../types'
-import {
-  colorsFor,
-  columnsFor,
-  conditionsToFilter,
-  defaultColumnWidth,
-  moveTarget,
-  flatConditions,
-  formatNumber,
-  moveColumn,
-  searchRows,
-  setColumnVisible,
-  setColumnWidth,
-  progressOf,
-} from './model'
+import { cardPropertyChoices, colorsFor, columnsFor, conditionsToFilter, defaultColumnWidth, flatConditions, formatNumber, moveColumn, moveTarget, progressOf, searchRows, setColumnVisible, setColumnWidth, toggleCardProperty } from './model'
 
 function fixture() {
   const base = newDatabaseSchema('T')
@@ -130,5 +117,32 @@ describe('column widths', () => {
     const owner = { id: 'o', name: 'Owner', type: 'text', config: {} } as const
     expect(defaultColumnWidth(title)).toBeGreaterThan(defaultColumnWidth(owner))
     expect(defaultColumnWidth(owner)).toBeGreaterThanOrEqual(200)
+  })
+})
+
+describe('card property choices', () => {
+  it('leaves the title and the group-by property out of the card', () => {
+    const schema = {
+      title: 'T',
+      dataSourceId: 'd',
+      properties: [
+        makeProperty('Name', 'title', undefined, 'title'),
+        makeProperty('Owner', 'text', undefined, 'owner'),
+        makeProperty('Stage', 'select', { options: [] }, 'stage'),
+      ],
+      views: [],
+      automations: [],
+      templates: [],
+      locked: false,
+    } as unknown as DatabaseSchema
+    const view = { group: { property: 'stage', hideEmpty: false, order: [], hidden: [] } } as unknown as View
+    expect(cardPropertyChoices(schema, view).map((p) => p.id)).toEqual(['owner'])
+  })
+
+  it('writes the full list out before it removes anything, and never repeats a property', () => {
+    const choices = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as unknown as readonly Property[]
+    expect(toggleCardProperty(null, choices, 'b', false)).toEqual(['a', 'c'])
+    expect(toggleCardProperty(['a'], choices, 'b', true)).toEqual(['a', 'b'])
+    expect(toggleCardProperty(['a', 'b'], choices, 'b', true)).toEqual(['a', 'b'])
   })
 })

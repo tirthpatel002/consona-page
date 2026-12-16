@@ -32,6 +32,7 @@ import {
   setColumnVisible,
 } from './model'
 import { Select } from './select'
+import { cardPropertyChoices, toggleCardProperty } from './model'
 import { DateInput } from './dateInput'
 
 export interface PanelProps {
@@ -1056,6 +1057,31 @@ export function SettingsPanel({
               ))}
           </Select>
         </label>
+      ) : null}
+      {view.layout === 'board' || view.layout === 'gallery' ? (
+        <fieldset className="page-db__field page-db__field--checks">
+          <legend>Card properties</legend>
+          {cardPropertyChoices(schema, view).map((p) => {
+            const current = Array.isArray(view.options['cardProperties'])
+              ? view.options['cardProperties'].filter((v): v is string => typeof v === 'string')
+              : null
+            const choices = cardPropertyChoices(schema, view)
+            return (
+              <label key={p.id} className="page-db__check">
+                <input
+                  type="checkbox"
+                  checked={current === null || current.includes(p.id)}
+                  disabled={locked}
+                  onChange={(e) => {
+                    const next = toggleCardProperty(current, choices, p.id, e.currentTarget.checked)
+                    set({ options: { ...view.options, cardProperties: [...next] } })
+                  }}
+                />
+                <span>{p.name}</span>
+              </label>
+            )
+          })}
+        </fieldset>
       ) : null}
       {view.layout === 'gallery' ? (
         <>

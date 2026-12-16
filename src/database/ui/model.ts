@@ -236,6 +236,26 @@ export function displayText(property: Property, row: StoredRow): string {
   return valueToText(property, value)
 }
 
+/** The properties a card may show: everything but the title and the property the view groups by. */
+export function cardPropertyChoices(schema: DatabaseSchema, view: View): readonly Property[] {
+  return schema.properties.filter((p) => p.type !== 'title' && p.id !== view.group?.property && p.id !== view.subGroup?.property)
+}
+
+/**
+ * The card-property list after ticking or unticking one. An unset option means "all of them", so the first
+ * change has to write the full list out before it can remove anything.
+ */
+export function toggleCardProperty(
+  current: readonly string[] | null,
+  choices: readonly Property[],
+  id: string,
+  checked: boolean,
+): readonly string[] {
+  const base = current ?? choices.map((p) => p.id)
+  if (checked) return base.includes(id) ? base : [...base, id]
+  return base.filter((x) => x !== id)
+}
+
 // ---- manual order -------------------------------------------------------------------------------------------
 
 /**

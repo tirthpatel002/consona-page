@@ -12,7 +12,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const row = (values: StoredRow['values']): StoredRow => ({ id: 'r1', databaseId: 'd1', values, revision: 1, seq: 0 })
+const row = (values: StoredRow['values']): StoredRow => ({ id: 'r1', databaseId: 'd1', values, revision: 1, seq: 0, createdAt: 0, updatedAt: 0 })
 
 function show(type: PropertyType, values: StoredRow['values'], name = 'Cell') {
   const property: Property = makeProperty(name, type, undefined, 'p1')
