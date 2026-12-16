@@ -382,7 +382,13 @@
 }
 .page-db__row:hover .page-db__td,
 .page-db__row:hover .page-db__gutter {
-  background: color-mix(in oklab, var(--page-hover-fill) 70%, var(--page-bg));
+  /* Opaque base plus a tint layer: color-mix alone lets the columns scrolling
+     underneath a frozen cell show through the hovered row. */
+  background-color: var(--page-bg);
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--page-hover-fill) 70%, var(--page-bg)),
+    color-mix(in oklab, var(--page-hover-fill) 70%, var(--page-bg))
+  );
 }
 .page-db__row-x {
   opacity: 0;

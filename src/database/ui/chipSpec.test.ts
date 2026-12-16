@@ -95,3 +95,16 @@ describe('the chip, to the spec', () => {
     expect(group).toContain('padding: 6px 8px;')
   })
 })
+
+describe('hovered rows stay opaque', () => {
+  const css = readFileSync(new URL('./database.css', import.meta.url), 'utf8')
+  it('the hover fill is layered over an opaque cell background', () => {
+    const rule = css.match(/\.page-db__row:hover \.page-db__td,\s*\n\.page-db__row:hover \.page-db__gutter \{([^}]*)\}/)
+    expect(rule, 'hover rule for table cells').not.toBeNull()
+    const body = rule?.[1] ?? ''
+    // color-mix over a transparent fill alone lets the columns scrolling under a
+    // frozen cell show through the hovered row, so the base must stay opaque.
+    expect(body).toMatch(/background-color:\s*var\(--page-bg\)/)
+    expect(body).toMatch(/background-image:\s*linear-gradient/)
+  })
+})
