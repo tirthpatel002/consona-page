@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+import { makeProperty } from '../schema'
+import type { Property, PropertyType, StoredRow } from '../types'
+import { CellDisplay } from './cells'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+const row = (values: StoredRow['values']): StoredRow => ({ id: 'r1', databaseId: 'd1', values, revision: 1, seq: 0 })
+
+function show(type: PropertyType, values: StoredRow['values'], name = 'Cell') {
+  const property: Property = makeProperty(name, type, undefined, 'p1')
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<CellDisplay property={property} row={row(values)} />))
+  return { el, unmount: () => act(() => root.unmount()) }
+}
+
+describe('cell icons', () => {
+  it('gives a file the glyph of its kind', () => {
+    const { el, unmount } = show('files', {
+      p1: [
+        { name: 'brief.pdf', url: 'https://example.com/brief.pdf' },
+        { name: 'shot.png', url: 'https://example.com/shot.png' },
+      ],
+    })
+    const chips = [...el.querySelectorAll('.page-db__file')]
+    expect(chips).toHaveLength(2)
+    expect(chips[0]?.querySelector('svg')).not.toBeNull()
+    expect(chips[0]?.textContent).toBe('brief.pdf')
+    expect(chips[1]?.querySelector('svg')).not.toBeNull()
+    unmount()
+  })
+
+  it('gives a file with no extension a plain file glyph rather than nothing', () => {
+    const { el, unmount } = show('files', { p1: [{ name: 'README' }] })
+    expect(el.querySelector('.page-db__file svg')).not.toBeNull()
+    unmount()
+  })
+
+  it('draws no chip for an empty files cell', () => {
+    const { el, unmount } = show('files', { p1: [] })
+    expect(el.querySelector('.page-db__chip')).toBeNull()
+    unmount()
+  })
+})

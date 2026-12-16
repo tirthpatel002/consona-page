@@ -1,5 +1,6 @@
 import { NO_VALUE_OPS, cellValue, matchesFilter } from '../query'
 import { valueToText } from '../schema'
+import { formatDateText } from './dateFormat'
 import type {
   Color,
   DatabaseSchema,
@@ -228,6 +229,7 @@ export function progressOf(value: number, property: Property): number {
 export function displayText(property: Property, row: StoredRow): string {
   const value = cellValue(property, row)
   if (property.type === 'number' && typeof value === 'number') return formatNumber(value, property)
+  if (property.type === 'date') return formatDateText(value as { start: string; end?: string } | undefined)
   if (property.type === 'created_time' || property.type === 'last_edited_time') {
     return new Date(String(value)).toISOString().slice(0, 16).replace('T', ' ')
   }

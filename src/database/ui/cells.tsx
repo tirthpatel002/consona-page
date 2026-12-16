@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent } from 'react'
+import { CalendarDays, File as FileGlyph, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo } from 'lucide-react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { propertyType } from '../properties'
 import { cellValue } from '../query'
 import type { DateValue, FileValue, Property, SelectOption, StoredRow } from '../types'
@@ -7,11 +8,24 @@ import { TagPicker } from './tagPicker'
 import { displayText, formatNumber, progressOf } from './model'
 import { Select } from './select'
 import { DateInput } from './dateInput'
+import { formatDateText } from './dateFormat'
 
 const optionsOf = (property: Property): readonly SelectOption[] =>
   property.type === 'select' || property.type === 'multi_select' || property.type === 'status'
     ? property.config.options
     : []
+
+/** The glyph a file gets from its extension, so a cell says what kind of file it holds before the name is read. */
+export function fileIcon(name: string): ReactNode {
+  const ext = name.split('.').pop()?.toLowerCase() ?? ''
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic', 'bmp'].includes(ext)) return <FileImage size={12} aria-hidden="true" />
+  if (['mp4', 'mov', 'webm', 'mkv', 'avi'].includes(ext)) return <FileVideo size={12} aria-hidden="true" />
+  if (['mp3', 'wav', 'm4a', 'ogg', 'flac'].includes(ext)) return <FileAudio size={12} aria-hidden="true" />
+  if (['csv', 'xlsx', 'xls', 'numbers'].includes(ext)) return <FileSpreadsheet size={12} aria-hidden="true" />
+  if (['zip', 'tar', 'gz', 'rar', '7z'].includes(ext)) return <FileArchive size={12} aria-hidden="true" />
+  if (['pdf', 'doc', 'docx', 'txt', 'md', 'rtf'].includes(ext)) return <FileText size={12} aria-hidden="true" />
+  return <FileGlyph size={12} aria-hidden="true" />
+}
 
 export const Chip = ({ option }: { readonly option: SelectOption }) => (
   <span className={`page-db__chip page-db__chip--${option.color}`}>{option.name}</span>
@@ -46,6 +60,39 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
           {ids.map((id) => {
             const option = property.config.options.find((o) => o.id === id)
             return option ? <Chip key={id} option={option} /> : null
+          })}
+        </span>
+      )
+    }
+    case 'date': {
+      const d = value as DateValue | null | undefined
+      if (!d?.start) return null
+      return (
+        <span className="page-db__chip page-db__chip--default page-db__date" title={formatDateText(d)}>
+          <CalendarDays size={12} aria-hidden="true" />
+          {formatDateText(d)}
+        </span>
+      )
+    }
+    case 'files': {
+      const files = (value as readonly FileValue[] | undefined) ?? []
+      if (!files.length) return null
+      return (
+        <span className="page-db__chips">
+          {files.map((f, i) => {
+            const href = f.url ? safeHref(f.url, 'url') : null
+            return (
+              <span key={`${f.name}-${String(i)}`} className="page-db__chip page-db__chip--default page-db__file">
+                {fileIcon(f.name)}
+                {href ? (
+                  <a href={href} target="_blank" rel="noreferrer noopener">
+                    {f.name}
+                  </a>
+                ) : (
+                  f.name
+                )}
+              </span>
+            )
           })}
         </span>
       )
