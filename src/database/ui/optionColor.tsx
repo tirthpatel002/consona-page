@@ -21,8 +21,11 @@ export function colorValueFor(color: Color): string | null {
   return OPTION_COLORS.find((choice) => choice.name.toLowerCase() === color)?.value ?? null
 }
 
-/** The colour control beside an option in the property panel: one swatch, one shared picker. */
-export function OptionColorButton({
+/**
+ * An option chip that is its own colour control: the chip shows the colour, and clicking it opens the picker on that
+ * option. No separate swatch sits beside it.
+ */
+export function OptionColorChip({
   option,
   onChange,
 }: {
@@ -31,18 +34,19 @@ export function OptionColorButton({
 }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
   return (
-    <span className="page-db__option-color">
+    <>
       <button
         type="button"
-        className="page-db__swatch"
+        className={`page-db__chip page-db__chip--${option.color} page-db__chip--control`}
         aria-label={`Colour for ${option.name}`}
         aria-haspopup="dialog"
         aria-expanded={anchor !== null}
-        style={{ background: colorValueFor(option.color) ?? 'var(--page-hover-fill)' }}
         onClick={(event) => {
           setAnchor(event.currentTarget.getBoundingClientRect())
         }}
-      />
+      >
+        {option.name}
+      </button>
       {anchor ? (
         <Popover
           anchor={anchor}
@@ -62,6 +66,6 @@ export function OptionColorButton({
           />
         </Popover>
       ) : null}
-    </span>
+    </>
   )
 }

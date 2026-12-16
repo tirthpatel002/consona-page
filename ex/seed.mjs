@@ -334,14 +334,14 @@ try {
     ),
   )
   log(
-    'option swatches',
+    'option chips',
     JSON.stringify(
       await page.evaluate(() => {
-        const swatches = [...document.querySelectorAll('.page-db__swatch')]
+        const chips = [...document.querySelectorAll('.page-db__chip--control')]
         return {
-          count: swatches.length,
-          labels: swatches.slice(0, 6).map((s) => s.getAttribute('aria-label')),
-          sizes: swatches.slice(0, 3).map((s) => {
+          count: chips.length,
+          labels: chips.slice(0, 6).map((s) => s.getAttribute('aria-label')),
+          sizes: chips.slice(0, 3).map((s) => {
             const r = s.getBoundingClientRect()
             return { w: Math.round(r.width), h: Math.round(r.height) }
           }),
@@ -350,9 +350,9 @@ try {
     ),
   )
   await page.evaluate(() => {
-    const swatch = [...document.querySelectorAll('.page-db__swatch')][0]
-    swatch?.scrollIntoView({ block: 'center' })
-    swatch?.click()
+    const chip = [...document.querySelectorAll('.page-db__chip--control')][0]
+    chip?.scrollIntoView({ block: 'center' })
+    chip?.click()
   })
   await pause(600)
   log(
@@ -461,6 +461,36 @@ try {
     if (scroller) scroller.scrollLeft = 0
   })
   await pause(200)
+
+  // The remove control: absent from the static view, revealed on hover, and nothing moves between the two.
+  const measureRow = async () =>
+    page.evaluate(() => {
+      const db = document.querySelector('[data-database="db_hiring"]')
+      const row = db?.querySelector('.page-db__row')
+      const thumb = db?.querySelector('.page-db__file-slot')
+      const x = db?.querySelector('.page-db__file-x')
+      const t = thumb?.getBoundingClientRect()
+      return {
+        rowHeight: row ? Math.round(row.getBoundingClientRect().height * 10) / 10 : null,
+        thumb: t ? { w: Math.round(t.width), h: Math.round(t.height), x: Math.round(t.x) } : null,
+        xOpacity: x ? getComputedStyle(x).opacity : null,
+        xVisible: x ? getComputedStyle(x).visibility : null,
+      }
+    })
+  await page.mouse.move(900, 780)
+  await pause(300)
+  log('remove x away', JSON.stringify(await measureRow()))
+  await shot('remove-x-away')
+  const thumbPoint = await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    const thumb = db?.querySelector('.page-db__file-slot')
+    const r = thumb?.getBoundingClientRect()
+    return r ? { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } : null
+  })
+  if (thumbPoint) await page.mouse.move(thumbPoint.x, thumbPoint.y)
+  await pause(350)
+  log('remove x hover', JSON.stringify(await measureRow()))
+  await shot('remove-x-hover')
 
   // A Files cell holding a picture, a video and a document: same square for both kinds of media, chip for the PDF.
   await page.setViewport({ width: 1280, height: 900 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { OptionColorButton } from './optionColor'
+import { OptionColorChip } from './optionColor'
 import { calculationsFor, filterOps } from '../query'
 import { propertyType } from '../properties'
 import type { DatabaseStep } from '../engine'
@@ -755,21 +755,19 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
             {options ? (
               <div className="page-db__prop-options">
                 {options.map((o) => (
-                  <span key={o.id} className={`page-db__chip page-db__chip--${o.color}`}>
-                    {o.name}
-                    <OptionColorButton
-                      option={o}
-                      onChange={(color) => {
-                        edit([
-                          {
-                            op: 'setPropertyConfig',
-                            id: p.id,
-                            config: { ...p.config, options: options.map((x) => (x.id === o.id ? { ...x, color } : x)) },
-                          },
-                        ])
-                      }}
-                    />
-                  </span>
+                  <OptionColorChip
+                    key={o.id}
+                    option={o}
+                    onChange={(color) => {
+                      edit([
+                        {
+                          op: 'setPropertyConfig',
+                          id: p.id,
+                          config: { ...p.config, options: options.map((x) => (x.id === o.id ? { ...x, color } : x)) },
+                        },
+                      ])
+                    }}
+                  />
                 ))}
                 <input
                   className="page-db__input page-db__input--add"

@@ -543,23 +543,29 @@ function FilesEditor({
   const input = useRef<HTMLInputElement | null>(null)
   return (
     <span className="page-db__chips">
-      {value.map((f, i) => (
-        <span key={`${f.name}-${String(i)}`} className="page-db__chip page-db__chip--default">
-          <FileChip file={f} />
-          {disabled ? null : (
-            <button
-              type="button"
-              className="page-db__chip-x"
-              aria-label={`Remove ${f.name}`}
-              onClick={() => {
-                onCommit(value.filter((_, j) => j !== i))
-              }}
-            >
-              ×
-            </button>
-          )}
-        </span>
-      ))}
+      {value.map((f, i) => {
+        const media = fileKind(f) !== 'file'
+        return (
+          <span
+            key={`${f.name}-${String(i)}`}
+            className={media ? 'page-db__file-slot' : 'page-db__chip page-db__chip--default'}
+          >
+            <FileChip file={f} />
+            {disabled ? null : (
+              <button
+                type="button"
+                className={media ? 'page-db__file-x' : 'page-db__chip-x'}
+                aria-label={`Remove ${f.name}`}
+                onClick={() => {
+                  onCommit(value.filter((_, j) => j !== i))
+                }}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        )
+      })}
       {disabled ? null : (
         <span className="page-db__file-tools">
           <input

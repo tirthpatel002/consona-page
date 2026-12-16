@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OPTION_COLORS, OptionColorButton, colorNameFor, colorValueFor } from './optionColor'
+import { OPTION_COLORS, OptionColorChip, colorNameFor, colorValueFor } from './optionColor'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -24,10 +24,13 @@ describe('the option colour picker', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
     const root = createRoot(el)
-    act(() => root.render(<OptionColorButton option={{ id: 'o1', name: 'Discovery', color: 'gray' }} onChange={onChange} />))
-    const swatch = el.querySelector<HTMLButtonElement>('.page-db__swatch')
-    expect(swatch?.getAttribute('aria-label')).toBe('Colour for Discovery')
-    act(() => swatch?.click())
+    act(() => root.render(<OptionColorChip option={{ id: 'o1', name: 'Discovery', color: 'gray' }} onChange={onChange} />))
+    // The chip is the control: it carries the option's colour and opens the picker itself.
+    const chip = el.querySelector<HTMLButtonElement>('.page-db__chip--control')
+    expect(chip?.textContent).toBe('Discovery')
+    expect(chip?.className).toContain('page-db__chip--gray')
+    expect(el.querySelector('.page-db__swatch')).toBeNull()
+    act(() => chip?.click())
     // The picker that appears is the editor's own ColorPicker, with its palette.
     const group = document.querySelector('[role="group"][aria-label="Option colour"]')
     expect(group).not.toBeNull()

@@ -2644,19 +2644,58 @@
   box-shadow: 0 8px 24px rgba(15, 15, 15, 0.16);
 }
 /* Files: pictures and video fill the same square, so a cell with mixed media lines up. */
-/* The option colour control: one small swatch in the chip, opening the editor's shared picker. */
-.page-db__option-color {
+/* A remove control is a hover affordance and never changes the size of what it sits in: hidden in the static view,
+   with its space already reserved, so a row does not jump as the pointer moves across it. */
+.page-db__chip-x {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.page-db__chip:hover .page-db__chip-x,
+.page-db__chip:focus-within .page-db__chip-x {
+  visibility: visible;
+  opacity: 1;
+}
+/* Over a thumbnail the remove control floats in the corner of the image itself. */
+.page-db__file-slot {
+  position: relative;
+  display: inline-flex;
+}
+.page-db__file-x {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
-}
-.page-db__swatch {
-  width: 12px;
-  height: 12px;
-  margin-left: 5px;
-  padding: 0;
+  justify-content: center;
+  border: 0;
   border-radius: 3px;
-  border: 1px solid color-mix(in oklab, currentColor 25%, transparent);
+  font-size: 10px;
+  line-height: 1;
   cursor: pointer;
+  background: color-mix(in oklab, #000 55%, transparent);
+  color: #fff;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.page-db__file-slot:hover .page-db__file-x,
+.page-db__file-slot:focus-within .page-db__file-x {
+  visibility: visible;
+  opacity: 1;
+}
+/* An option chip is its own colour control: the chip opens the picker, so no swatch sits beside it. */
+.page-db__chip--control {
+  border: 0;
+  font: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+.page-db__chip--control:hover {
+  filter: brightness(0.97);
 }
 .page-db__file-media {
   display: inline-flex;
