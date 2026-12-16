@@ -64,6 +64,7 @@ export function EmbedBlock({ url, editable, onChange }: EmbedBlockProps) {
           className="page-embed__iframe"
           src={url}
           title={url}
+          tabIndex={-1}
           loading="lazy"
           referrerPolicy="no-referrer"
           sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"

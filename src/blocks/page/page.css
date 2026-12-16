@@ -55,14 +55,19 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  /* Opacity, not visibility, so the keyboard can reach it. */
   opacity: 0;
-  visibility: hidden;
+  pointer-events: none;
 }
 .page-subpage:hover .page-subpage__open,
 .page-subpage:focus-within .page-subpage__open,
 .page-subpage__open:focus-visible {
   opacity: 1;
-  visibility: visible;
+  pointer-events: auto;
+}
+.page-subpage__open:focus-visible {
+  outline: 2px solid var(--page-accent, #2383e2);
+  outline-offset: 1px;
 }
 .page-subpage__open:hover {
   background: var(--page-hover-fill);

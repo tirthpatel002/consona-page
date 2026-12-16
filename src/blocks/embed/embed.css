@@ -61,8 +61,9 @@
   background: transparent;
   color: var(--page-muted-fg);
   cursor: pointer;
+  /* Opacity, not visibility, so the keyboard can reach it. */
   opacity: 0;
-  visibility: hidden;
+  pointer-events: none;
 }
 /* A pointer over the framed page belongs to that page, so the bar itself is the reliable
    way in: hovering the bar, or focusing the control, reveals it. */
@@ -71,7 +72,11 @@
 .page-embed:focus-within .page-embed__remove,
 .page-embed__remove:focus-visible {
   opacity: 1;
-  visibility: visible;
+  pointer-events: auto;
+}
+.page-embed__remove:focus-visible {
+  outline: 2px solid var(--page-accent, #2383e2);
+  outline-offset: 1px;
 }
 .page-embed__remove:hover {
   background: var(--page-hover-fill);

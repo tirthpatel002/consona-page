@@ -577,12 +577,20 @@
   line-height: 20px;
   justify-content: center;
   gap: 0;
-  visibility: hidden;
+  /* Hidden by opacity, not visibility: a control you can see only on hover still has to be
+     reachable with the keyboard, and visibility:hidden takes it out of the tab order. */
+  opacity: 0;
+  pointer-events: none;
 }
 .page-db__td:hover .page-db__sel--chip,
 .page-db__td:focus-within .page-db__sel--chip,
 .page-db__sel--chip:focus-visible {
-  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+.page-db__sel--chip:focus-visible {
+  outline: 2px solid var(--page-accent, #2383e2);
+  outline-offset: 1px;
 }
 .page-db__sel--chip:hover {
   background: #efefee;
@@ -2292,12 +2300,14 @@
   padding: 0;
   font-size: 14px;
   line-height: 20px;
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 .page-db__td:hover .page-db__tag-add,
 .page-db__td:focus-within .page-db__tag-add,
 .page-db__tag-add:focus-visible {
-  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
 }
 .page-db__tag-add:hover {
   background: #efefee;
