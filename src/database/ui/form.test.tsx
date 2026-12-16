@@ -41,12 +41,12 @@ const setInput = (input: HTMLInputElement, value: string) => {
 describe('FormView', () => {
   it('renders an answerable question as a label above its own control', async () => {
     const { el, unmount } = await setup()
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
     // The question people fill in carries its own class, which is what gives the control its chrome;
     // the builder's question cards keep the outline instead.
-    const question = el.querySelector('.page-db__form-q--answer')
+    const question = document.querySelector('.page-db__form-q--answer')
     expect(question).not.toBeNull()
     expect(question?.querySelector('.page-db__form-label')?.textContent).toContain('Name')
     expect(question?.querySelector('.page-db__input')).not.toBeNull()
@@ -56,11 +56,11 @@ describe('FormView', () => {
 
   it('turns a form submission into a row', async () => {
     const { el, host, unmount } = await setup()
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
-    const name = el.querySelector<HTMLInputElement>('[aria-label="Name answer"]')
-    const points = el.querySelector<HTMLInputElement>('[aria-label="Points answer"]')
+    const name = document.querySelector<HTMLInputElement>('[aria-label="Name answer"]')
+    const points = document.querySelector<HTMLInputElement>('[aria-label="Points answer"]')
     expect(name).not.toBeNull()
     expect(points).not.toBeNull()
     await act(async () => {
@@ -69,12 +69,12 @@ describe('FormView', () => {
     })
     await settle()
     await act(async () => {
-      el.querySelector<HTMLFormElement>('form[aria-label="Form"]')?.dispatchEvent(
+      document.querySelector<HTMLFormElement>('form[aria-label="Form"]')?.dispatchEvent(
         new Event('submit', { bubbles: true, cancelable: true }),
       )
     })
     await settle()
-    expect(el.querySelector('.page-db__form-sent')).not.toBeNull()
+    expect(document.querySelector('.page-db__form-sent')).not.toBeNull()
     const rows = await host.store.listRows('d1')
     expect(rows.length).toBe(1)
     expect(rows[0]?.values['title']).toBe('Gamma')
@@ -84,34 +84,34 @@ describe('FormView', () => {
 
   it('blocks submit while a required question is unanswered', async () => {
     const { el, host, unmount } = await setup()
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
     await act(async () => {
-      el.querySelector<HTMLFormElement>('form[aria-label="Form"]')?.dispatchEvent(
+      document.querySelector<HTMLFormElement>('form[aria-label="Form"]')?.dispatchEvent(
         new Event('submit', { bubbles: true, cancelable: true }),
       )
     })
     await settle()
-    expect(el.querySelector('.page-db__form-sent')).toBeNull()
-    expect(el.querySelector('.page-db__input--missing')).not.toBeNull()
+    expect(document.querySelector('.page-db__form-sent')).toBeNull()
+    expect(document.querySelector('.page-db__input--missing')).not.toBeNull()
     expect((await host.store.listRows('d1')).length).toBe(0)
     unmount()
   })
 
   it('edits the form definition: removes a question and sets a submit label', async () => {
     const { el, host, unmount } = await setup()
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
     await settle()
     act(() => {
-      ;[...el.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit form')?.click()
+      ;[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit form')?.click()
     })
     await settle()
-    expect(el.querySelector('[aria-label="Remove Points question"]')).not.toBeNull()
-    act(() => el.querySelector<HTMLElement>('[aria-label="Remove Points question"]')?.click())
+    expect(document.querySelector('[aria-label="Remove Points question"]')).not.toBeNull()
+    act(() => document.querySelector<HTMLElement>('[aria-label="Remove Points question"]')?.click())
     await settle()
-    const label = el.querySelector<HTMLInputElement>('[aria-label="Submit button label"]')
+    const label = document.querySelector<HTMLInputElement>('[aria-label="Submit button label"]')
     await act(async () => {
       if (label) {
         setInput(label, 'Send it')

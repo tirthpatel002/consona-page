@@ -34,7 +34,7 @@ describe('a date cell', () => {
 
   it('is a chip with a calendar icon, like the other typed cells', () => {
     const { el, unmount } = show({ due: { start: '2027-01-19', end: '2027-01-21' } })
-    const chip = el.querySelector('.page-db__date')
+    const chip = document.querySelector('.page-db__date')
     expect(chip).not.toBeNull()
     expect(chip?.className).toContain('page-db__chip')
     expect(chip?.querySelector('svg')).not.toBeNull()
@@ -45,7 +45,7 @@ describe('a date cell', () => {
   it('draws nothing for an empty date', () => {
     const { el, unmount } = show({})
     expect(el.textContent).toBe('')
-    expect(el.querySelector('.page-db__chip')).toBeNull()
+    expect(document.querySelector('.page-db__chip')).toBeNull()
     unmount()
   })
 })
@@ -71,13 +71,13 @@ describe('a date cell with a range stays on one line', () => {
     const { el, unmount } = edit({ due: { start: '2027-01-19', end: '2027-01-21' } })
     // Two triggers and an arrow, nothing else: a text button here used to push the
     // cell onto a second line and every row to 57px.
-    expect(el.querySelectorAll('.page-db__dateinput').length).toBe(2)
-    expect(el.querySelector('.page-db__date-arrow')).not.toBeNull()
+    expect(document.querySelectorAll('.page-db__dateinput').length).toBe(2)
+    expect(document.querySelector('.page-db__date-arrow')).not.toBeNull()
     expect(el.textContent).not.toContain('End date')
     expect(el.textContent).not.toContain('No end')
     // The toggle is in the calendar footer, where it has room to say what it does.
     act(() => {
-      el.querySelector<HTMLButtonElement>('[aria-label="Due start"]')?.click()
+      document.querySelector<HTMLButtonElement>('[aria-label="Due start"]')?.click()
     })
     expect(document.body.textContent).toContain('Remove end date')
     unmount()

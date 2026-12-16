@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react'
 import type { DatabaseStep } from '../engine'
 import { propertyType } from '../properties'
 import type { Property, PropertyType, SortRule, View } from '../types'
-import { Popover } from './popover'
 import type { ColumnState } from './model'
+import { Popover } from '../../editor/core'
 
 const s = 15
 

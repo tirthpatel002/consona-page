@@ -68,7 +68,7 @@ async function mount() {
   return { el, engine, unmount: () => act(() => root.unmount()) }
 }
 
-const field = (el: HTMLElement, label: string) => el.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+const field = (el: HTMLElement, label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
 
 const type = (input: HTMLInputElement | null, text: string) => {
   act(() => {
@@ -137,7 +137,7 @@ describe('what a person can type into each kind of cell', () => {
 
   it('checkbox toggles on a click', async () => {
     const { el, engine, unmount } = await mount()
-    const box = el.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label="Approved"]')
+    const box = document.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label="Approved"]')
     act(() => box?.click())
     await settle()
     expect((await values(engine)).done).toBe(true)
@@ -146,7 +146,7 @@ describe('what a person can type into each kind of cell', () => {
 
   it('a select opens its options and takes one', async () => {
     const { el, engine, unmount } = await mount()
-    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Stage"]')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Stage"]')?.click())
     await settle()
     const option = document.querySelector<HTMLButtonElement>('[data-option-id="o2"]')
     act(() => option?.click())
@@ -157,12 +157,12 @@ describe('what a person can type into each kind of cell', () => {
 
   it('multi-select adds a tag and takes it away again', async () => {
     const { el, engine, unmount } = await mount()
-    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Add to Tags"]')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Add to Tags"]')?.click())
     await settle()
     act(() => document.querySelector<HTMLButtonElement>('[data-option-id="o1"]')?.click())
     await settle()
     expect((await values(engine)).tags).toEqual(['o1'])
-    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Remove Discovery"]')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Remove Discovery"]')?.click())
     await settle()
     expect((await values(engine)).tags ?? []).toEqual([])
     unmount()
@@ -183,7 +183,7 @@ describe('what a person can type into each kind of cell', () => {
 
   it('a date cell opens a calendar and takes the day a person clicks', async () => {
     const { el, engine, unmount } = await mount()
-    const open = el.querySelector<HTMLButtonElement>('button[aria-label="Target start"]')
+    const open = document.querySelector<HTMLButtonElement>('button[aria-label="Target start"]')
     expect(open).not.toBeNull()
     act(() => open?.click())
     await settle()
@@ -199,7 +199,7 @@ describe('what a person can type into each kind of cell', () => {
 
   it('a date cell takes a date a person types into the calendar card', async () => {
     const { el, engine, unmount } = await mount()
-    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Target start"]')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Target start"]')?.click())
     await settle()
     const typed = document.querySelector<HTMLInputElement>('input[aria-label="Type a date"]')
     expect(typed).not.toBeNull()
@@ -220,9 +220,9 @@ describe('what a person can type into each kind of cell', () => {
     blur(input)
     await settle()
     expect((await values(engine)).site).toBe('https://example.com/brief')
-    const link = el.querySelector<HTMLAnchorElement>('.page-db__linkcell a')
+    const link = document.querySelector<HTMLAnchorElement>('.page-db__linkcell a')
     expect(link?.getAttribute('href')).toBe('https://example.com/brief')
-    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Edit Link"]')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Edit Link"]')?.click())
     await settle()
     expect(field(el, 'Link')?.value).toBe('https://example.com/brief')
     unmount()

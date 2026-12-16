@@ -37,23 +37,23 @@ afterEach(() => {
 })
 
 const button = (el: HTMLElement, text: string) =>
-  [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
+  [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
 
 describe('DatabaseView', () => {
   it('shows rows, adds one with New and counts them', async () => {
     const { el, host, unmount } = await setup()
-    expect(el.querySelectorAll('.page-db__row').length).toBe(2)
+    expect(document.querySelectorAll('.page-db__row').length).toBe(2)
     act(() => button(el, 'New')?.click())
     await settle()
-    expect(el.querySelectorAll('.page-db__row').length).toBe(3)
+    expect(document.querySelectorAll('.page-db__row').length).toBe(3)
     expect((await host.store.listRows('d1')).length).toBe(3)
-    expect(el.querySelector('.page-db__count')?.textContent).toBe('3 rows')
+    expect(document.querySelector('.page-db__count')?.textContent).toBe('3 rows')
     unmount()
   })
 
   it('computes a column calculation over the shown rows', async () => {
     const { el, unmount } = await setup()
-    const select = el.querySelector<HTMLElement>('button[aria-label="Calculate Points"]')
+    const select = document.querySelector<HTMLElement>('button[aria-label="Calculate Points"]')
     expect(select).not.toBeNull()
     if (select) {
       act(() => select.click())
@@ -63,25 +63,25 @@ describe('DatabaseView', () => {
       act(() => option?.click())
       await settle()
     }
-    expect(el.querySelector('.page-db__calc-value')?.textContent).toBe('12')
+    expect(document.querySelector('.page-db__calc-value')?.textContent).toBe('12')
     unmount()
   })
 
   it('lock disables schema controls and keeps row entry', async () => {
     const { el, unmount } = await setup()
-    act(() => el.querySelector<HTMLElement>('[aria-label="Lock this database"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Lock this database"]')?.click())
     await settle()
-    expect(el.querySelector('[aria-label="Unlock this database"]')).not.toBeNull()
-    expect(el.querySelector('[aria-label="Add a view"]')).toBeNull()
-    expect(el.querySelector<HTMLInputElement>('[aria-label="Database title"]')?.disabled).toBe(true)
-    expect(el.querySelector<HTMLInputElement>('.page-db__row [aria-label="Points"]')?.disabled).toBe(false)
+    expect(document.querySelector('[aria-label="Unlock this database"]')).not.toBeNull()
+    expect(document.querySelector('[aria-label="Add a view"]')).toBeNull()
+    expect(document.querySelector<HTMLInputElement>('[aria-label="Database title"]')?.disabled).toBe(true)
+    expect(document.querySelector<HTMLInputElement>('.page-db__row [aria-label="Points"]')?.disabled).toBe(false)
     unmount()
   })
 
   it('opens a row in a peek and closes it on Escape', async () => {
     const { el, unmount } = await setup()
     // The row's actions live in its menu now; opening the row is the menu's first item.
-    act(() => el.querySelector<HTMLElement>('.page-db__row-menu-btn')?.click())
+    act(() => document.querySelector<HTMLElement>('.page-db__row-menu-btn')?.click())
     await settle()
     const open = [...document.querySelectorAll<HTMLElement>('.page-db__row-menu [role="menuitem"]')].find(
       (item) => item.textContent?.trim() === 'Open',
@@ -102,7 +102,7 @@ describe('DatabaseView', () => {
     await host.store.removeDatabase('d1')
     act(() => button(el, 'New')?.click())
     await settle()
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('no longer exists')
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('no longer exists')
     unmount()
   })
 
@@ -121,8 +121,8 @@ describe('DatabaseView', () => {
       ),
     )
     await settle()
-    expect(el.querySelector('.page-db')?.getAttribute('data-layout')).toBe('list')
-    const tab = [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === 'Table')
+    expect(document.querySelector('.page-db')?.getAttribute('data-layout')).toBe('list')
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === 'Table')
     act(() => tab?.click())
     expect(picked.length).toBe(1)
     act(() => root.unmount())
@@ -152,15 +152,15 @@ describe('DatabaseView', () => {
     const root = createRoot(el)
     act(() => root.render(<DatabaseView databaseId="d1" host={host} />))
     await settle()
-    expect(el.querySelectorAll('.page-db__row').length).toBe(1)
-    const expand = el.querySelector<HTMLElement>('[aria-label="Expand sub-items"]')
+    expect(document.querySelectorAll('.page-db__row').length).toBe(1)
+    const expand = document.querySelector<HTMLElement>('[aria-label="Expand sub-items"]')
     expect(expand).not.toBeNull()
     act(() => expand?.click())
     await settle()
-    expect(el.querySelectorAll('.page-db__row').length).toBe(2)
-    act(() => el.querySelector<HTMLElement>('[aria-label="Add sub-item"]')?.click())
+    expect(document.querySelectorAll('.page-db__row').length).toBe(2)
+    act(() => document.querySelector<HTMLElement>('[aria-label="Add sub-item"]')?.click())
     await settle()
-    expect(el.querySelectorAll('.page-db__row').length).toBe(3)
+    expect(document.querySelectorAll('.page-db__row').length).toBe(3)
     act(() => root.unmount())
   })
 })

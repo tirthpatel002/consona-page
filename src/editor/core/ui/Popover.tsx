@@ -1,15 +1,27 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useFloatingPlacement } from './placement'
 
 export interface PopoverProps {
+  /** Accessible name for the panel. */
+  readonly label: string
+  readonly children: ReactNode
   /**
    * Viewport rectangle to anchor under, or a getter that re-reads a live one (a trigger's rect) so the
-   * panel keeps its place while the page scrolls under it.
+   * panel keeps its place while the page scrolls under it. Omit it when `trigger` is given.
    */
-  readonly anchor: DOMRect | null | (() => DOMRect | null)
-  readonly onClose: () => void
-  readonly label: string
+  readonly anchor?: DOMRect | null | (() => DOMRect | null)
+  /** Called on Escape and on a press outside the panel. Omit it when `trigger` is given. */
+  readonly onClose?: () => void
+  /**
+   * The trigger and the panel together: the popover anchors to the trigger's own box, so a caller never
+   * measures it, and the trigger keeps the open state in one place. The caller owns `open`.
+   */
+  readonly trigger?: (props: { readonly open: boolean; readonly toggle: () => void }) => ReactNode
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+  /** Panel alignment against the anchor: its left edge (default) or its right edge. */
+  readonly align?: 'start' | 'end'
   /** Extra classes for the panel itself, for a menu that has its own look. */
   readonly className?: string
   /** Panel styles that placement does not set, such as a minimum width. */
@@ -18,23 +30,54 @@ export interface PopoverProps {
   readonly id?: string
   /** Panel role: a dialog by default, `menu` for a list of actions. */
   readonly role?: string
-  readonly children: ReactNode
 }
 
 /**
- * Floating panel anchored to a rectangle. Uses the shared space-aware placement: it keeps its default side
- * while it fits, flips only when it must, and shrinks (scrolling) rather than leaving the viewport;
- * closes on Escape or an outside press.
+ * The one floating panel: a menu, a picker or a card renders here and never inside the block or cell that
+ * opened it, so no `overflow`, `transform` or stacking context in between can clip it. Placement keeps the
+ * preferred side while the panel fits, flips when it must, shifts to stay inside the viewport, caps its own
+ * height and follows its anchor through scroll and resize. Escape and a press outside close it.
  */
-export function Popover({ anchor, onClose, label, className, style, id, role = 'dialog', children }: PopoverProps) {
-  const { ref, placement } = useFloatingPlacement<HTMLDivElement>(anchor)
+export function Popover({
+  label,
+  children,
+  anchor,
+  onClose,
+  trigger,
+  open,
+  onOpenChange,
+  align = 'start',
+  className,
+  style,
+  id,
+  role = 'dialog',
+}: PopoverProps) {
+  const triggerRef = useRef<HTMLSpanElement>(null)
+  const close = () => {
+    if (onClose) onClose()
+    else onOpenChange?.(false)
+  }
+  // A trigger's box is read live, so the panel tracks it; the wrapper itself has no box of its own.
+  // Memoized: placement compares getter anchors by identity, and a new one every render would loop.
+  const getAnchor = useCallback(() => {
+    if (typeof anchor === 'function') return anchor()
+    if (anchor) return anchor
+    return triggerRef.current?.firstElementChild?.getBoundingClientRect() ?? null
+  }, [anchor])
+  const { ref, placement } = useFloatingPlacement<HTMLDivElement>(getAnchor, { align })
+  const shown = trigger ? open === true : true
 
   useEffect(() => {
+    if (!shown) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') close()
     }
     const onPress = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose()
+      const target = event.target as Element | null
+      // A panel opened from inside this one is a sibling at the document level, not an outside press.
+      if (target?.closest?.('.page-popover')) return
+      if (triggerRef.current?.contains(target as Node)) return
+      if (ref.current && !ref.current.contains(target as Node)) close()
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPress, true)
@@ -42,9 +85,9 @@ export function Popover({ anchor, onClose, label, className, style, id, role = '
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onPress, true)
     }
-  }, [onClose, ref])
+  })
 
-  return createPortal(
+  const panel = shown ? (
     <div
       ref={ref}
       id={id}
@@ -60,7 +103,22 @@ export function Popover({ anchor, onClose, label, className, style, id, role = '
       }}
     >
       {children}
-    </div>,
-    document.body,
+    </div>
+  ) : null
+
+  if (!trigger) return createPortal(panel, document.body)
+
+  return (
+    <>
+      <span ref={triggerRef} style={{ display: 'contents' }}>
+        {trigger({
+          open: open === true,
+          toggle: () => {
+            onOpenChange?.(!(open === true))
+          },
+        })}
+      </span>
+      {createPortal(panel, document.body)}
+    </>
   )
 }

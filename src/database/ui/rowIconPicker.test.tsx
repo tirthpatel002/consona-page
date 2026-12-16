@@ -38,7 +38,7 @@ async function mountTable() {
  */
 async function openPicker(el: HTMLElement) {
   if (!document.querySelector('.page-db__card-menu')) {
-    act(() => el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
     await settle()
   }
   const iconItem = document.querySelector<HTMLButtonElement>('.page-db__icon-menu-btn')
@@ -51,7 +51,7 @@ async function openPicker(el: HTMLElement) {
 describe('a row icon from the table', () => {
   it('is reachable from the row menu in the table, not only from a card', async () => {
     const { el, unmount } = await mountTable()
-    const button = el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')
+    const button = document.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')
     expect(button).not.toBeNull()
     expect(button?.getAttribute('aria-label')).toContain('Actions for')
     const picker = await openPicker(el)

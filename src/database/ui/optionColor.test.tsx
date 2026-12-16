@@ -26,10 +26,10 @@ describe('the option colour picker', () => {
     const root = createRoot(el)
     act(() => root.render(<OptionColorChip option={{ id: 'o1', name: 'Discovery', color: 'gray' }} onChange={onChange} />))
     // The chip is the control: it carries the option's colour and opens the picker itself.
-    const chip = el.querySelector<HTMLButtonElement>('.page-db__chip--control')
+    const chip = document.querySelector<HTMLButtonElement>('.page-db__chip--control')
     expect(chip?.textContent).toBe('Discovery')
     expect(chip?.className).toContain('page-db__chip--gray')
-    expect(el.querySelector('.page-db__swatch')).toBeNull()
+    expect(document.querySelector('.page-db__swatch')).toBeNull()
     act(() => chip?.click())
     // The picker that appears is the editor's own ColorPicker, with its palette.
     const group = document.querySelector('[role="group"][aria-label="Option colour"]')

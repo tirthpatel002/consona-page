@@ -31,9 +31,9 @@ async function setup() {
 afterEach(() => {
   document.body.innerHTML = ''
 })
-const q = (el: HTMLElement, sel: string) => el.querySelector<HTMLElement>(sel)
+const q = (el: HTMLElement, sel: string) => document.querySelector<HTMLElement>(sel)
 const byText = (el: HTMLElement, text: string) =>
-  [...el.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent.trim() === text)
+  [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent.trim() === text)
 
 describe('database UX', () => {
   it('the add-view menu explains each view and Escape closes it', async () => {
@@ -54,19 +54,19 @@ describe('database UX', () => {
     act(() => byText(el, 'Filter')?.click())
     const root = q(el, '[aria-label="Match filters"]')
     expect(root?.textContent).toContain('All')
-    expect(el.textContent).toContain('Rows must match every filter')
+    expect(document.body.textContent).toContain('Rows must match every filter')
     act(() => byText(el, '+ Add filter group')?.click())
     expect(q(el, '[aria-label="Match group"]')).not.toBeNull()
     // Two conditions, the nested one inside a group: the badge counts both.
     act(() => byText(el, '+ Add filter')?.click())
-    const filterTab = [...el.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Filter'))
+    const filterTab = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Filter'))
     expect(filterTab?.textContent).toContain('2')
     // Switch the top level to Any, then save the tree onto the view.
     act(() => q(el, '[aria-label="Match filters"]')?.click())
     const any = document.body.querySelector<HTMLElement>('[role="option"][data-value="or"]')
     expect(any).not.toBeNull()
     act(() => any?.click())
-    expect(el.textContent).toContain('Rows can match any filter')
+    expect(document.body.textContent).toContain('Rows can match any filter')
     act(() => byText(el, 'Save for everyone')?.click())
     await settle()
     const stored = await store.getDatabase('d1')
@@ -88,9 +88,9 @@ describe('database UX', () => {
       return { ids: ranked.map((r) => r.id).join(','), revision: db?.revision }
     }
     expect((await order()).ids).toBe('a,b')
-    const grips = [...el.querySelectorAll<HTMLElement>('[aria-label="Drag to reorder row"]')]
+    const grips = [...document.querySelectorAll<HTMLElement>('[aria-label="Drag to reorder row"]')]
     expect(grips.length).toBe(2)
-    const rows = [...el.querySelectorAll<HTMLElement>('.page-db__row')]
+    const rows = [...document.querySelectorAll<HTMLElement>('.page-db__row')]
     const carried: Record<string, string> = {}
     const drag = (target: HTMLElement, type: string) => {
       const event = new Event(type, { bubbles: true, cancelable: true })
@@ -124,7 +124,7 @@ describe('database UX', () => {
     act(() => byText(el, 'Filter')?.click())
     expect(q(el, '[aria-label="Filter settings"]')).not.toBeNull()
     act(() => {
-      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     })
     expect(q(el, '[aria-label="Filter settings"]')).toBeNull()
     unmount()
@@ -201,7 +201,7 @@ describe('database UX', () => {
       steps: [{ op: 'addView', id: 'ch', layout: 'chart', name: 'Chart' }],
     })
     await settle()
-    const tab = [...el.querySelectorAll<HTMLElement>('[role="tab"], a, button')].find((b) =>
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"], a, button')].find((b) =>
       b.textContent.trim().startsWith('Chart'),
     )
     act(() => tab?.click())
@@ -227,7 +227,7 @@ describe('database UX', () => {
       ],
     })
     await settle()
-    const tab = [...el.querySelectorAll<HTMLElement>('button, a, [role="tab"]')].find((b) =>
+    const tab = [...document.querySelectorAll<HTMLElement>('button, a, [role="tab"]')].find((b) =>
       b.textContent.trim().startsWith('Plan'),
     )
     act(() => tab?.click())

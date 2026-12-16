@@ -16,7 +16,6 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { Popover } from './popover'
 import { VIEW_META } from './viewMeta'
 import type { DatabaseStep } from '../engine'
 import { QueryError, queryView } from '../query'
@@ -46,6 +45,7 @@ import { BoardView, valueForGroup, GalleryView } from './cards'
 import { ListView, TableView, type ViewBodyProps } from './views'
 import './database.css'
 import { Select } from './select'
+import { Popover } from '../../editor/core'
 
 type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings' | 'templates'
 
