@@ -332,6 +332,8 @@
 .page-db__td.is-frozen {
   position: sticky;
   z-index: 1;
+  /* Opaque, or the columns scrolling underneath show through the frozen cell. */
+  background: var(--page-bg);
 }
 .page-db__gutter {
   width: var(--db-gutter);
@@ -2341,6 +2343,38 @@
   width: 240px;
   padding: 10px;
   z-index: 60;
+}
+/* A link cell reads as a link, with the editor one click behind a small control. */
+.page-db__linkcell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.page-db__linkcell a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-db__linkcell-edit {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--page-muted-fg);
+  font-size: 0.6875rem;
+  cursor: pointer;
+  opacity: 0;
+  padding: 0 0.125rem;
+}
+.page-db__row:hover .page-db__linkcell-edit,
+.page-db__linkcell-edit:focus-visible {
+  opacity: 1;
+}
+.page-db__datepop-type {
+  margin-bottom: 0.375rem;
 }
 .page-db__datepop-head {
   display: flex;

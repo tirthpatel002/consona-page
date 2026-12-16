@@ -31,6 +31,9 @@ const props = [
   { id: 'brief', name: 'Brief', type: 'text', config: {} },
   { id: 'cover', name: 'Cover', type: 'files', config: {} },
   { id: 'ref', name: 'Ref', type: 'unique_id', config: { prefix: 'Q1' } },
+  { id: 'hours', name: 'Hours', type: 'number', config: { format: 'number', showAs: 'number', divideBy: 1 } },
+  { id: 'spec', name: 'Spec', type: 'url', config: {} },
+  { id: 'mail', name: 'Owner email', type: 'email', config: {} },
 ]
 const views = [
   view('v_table', 'Monday review', 'table', {
@@ -158,7 +161,11 @@ const rows = PROJECTS.map(([title, owner, stage, status, tags, target, budget, a
     target: SPANS[i] ? { start: target, end: plusDays(target, SPANS[i] - 1) } : { start: target },
     budget,
     approved,
-    brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1 },
+    brief, cover: [{ name: 'cover.jpg', url: `https://picsum.photos/seed/q1-${String(i + 1)}/600/300` }], ref: i + 1,
+    hours: 8 + ((i * 7) % 40),
+    spec: `https://intranet.example.com/specs/q1-${String(i + 1).padStart(2, '0')}`,
+    mail: `${owner.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`,
+  },
   revision: 1, seq: i + 1, createdAt: now + i * 60000, updatedAt: now + i * 60000,
 }))
 const database = {
@@ -392,6 +399,88 @@ try {
     await openView('Monday review')
     await hoverRow(1)
     await shot('view-table-gutter-sorted')
+  }
+
+  // The cell editors themselves, one shot each, in a real table.
+  {
+    await page.setViewport({ width: 1600, height: 900 })
+    await page.keyboard.press('Escape')
+    await pause(400)
+    // Zoomed out so the whole row of property types is on screen at once, with no sideways scroll.
+    await page.evaluate(() => {
+      document.documentElement.style.zoom = '0.8'
+      const db = document.querySelector('.page-db')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'All projects')
+      tab?.click()
+    })
+    await pause(900)
+    const noScroll = async () => {
+      await page.evaluate(() => {
+        const sc = document.querySelector('.page-db__scroll')
+        if (sc) sc.scrollLeft = 0
+      })
+      await pause(250)
+    }
+    const cellBox = async (label, index = 0) =>
+      page.evaluate(
+        ({ name, i }) => {
+          const inputs = [...document.querySelectorAll(`.page-db__row [aria-label="${name}"]`)]
+          const el = inputs[i]
+          el?.scrollIntoView({ block: 'center' })
+          const r = el?.getBoundingClientRect()
+          return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
+        },
+        { name: label, i: index },
+      )
+
+    let box = await cellBox('Target date start')
+    if (box) await page.mouse.click(box.x + 10, box.y + box.h / 2)
+    await pause(700)
+    await noScroll()
+    await shot('cell-date-card')
+    await page.keyboard.press('Escape')
+    await pause(400)
+
+    box = await cellBox('Stage')
+    if (box) await page.mouse.click(box.x + 10, box.y + box.h / 2)
+    await pause(700)
+    await noScroll()
+    await shot('cell-select-card')
+    await page.keyboard.press('Escape')
+    await pause(400)
+
+    box = await cellBox('Hours')
+    if (box) {
+      await page.mouse.click(box.x + 20, box.y + box.h / 2)
+      await page.keyboard.type('1,250')
+      await page.keyboard.press('Enter')
+    }
+    await pause(600)
+    await noScroll()
+    await shot('cell-number-typed')
+
+    const linkBox = await cellBox('Spec')
+    if (linkBox) await page.mouse.move(linkBox.x + 20, linkBox.y + linkBox.h / 2)
+    await pause(400)
+    await noScroll()
+    await shot('cell-link-display')
+    const edit = await page.evaluate(() => {
+      const b = document.querySelector('.page-db__row .page-db__linkcell-edit')
+      const r = b?.getBoundingClientRect()
+      return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
+    })
+    if (edit) await page.mouse.click(edit.x + edit.w / 2, edit.y + edit.h / 2)
+    await pause(500)
+    await noScroll()
+    await shot('cell-link-edit')
+    await page.keyboard.press('Escape')
+    await pause(400)
+
+    box = await cellBox('Approved')
+    if (box) await page.mouse.move(box.x + 6, box.y + box.h / 2)
+    await pause(400)
+    await noScroll()
+    await shot('cell-checks-tags')
   }
 
   // The view options with the card-property checkboxes, so the shot shows the control exists.

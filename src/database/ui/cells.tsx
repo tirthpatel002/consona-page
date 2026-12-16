@@ -178,10 +178,19 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
       />
     )
   switch (property.type) {
-    case 'title':
-    case 'text':
     case 'url':
     case 'email':
+      return (
+        <LinkCell
+          property={property}
+          label={label}
+          value={typeof value === 'string' ? value : ''}
+          disabled={disabled}
+          onCommit={onCommit}
+        />
+      )
+    case 'title':
+    case 'text':
     case 'phone':
       return (
         <input
@@ -191,12 +200,7 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
           defaultValue={typeof value === 'string' ? value : ''}
           disabled={disabled}
           // A phone opens the keyboard the value calls for.
-          {...(property.type === 'url' ? { inputMode: 'url' as const } : {})}
-          {...(property.type === 'email' ? { inputMode: 'email' as const } : {})}
-          {...(property.type === 'phone' ? { inputMode: 'tel' as const } : {})}
-          {...(property.type === 'url' || property.type === 'email' || property.type === 'phone'
-            ? { autoComplete: 'off', spellCheck: false }
-            : {})}
+          {...(property.type === 'phone' ? { inputMode: 'tel' as const, autoComplete: 'off', spellCheck: false } : {})}
           onKeyDown={commitOnEnter}
           onBlur={(e) => {
             if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
@@ -281,6 +285,69 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
     default:
       return <CellDisplay property={property} row={row} />
   }
+}
+
+/** A link you can click, with the editor behind a small control so the cell still reads as a value. */
+function LinkCell({
+  property,
+  label,
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly label: string
+  readonly value: string
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const href = safeHref(value, property.type === 'email' ? 'email' : 'url')
+  const shown = property.type === 'email' ? value : readableUrl(value)
+  if (disabled || editing || !value || !href) {
+    return (
+      <input
+        key={value}
+        className="page-db__input"
+        aria-label={label}
+        defaultValue={value}
+        disabled={disabled}
+        autoFocus={editing}
+        inputMode={property.type === 'email' ? 'email' : 'url'}
+        autoComplete="off"
+        spellCheck={false}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.currentTarget.value = event.currentTarget.defaultValue
+            setEditing(false)
+            return
+          }
+          commitOnEnter(event)
+        }}
+        onBlur={(event) => {
+          setEditing(false)
+          if (event.currentTarget.value !== event.currentTarget.defaultValue) onCommit(event.currentTarget.value)
+        }}
+      />
+    )
+  }
+  return (
+    <span className="page-db__linkcell">
+      <a href={href} target="_blank" rel="noreferrer noopener" title={value}>
+        {shown}
+      </a>
+      <button
+        type="button"
+        className="page-db__linkcell-edit"
+        aria-label={`Edit ${label}`}
+        onClick={() => {
+          setEditing(true)
+        }}
+      >
+        Edit
+      </button>
+    </span>
+  )
 }
 
 function MultiSelectEditor({

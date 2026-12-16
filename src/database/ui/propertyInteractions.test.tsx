@@ -197,6 +197,37 @@ describe('what a person can type into each kind of cell', () => {
     unmount()
   })
 
+  it('a date cell takes a date a person types into the calendar card', async () => {
+    const { el, engine, unmount } = await mount()
+    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Target start"]')?.click())
+    await settle()
+    const typed = document.querySelector<HTMLInputElement>('input[aria-label="Type a date"]')
+    expect(typed).not.toBeNull()
+    type(typed, '4 mar 2027')
+    act(() => {
+      typed?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await settle()
+    const when = (await values(engine)).when as { start?: string } | undefined
+    expect(when?.start).toBe('2027-03-04')
+    unmount()
+  })
+
+  it('a url cell shows a link to click, with the editor one click away', async () => {
+    const { el, engine, unmount } = await mount()
+    const input = field(el, 'Link')
+    type(input, 'https://example.com/brief')
+    blur(input)
+    await settle()
+    expect((await values(engine)).site).toBe('https://example.com/brief')
+    const link = el.querySelector<HTMLAnchorElement>('.page-db__linkcell a')
+    expect(link?.getAttribute('href')).toBe('https://example.com/brief')
+    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Edit Link"]')?.click())
+    await settle()
+    expect(field(el, 'Link')?.value).toBe('https://example.com/brief')
+    unmount()
+  })
+
   it('a place cell takes a name', async () => {
     const { el, engine, unmount } = await mount()
     type(field(el, 'Where'), 'Berlin')

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { parseTypedDate } from './dateParse'
 
 const MONTHS = [
   'January',
@@ -153,6 +154,23 @@ export function DateInput({ value, onChange, withTime, disabled, placeholder, cl
               className="page-db__pop-card page-db__datepop"
               style={{ position: 'fixed', left: box.left, top: box.top }}
             >
+              <input
+                className="page-db__input page-db__datepop-type"
+                aria-label="Type a date"
+                placeholder="Type a date"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  const typed = parseTypedDate(e.currentTarget.value, today)
+                  if (!typed) {
+                    e.currentTarget.setAttribute('aria-invalid', 'true')
+                    return
+                  }
+                  e.currentTarget.removeAttribute('aria-invalid')
+                  emitDate(typed)
+                }}
+              />
               <div className="page-db__datepop-head">
                 <button type="button" aria-label="Previous month" onClick={() => shift(-1)}>
                   ‹
