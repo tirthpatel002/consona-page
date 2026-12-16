@@ -5,6 +5,7 @@ import { BannerPicker } from './BannerPicker'
 import { GradientFill } from './GradientFill'
 import { gradientById } from '../gradients'
 import {
+  onBannerChange,
   DEFAULT_BANNER_POSITION,
   DEFAULT_BANNER_ZOOM,
   MAX_BANNER_ZOOM,
@@ -66,6 +67,17 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
   const [imageInk, setImageInk] = useState<string | null>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const [emojiAnchor, setEmojiAnchor] = useState<DOMRect | null>(null)
+  // The cover and icon controls live in the page, above the title; follow what they write.
+  useEffect(
+    () =>
+      onBannerChange(documentId, () => {
+        const next = loadBannerRecord(documentId)
+        setBanner(next.banner)
+        setHidden(next.hidden)
+        setEmoji(next.emoji)
+      }),
+    [documentId],
+  )
   const dragStart = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null)
   const snapshot = useRef<{ position: BannerPoint; zoom: number } | null>(null)
   const rootRef = useRef<HTMLElement>(null)

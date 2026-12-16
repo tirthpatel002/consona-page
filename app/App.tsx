@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/core'
 import { composePlugins, PageEditor, usePageController } from '../src/editor/core'
 import initialDoc from './content/initial-doc.json'
 import { PageBanner } from '../src/utils/banner/PageBanner'
+import { PageTitleGhosts } from '../src/utils/banner/PageTitleGhosts'
 import {
   demoDocumentId,
   demoBlobs,
@@ -134,7 +135,7 @@ function Page({
           </div>,
         )}
       <ExportNotice host={errorHost} />
-      <PageEditor page={page} />
+      <PageEditor page={page} pageTitleBar={<PageTitleGhosts documentId={documentId} />} />
       <SelectionHostBridge onAiActions={() => void aiTools.current?.openActions()} />
       <ChildPagePreviews
         registry={demoRegistry}

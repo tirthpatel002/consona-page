@@ -258,7 +258,7 @@ try {
     log('shot', name)
   }
   await shot('page-desktop-top')
-  // The page bar: breadcrumbs where the title used to be, and the cover and icon controls as ghosts above them.
+  // The page bar and the title area: breadcrumbs in the bar, cover and icon ghosts in the page above the H1.
   await page.setViewport({ width: 1280, height: 900 })
   await pause(300)
   await page.evaluate(() => window.scrollTo(0, 0))
@@ -266,37 +266,43 @@ try {
   const barBox = await page.evaluate(() => {
     const banner = document.querySelector('.app-banner')
     const crumbs = document.querySelector('.app-banner__crumbs')
-    const actions = document.querySelector('.app-banner__actions')
+    const ghosts = document.querySelector('.page-title-ghosts')
+    const heading = document.querySelector('.ProseMirror > h1')
+    const g = ghosts?.getBoundingClientRect()
+    const h = heading?.getBoundingClientRect()
     const r = banner?.getBoundingClientRect()
     return {
       bannerHeight: r ? Math.round(r.height * 10) / 10 : null,
       crumbsText: (crumbs?.textContent ?? '').replace(/\s+/g, ' ').trim(),
       headingsInBar: banner?.querySelectorAll('h1').length ?? null,
-      actionsOpacity: actions ? getComputedStyle(actions).opacity : null,
-      actions: [...(actions?.querySelectorAll('button') ?? [])].map((b) => (b.textContent ?? '').trim()),
-      point: crumbs
-        ? { x: Math.round(crumbs.getBoundingClientRect().x + 40), y: Math.round(crumbs.getBoundingClientRect().y + 8) }
-        : null,
+      ghostButtons: [...(ghosts?.querySelectorAll('button') ?? [])].map((b) => (b.textContent ?? '').trim()),
+      ghostOpacity: ghosts ? getComputedStyle(ghosts).opacity : null,
+      ghostsInPage: ghosts ? ghosts.closest('.page-document') !== null : false,
+      ghostLeft: g ? Math.round(g.left) : null,
+      headingLeft: h ? Math.round(h.left) : null,
+      ghostBottomToHeadingTop: g && h ? Math.round(h.top - g.bottom) : null,
+      headingTop: h ? Math.round(h.top) : null,
+      point: h ? { x: Math.round(h.left + 60), y: Math.round(h.top + 12) } : null,
     }
   })
   log('page bar', JSON.stringify(barBox))
-  await page.mouse.move(900, 700)
-  await pause(200)
-  await shot('page-bar-breadcrumbs')
+  await page.mouse.move(900, 780)
+  await pause(250)
+  await shot('title-area-resting')
   if (barBox.point) {
     await page.mouse.move(barBox.point.x, barBox.point.y)
     await pause(300)
   }
   log(
-    'page bar hover',
+    'title area hover',
     JSON.stringify(
       await page.evaluate(() => {
-        const actions = document.querySelector('.app-banner__actions')
-        return { actionsOpacity: actions ? getComputedStyle(actions).opacity : null }
+        const ghosts = document.querySelector('.page-title-ghosts')
+        return { ghostOpacity: ghosts ? getComputedStyle(ghosts).opacity : null }
       }),
     ),
   )
-  await shot('page-bar-breadcrumbs-hover')
+  await shot('title-area-hover')
 
   // The sidebar: a short title, the real one and a title far too long for the column, all in one shot.
   // Headless Chrome reports no pointer, which turns on the touch rule that shows every row's actions at once.

@@ -99,4 +99,25 @@ export const saveBannerRecord = (documentId: string, record: BannerRecord): void
   } catch {
     // Private mode and quota failures leave the in-memory banner in place.
   }
+  notifyBannerChange(documentId)
+}
+
+/**
+ * The cover and icon controls sit in the page, above the title, while the cover itself is drawn by the chrome above
+ * it. One signal keeps the two in step without threading state through the editor.
+ */
+export const bannerChangeEvent = (documentId: string): string => `page-banner:changed:${documentId}`
+
+export const notifyBannerChange = (documentId: string): void => {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(bannerChangeEvent(documentId)))
+}
+
+export const onBannerChange = (documentId: string, listener: () => void): (() => void) => {
+  if (typeof window === 'undefined') return () => {}
+  const event = bannerChangeEvent(documentId)
+  window.addEventListener(event, listener)
+  return () => {
+    window.removeEventListener(event, listener)
+  }
 }

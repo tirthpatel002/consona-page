@@ -92,28 +92,36 @@
   justify-content: center;
   gap: 1px;
 }
+/* Without a cover the bar is breadcrumbs only: the cover and icon controls belong to the page, above the title. */
 .app-banner:not(.is-open) .app-banner__actions {
-  order: -1;
-  justify-content: flex-start;
+  display: none;
+}
+/* In the page: ghosts above the title, revealed when the pointer is on the title itself. */
+.page-title-ghosts {
+  display: flex;
+  align-items: center;
   gap: 2px;
+  min-height: 26px;
   opacity: 0;
   transition: opacity 0.12s ease-out;
 }
-.app-banner:not(.is-open):hover .app-banner__actions,
-.app-banner:not(.is-open):focus-within .app-banner__actions {
+.page-document:has(h1:hover) .page-title-ghosts,
+.page-title-ghosts:hover,
+.page-title-ghosts:focus-within {
   opacity: 1;
 }
-.app-banner:not(.is-open) .app-banner__actions button {
+.page-title-ghosts__btn {
   border: 0;
   background: none;
   color: var(--page-muted-fg);
+  font: inherit;
   font-size: 0.75rem;
   line-height: 1.5;
   padding: 1px 6px;
   border-radius: 4px;
   cursor: pointer;
 }
-.app-banner:not(.is-open) .app-banner__actions button:hover {
+.page-title-ghosts__btn:hover {
   background: var(--page-hover-fill);
   color: var(--page-fg);
 }
