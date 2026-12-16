@@ -38,8 +38,13 @@ const views = [
     sorts: [{ property: 'target', direction: 'asc' }],
     group: { property: 'stage', hideEmpty: true, order: [], hidden: [] },
   }),
-  view('v_board', 'Standup board', 'board', { group: { property: 'stage', hideEmpty: true, order: [], hidden: [] }, options: { cardSize: 'medium' } }),
-  view('v_gallery', 'Gallery', 'gallery', { options: { cardSize: 'medium', cover: 'cover' } }),
+  view('v_board', 'Standup board', 'board', {
+    group: { property: 'stage', hideEmpty: true, order: [], hidden: [] },
+    options: { cardSize: 'medium', cardProperties: ['owner', 'status', 'tags', 'target'] },
+  }),
+  view('v_gallery', 'Gallery', 'gallery', {
+    options: { cardSize: 'medium', cover: 'cover', cardProperties: ['owner', 'status', 'tags', 'target'] },
+  }),
   view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
   view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
   view('v_time', 'Quarter timeline', 'timeline', {

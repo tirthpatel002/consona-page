@@ -49,10 +49,13 @@ function Card({
   props,
   row,
   cover,
+  coverProperty,
 }: {
   readonly props: ViewBodyProps
   readonly row: StoredRow
   readonly cover?: string | null
+  /** The property drawn as the card's cover image; it is not repeated as a value. */
+  readonly coverProperty?: string
 }) {
   const title = props.columns.find((c) => c.property.type === 'title')
   const text = title ? String(row.values[title.property.id] ?? '') : ''
@@ -67,6 +70,7 @@ function Card({
   const previews: { id: string; name: string; node: React.ReactNode }[] = []
   for (const c of cardProperties(props)) {
     if (c.property.type === 'title') continue
+    if (coverProperty !== undefined && c.property.id === coverProperty) continue
     // The column already says what the group-by property holds, so the card does not repeat it.
     if (c.property.id === props.view.group?.property || c.property.id === props.view.subGroup?.property) continue
     if (c.source?.type === 'relation') {
@@ -336,7 +340,13 @@ export function GalleryView(props: ViewBodyProps) {
   const list = (rs: readonly StoredRow[]) => (
     <div className="page-db__gallery" data-size={size}>
       {rs.map((r) => (
-        <Card key={r.id} props={props} row={r} cover={coverOf(props.stored?.get(r.id) ?? r, coverProp)} />
+        <Card
+          key={r.id}
+          props={props}
+          row={r}
+          cover={coverOf(props.stored?.get(r.id) ?? r, coverProp)}
+          coverProperty={coverProp}
+        />
       ))}
     </div>
   )
