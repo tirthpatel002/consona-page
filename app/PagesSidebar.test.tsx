@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,5 +122,21 @@ describe('page sidebar', () => {
     expect(dialog).toBeTruthy()
     const destinations = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)
     expect(destinations).toEqual(['Top level', 'Other'])
+  })
+
+  it('gives every page row one height and one line, with an ellipsis on a long title', () => {
+    // jsdom applies no stylesheet, so the rules themselves are what gets checked.
+    const css = readFileSync(resolve(process.cwd(), 'app/app.css'), 'utf8')
+    const rule = (selector: string) => {
+      const start = css.indexOf(`${selector} {`)
+      expect(start).toBeGreaterThan(-1)
+      return css.slice(start, css.indexOf('}', start))
+    }
+    const row = rule('.pages-tree .pages-row')
+    expect(row).toContain('height: 1.875rem')
+    const open = rule('.pages-tree .pages-open')
+    expect(open).toContain('white-space: nowrap')
+    expect(open).toContain('text-overflow: ellipsis')
+    expect(open).toContain('overflow: hidden')
   })
 })

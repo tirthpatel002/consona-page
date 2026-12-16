@@ -164,6 +164,19 @@ body {
   gap: 0.25rem;
   justify-content: space-between;
 }
+/* One row height for every page, and a title that ends in an ellipsis rather than wrapping to a second line. */
+.pages-tree .pages-row {
+  height: 1.875rem;
+  min-height: 1.875rem;
+}
+.pages-tree .pages-open {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5rem;
+  padding: 0.1875rem 3.25rem 0.1875rem 0.25rem;
+}
 .pages-open {
   font: inherit;
   text-align: left;

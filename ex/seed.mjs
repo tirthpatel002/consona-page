@@ -207,6 +207,18 @@ try {
     await tx(pages, ['pages', 'registry'], (t) => {
       t.objectStore('pages').put({ id: pageId, doc: pageDoc, format: 1, revision: 1, updatedAt: Date.now() })
       t.objectStore('registry').put({ id: pageId, parentId: null, title: PAGE_TITLE, icon: null, order: 0, trashedAt: null, createdAt: Date.now() })
+      // Two more pages beside it: a short title and a title far too long for the column, so the row height and the
+      // ellipsis are both visible in one shot.
+      t.objectStore('registry').put({ id: 'page-short', parentId: null, title: 'Notes', icon: null, order: 1, trashedAt: null, createdAt: Date.now() })
+      t.objectStore('registry').put({
+        id: 'page-long',
+        parentId: null,
+        title: 'Vendor contract renewal negotiation timeline and open questions for legal',
+        icon: null,
+        order: 2,
+        trashedAt: null,
+        createdAt: Date.now(),
+      })
     })
     const dbs = await open('page-databases', 1, (db) => {
       db.createObjectStore('databases', { keyPath: 'id' })
@@ -243,6 +255,53 @@ try {
     log('shot', name)
   }
   await shot('page-desktop-top')
+  // The sidebar: a short title, the real one and a title far too long for the column, all in one shot.
+  // Headless Chrome reports no pointer, which turns on the touch rule that shows every row's actions at once.
+  // Tell it there is a mouse, then hover one row, so the shot shows what a desktop actually shows.
+  const cdp = await page.createCDPSession()
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'hover', value: 'hover' },
+      { name: 'any-hover', value: 'hover' },
+      { name: 'pointer', value: 'fine' },
+    ],
+  })
+  await page.mouse.move(900, 700)
+  await pause(200)
+  const shortRow = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.pages-tree .pages-row')]
+    const target = rows[1] ?? rows[0]
+    if (!target) return null
+    const r = target.getBoundingClientRect()
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+  })
+  if (shortRow) await page.mouse.move(shortRow.x, shortRow.y)
+  await pause(300)
+  log(
+    'sidebar rows',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.pages-tree .pages-row')]
+        return rows.map((row) => {
+          const open = row.querySelector('.pages-open')
+          const box = row.getBoundingClientRect()
+          const text = open?.getBoundingClientRect()
+          const cs = open ? getComputedStyle(open) : null
+          return {
+            title: (open?.textContent ?? '').trim().slice(0, 30),
+            rowHeight: Math.round(box.height * 10) / 10,
+            textHeight: text ? Math.round(text.height * 10) / 10 : null,
+            line: cs?.lineHeight,
+            whiteSpace: cs?.whiteSpace,
+            ellipsis: cs?.textOverflow,
+            clipped: open ? open.scrollWidth > open.clientWidth : null,
+          }
+        })
+      }),
+    ),
+  )
+  await shot('sidebar-rows')
+
   // Scroll the page itself: the editor scrolls its own container.
   await page.evaluate(() => window.scrollTo(0, 1500))
   await pause(500)
