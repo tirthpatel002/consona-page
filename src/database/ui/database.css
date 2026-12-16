@@ -2644,6 +2644,20 @@
   box-shadow: 0 8px 24px rgba(15, 15, 15, 0.16);
 }
 /* Files: pictures and video fill the same square, so a cell with mixed media lines up. */
+/* The option colour control: one small swatch in the chip, opening the editor's shared picker. */
+.page-db__option-color {
+  display: inline-flex;
+  align-items: center;
+}
+.page-db__swatch {
+  width: 12px;
+  height: 12px;
+  margin-left: 5px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklab, currentColor 25%, transparent);
+  cursor: pointer;
+}
 .page-db__file-media {
   display: inline-flex;
   width: 48px;

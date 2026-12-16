@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { OptionColorButton } from './optionColor'
 import { calculationsFor, filterOps } from '../query'
 import { propertyType } from '../properties'
 import type { DatabaseStep } from '../engine'
@@ -602,7 +603,6 @@ export function GroupPanel({ schema, view, locked, edit }: PanelProps) {
 
 // ---- properties -----------------------------------------------------------------------------------------------
 
-const NEXT_COLOR: readonly Color[] = COLORS.filter((c) => c !== 'default')
 
 const newReverseId = (): string => `rv${Math.random().toString(36).slice(2, 10)}`
 
@@ -757,6 +757,18 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                 {options.map((o) => (
                   <span key={o.id} className={`page-db__chip page-db__chip--${o.color}`}>
                     {o.name}
+                    <OptionColorButton
+                      option={o}
+                      onChange={(color) => {
+                        edit([
+                          {
+                            op: 'setPropertyConfig',
+                            id: p.id,
+                            config: { ...p.config, options: options.map((x) => (x.id === o.id ? { ...x, color } : x)) },
+                          },
+                        ])
+                      }}
+                    />
                   </span>
                 ))}
                 <input
@@ -773,8 +785,7 @@ export function PropertiesPanel({ schema, view, locked, edit, links }: PanelProp
                     const text = (option[p.id] ?? '').trim()
                     if (!text) return
                     const id = `o${Math.random().toString(36).slice(2, 10)}`
-                    const color = NEXT_COLOR[options.length % NEXT_COLOR.length] ?? 'gray'
-                    const next = [...options, { id, name: text, color }]
+                    const next = [...options, { id, name: text, color: 'default' as const }]
                     const extra = p.type === 'status' ? { groups: p.config.groups } : {}
                     edit([{ op: 'setPropertyConfig', id: p.id, config: { ...p.config, ...extra, options: next } }])
                     setOption({ ...option, [p.id]: '' })

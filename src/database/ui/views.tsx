@@ -477,6 +477,7 @@ export function TableView(props: ViewBodyProps) {
           return (
             <td
               key={c.property.id}
+              data-prop={c.property.name}
               className={`page-db__td${view.wrapCells ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}`}
               style={{ width: c.width, minWidth: c.width, ...(sticky === undefined ? {} : { left: sticky }) }}
             >

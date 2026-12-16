@@ -274,6 +274,194 @@ try {
     log('shot', name)
   }
   await shot('page-desktop-top')
+  // Header and body alignment in a wide table: scroll the body and check each header still sits over its own cells.
+  await page.setViewport({ width: 1280, height: 900 })
+  await page.evaluate(() => {
+    const db = document.querySelector('.page-db')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Monday review')
+    tab?.click()
+  })
+  await pause(700)
+  for (const offset of [0, 300, 700]) {
+    await page.evaluate((left) => {
+      const scroller = document.querySelector('.page-db__scroll')
+      if (scroller) scroller.scrollLeft = left
+    }, offset)
+    await pause(300)
+    log(
+      `column alignment at scrollLeft ${String(offset)}`,
+      JSON.stringify(
+        await page.evaluate(() => {
+          const heads = [...document.querySelectorAll('.page-db__th')]
+          const row = document.querySelector('.page-db__row')
+          const cells = [...(row?.querySelectorAll('.page-db__td') ?? [])]
+          return heads.map((th, i) => ({
+            header: th.getAttribute('data-prop'),
+            headerX: Math.round(th.getBoundingClientRect().x),
+            cellX: cells[i] ? Math.round(cells[i].getBoundingClientRect().x) : null,
+            delta: cells[i] ? Math.round(cells[i].getBoundingClientRect().x - th.getBoundingClientRect().x) : null,
+          }))
+        }),
+      ),
+    )
+  }
+  await page.evaluate(() => {
+    const scroller = document.querySelector('.page-db__scroll')
+    if (scroller) scroller.scrollLeft = 0
+  })
+  await pause(200)
+
+  // The option colour picker: the shared editor picker, opened from an option in the properties panel.
+  await page.setViewport({ width: 1280, height: 900 })
+  await page.evaluate(() => {
+    const db = document.querySelector('.page-db')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Monday review')
+    tab?.click()
+  })
+  await pause(700)
+  await page.evaluate(() => {
+    document.querySelector('.page-db [aria-label="Properties"]')?.click()
+  })
+  await pause(700)
+  log(
+    'panel probe',
+    JSON.stringify(
+      await page.evaluate(() => ({
+        tabs: [...document.querySelectorAll('[role="tab"]')].map((t) => (t.textContent ?? '').trim()),
+        hasPropOptions: document.querySelector('.page-db__prop-options') !== null,
+        panels: [...document.querySelectorAll('[class*="page-db__panel"], [class*="page-db__side"]')].map((n) => n.className).slice(0, 6),
+      })),
+    ),
+  )
+  log(
+    'option swatches',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const swatches = [...document.querySelectorAll('.page-db__swatch')]
+        return {
+          count: swatches.length,
+          labels: swatches.slice(0, 6).map((s) => s.getAttribute('aria-label')),
+          sizes: swatches.slice(0, 3).map((s) => {
+            const r = s.getBoundingClientRect()
+            return { w: Math.round(r.width), h: Math.round(r.height) }
+          }),
+        }
+      }),
+    ),
+  )
+  await page.evaluate(() => {
+    const swatch = [...document.querySelectorAll('.page-db__swatch')][0]
+    swatch?.scrollIntoView({ block: 'center' })
+    swatch?.click()
+  })
+  await pause(600)
+  log(
+    'picker open',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const group = document.querySelector('[role="group"][aria-label="Option colour"]')
+        const r = group?.getBoundingClientRect()
+        return {
+          open: group !== null,
+          swatches: [...(group?.querySelectorAll('button') ?? [])].map((b) => b.getAttribute('aria-label')),
+          box: r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null,
+        }
+      }),
+    ),
+  )
+  await shot('option-color-picker')
+  await page.evaluate(() => {
+    const group = document.querySelector('[role="group"][aria-label="Option colour"]')
+    const purple = [...(group?.querySelectorAll('button') ?? [])].find((b) => b.getAttribute('aria-label') === 'Purple')
+    purple?.click()
+  })
+  await pause(500)
+  await page.evaluate(() => {
+    document.querySelector('.page-db [aria-label="Properties"]')?.click()
+  })
+  await pause(600)
+  log(
+    'chips after pick',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const chips = [...document.querySelectorAll('.page-db__td .page-db__chip')]
+        const stage = chips.filter((c) => (c.textContent ?? '').trim().startsWith('Discovery'))
+        return {
+          totalChips: chips.length,
+          discoveryChips: stage.length,
+          discoveryClasses: [...new Set(stage.map((c) => c.className))].slice(0, 2),
+          background: stage[0] ? getComputedStyle(stage[0]).backgroundColor : null,
+        }
+      }),
+    ),
+  )
+  await shot('option-color-chip')
+
+  // Add a files column through the header UI, drag it into the middle, then check every header against its cells.
+  await page.setViewport({ width: 1280, height: 900 })
+  await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Hiring table')
+    tab?.click()
+    db?.scrollIntoView({ block: 'start' })
+  })
+  await pause(700)
+  await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    db?.querySelector('[aria-label="Add a property"]')?.click()
+  })
+  await pause(400)
+  await page.evaluate(() => {
+    const item = [...document.querySelectorAll('[role="menuitem"]')].find((b) =>
+      (b.textContent ?? '').includes('Files'),
+    )
+    item?.click()
+  })
+  await pause(600)
+  const dragged = await page.evaluate(() => {
+    const ths = [...document.querySelectorAll('[data-database="db_hiring"] .page-db__th')]
+    const from = ths[ths.length - 1]
+    const to = ths.find((t) => t.getAttribute('data-prop') === 'Documents')
+    if (!from || !to) return { ok: false, headers: ths.map((t) => t.getAttribute('data-prop')) }
+    const dt = new DataTransfer()
+    from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }))
+    to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }))
+    to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }))
+    from.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }))
+    return { ok: true }
+  })
+  await pause(600)
+  log('drag result', JSON.stringify(dragged))
+  for (const offset of [0, 300, 700]) {
+    await page.evaluate((left) => {
+      const scroller = document.querySelector('[data-database="db_hiring"] .page-db__scroll')
+      if (scroller) scroller.scrollLeft = left
+    }, offset)
+    await pause(250)
+    log(
+      `hiring alignment at scrollLeft ${String(offset)}`,
+      JSON.stringify(
+        await page.evaluate(() => {
+          const db = document.querySelector('[data-database="db_hiring"]')
+          const heads = [...(db?.querySelectorAll('.page-db__th') ?? [])]
+          const row = db?.querySelector('.page-db__row')
+          const cells = [...(row?.querySelectorAll('.page-db__td') ?? [])]
+          return heads.map((th, i) => ({
+            header: th.getAttribute('data-prop'),
+            headerX: Math.round(th.getBoundingClientRect().x),
+            cellX: cells[i] ? Math.round(cells[i].getBoundingClientRect().x) : null,
+            delta: cells[i] ? Math.round(cells[i].getBoundingClientRect().x - th.getBoundingClientRect().x) : null,
+          }))
+        }),
+      ),
+    )
+  }
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-database="db_hiring"] .page-db__scroll')
+    if (scroller) scroller.scrollLeft = 0
+  })
+  await pause(200)
+
   // A Files cell holding a picture, a video and a document: same square for both kinds of media, chip for the PDF.
   await page.setViewport({ width: 1280, height: 900 })
   await pause(300)
