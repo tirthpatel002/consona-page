@@ -303,15 +303,15 @@ try {
     await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.page-db__row')]
       const row = rows[0]
-      row?.querySelector('.page-db__row-icon-btn')?.click()
       row?.scrollIntoView({ block: 'center' })
+      row?.querySelector('.page-db__row-menu-btn')?.click()
     })
     await pause(500)
     await shot('view-row-icon-picker-table')
-    // Close the picker again, so the next shots show the table rather than an open menu.
+    // Close the menu again, so the next shots show the table rather than an open menu.
     await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.page-db__row')]
-      rows[0]?.querySelector('.page-db__row-icon-btn')?.click()
+      rows[0]?.querySelector('.page-db__row-menu-btn')?.click()
     })
     await pause(400)
   }

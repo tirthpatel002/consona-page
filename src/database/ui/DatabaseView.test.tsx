@@ -80,7 +80,13 @@ describe('DatabaseView', () => {
 
   it('opens a row in a peek and closes it on Escape', async () => {
     const { el, unmount } = await setup()
-    act(() => el.querySelector<HTMLElement>('.page-db__open')?.click())
+    // The row's actions live in its menu now; opening the row is the menu's first item.
+    act(() => el.querySelector<HTMLElement>('.page-db__row-menu-btn')?.click())
+    await settle()
+    const open = [...document.querySelectorAll<HTMLElement>('.page-db__row-menu [role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === 'Open',
+    )
+    act(() => open?.click())
     await settle()
     expect(document.querySelector('.page-db__peek--side')).not.toBeNull()
     act(() => {

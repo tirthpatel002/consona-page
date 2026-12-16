@@ -52,12 +52,11 @@ describe('the table gutter', () => {
     unmount()
   })
 
-  it('keeps the handle on a sorted view and says why it will not move', async () => {
+  it('leaves the handle out of a sorted view, where dragging could not mean anything', async () => {
     const { el, unmount } = await mount('title')
-    const grip = el.querySelector<HTMLButtonElement>('.page-db__row .page-db__grip')
-    expect(grip).not.toBeNull()
-    expect(grip?.disabled).toBe(true)
-    expect(grip?.getAttribute('title') ?? '').toContain('Sorted by')
+    expect(el.querySelector('.page-db__row .page-db__grip')).toBeNull()
+    // The selection box stays: selecting is still something a person does here.
+    expect(rowBoxes(el).length).toBe(2)
     unmount()
   })
 

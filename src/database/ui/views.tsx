@@ -1,10 +1,10 @@
-import { Plus } from 'lucide-react'
+import { MoreHorizontal, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
-import { rowIconNode, RowIconButton } from './rowIcon'
+import { rowIconNode, RowIconPicker } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
@@ -278,6 +278,88 @@ function Header({
   )
 }
 
+/** The row's own actions, at the end of the title cell: icon, open, duplicate, delete. */
+function RowActions({
+  label,
+  locked,
+  onOpen,
+  onIcon,
+  onDuplicate,
+  onDelete,
+}: {
+  readonly label: string
+  readonly locked: boolean
+  readonly onOpen: () => void
+  readonly onIcon?: (icon: string | null) => void
+  readonly onDuplicate?: () => void
+  readonly onDelete: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className="page-db__row-actions">
+      <button
+        type="button"
+        className="page-db__row-menu-btn"
+        aria-label={`Actions for ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((was) => !was)
+        }}
+      >
+        <MoreHorizontal size={14} aria-hidden="true" />
+      </button>
+      {open ? (
+        <span className="page-db__card-menu page-db__row-menu" role="menu">
+          {locked || !onIcon ? null : (
+            <RowIconPicker
+              onPick={(icon) => {
+                setOpen(false)
+                onIcon?.(icon)
+              }}
+            />
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onOpen()
+            }}
+          >
+            Open
+          </button>
+          {locked || !onDuplicate ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onDuplicate?.()
+              }}
+            >
+              Duplicate
+            </button>
+          )}
+          {locked ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              className="page-db__card-menu-danger"
+              onClick={() => {
+                setOpen(false)
+                onDelete()
+              }}
+            >
+              Delete
+            </button>
+          )}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 /** Left offset of a frozen column, or undefined when the column scrolls. The checkbox gutter is 36px wide. */
 function stickyLeft(columns: readonly ColumnState[], view: View, index: number): number | undefined {
   if (index >= view.frozenColumns) return undefined
@@ -294,17 +376,6 @@ export function TableView(props: ViewBodyProps) {
   const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
   // Dragging rows sets the manual order, which only means something while the view is not sorted or grouped.
   const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
-  // The gutter always offers both row controls; the grip explains itself when the order is not the row's own.
-  const canReorder = !!props.onMoveRow && !locked
-  const sortedBy =
-    view.sorts.length > 0
-      ? (schema.properties.find((p) => p.id === view.sorts[0]?.property)?.name ?? 'a property')
-      : null
-  const gripHint = sortedBy
-    ? `Sorted by ${sortedBy}. Clear the sort to drag rows.`
-    : groups
-      ? 'Grouped view. Dragging sets the order once the rows are ungrouped.'
-      : 'Drag to reorder'
   const allSelected = rows.length > 0 && rows.every((r) => props.selected.has(r.id))
   const someSelected = rows.some((r) => props.selected.has(r.id))
   const order = rows.map((r) => r.id)
@@ -353,14 +424,13 @@ export function TableView(props: ViewBodyProps) {
         }}
       >
         <td className="page-db__gutter">
-          {canReorder ? (
+          {manualOrder ? (
             <button
               type="button"
-              className={`page-db__grip${manualOrder ? '' : ' is-idle'}`}
-              aria-label={manualOrder ? 'Drag to reorder row' : `Row order is set elsewhere. ${gripHint}`}
-              title={gripHint}
-              draggable={manualOrder}
-              disabled={!manualOrder}
+              className="page-db__grip"
+              aria-label="Drag to reorder row"
+              title="Drag to reorder"
+              draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData('text/plain', r.id)
                 event.dataTransfer.effectAllowed = 'move'
@@ -411,21 +481,11 @@ export function TableView(props: ViewBodyProps) {
                       <span className="page-db__expand-gap" />
                     )
                   ) : null}
-                  {locked ? (
-                    r.icon ? (
-                      <span className="page-db__row-icon" aria-hidden="true">
-                        {rowIconNode(r.icon)}
-                      </span>
-                    ) : null
-                  ) : (
-                    <RowIconButton
-                      icon={r.icon}
-                      label={String(r.values[c.property.id] ?? 'this row') || 'this row'}
-                      onPick={(icon) => {
-                        props.onEdit?.([{ op: 'setRowIcon', id: r.id, icon }])
-                      }}
-                    />
-                  )}
+                  {r.icon ? (
+                    <span className="page-db__row-icon" aria-hidden="true">
+                      {rowIconNode(r.icon)}
+                    </span>
+                  ) : null}
                   <CellEditor
                     property={c.property}
                     row={r}
@@ -445,16 +505,40 @@ export function TableView(props: ViewBodyProps) {
                       + Sub
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="page-db__open"
-                    aria-label={`Open ${String(r.values[c.property.id] ?? '') || 'row'}`}
-                    onClick={() => {
+                  <RowActions
+                    label={String(r.values[c.property.id] ?? '') || 'Untitled'}
+                    locked={locked}
+                    onOpen={() => {
                       props.onOpen(r.id)
                     }}
-                  >
-                    Open
-                  </button>
+                    onIcon={
+                      props.onEdit
+                        ? (icon) => {
+                            props.onEdit?.([{ op: 'setRowIcon', id: r.id, icon }])
+                          }
+                        : undefined
+                    }
+                    onDuplicate={
+                      props.onEdit
+                        ? () => {
+                            props.onEdit?.([
+                              {
+                                op: 'addRow',
+                                values: {
+                                  ...r.values,
+                                  ...(c.property.type === 'title'
+                                    ? { [c.property.id]: `${String(r.values[c.property.id] ?? 'Untitled')} copy` }
+                                    : {}),
+                                },
+                              },
+                            ])
+                          }
+                        : undefined
+                    }
+                    onDelete={() => {
+                      props.onDelete(r.id)
+                    }}
+                  />
                 </span>
               ) : (
                 <BodyCell props={props} column={c} row={r} />

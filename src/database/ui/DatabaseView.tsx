@@ -741,6 +741,21 @@ function Loaded({
             edit([{ op: 'bulkDelete', ids: [...selected] }])
             setSelected(new Set())
           }}
+          onDuplicate={() => {
+            const title = schema.properties.find((p) => p.type === 'title')
+            const copies = result.rows
+              .filter((r) => selected.has(r.id))
+              .map((r) => ({
+                op: 'addRow' as const,
+                values: {
+                  ...r.values,
+                  ...(title ? { [title.id]: `${String(r.values[title.id] ?? 'Untitled')} copy` } : {}),
+                },
+              }))
+            if (copies.length === 0) return
+            edit(copies)
+            setSelected(new Set())
+          }}
           onSet={(property, value) => {
             edit([{ op: 'bulkUpdate', ids: [...selected], values: { [property.id]: value } }])
           }}
@@ -837,12 +852,14 @@ function BulkBar({
   properties,
   onClear,
   onDelete,
+  onDuplicate,
   onSet,
 }: {
   readonly count: number
   readonly properties: readonly Property[]
   readonly onClear: () => void
   readonly onDelete: () => void
+  readonly onDuplicate?: () => void
   readonly onSet: (property: Property, value: unknown) => void
 }) {
   const editable = useMemo(
@@ -858,7 +875,20 @@ function BulkBar({
   const blank: StoredRow = { id: '', databaseId: '', values: {}, revision: 0, seq: 0, createdAt: 0, updatedAt: 0 }
   return (
     <div className="page-db__bulk" role="region" aria-label="Selected rows">
-      <span>{count} selected</span>
+      <span className="page-db__bulk-count">{count} selected</span>
+      <span className="page-db__bulk-actions">
+        {onDuplicate ? (
+          <button type="button" className="page-db__btn" onClick={onDuplicate}>
+            Duplicate
+          </button>
+        ) : null}
+        <button type="button" className="page-db__btn" onClick={onDelete}>
+          Delete
+        </button>
+        <button type="button" className="page-db__btn" onClick={onClear}>
+          Clear
+        </button>
+      </span>
       {property ? (
         <>
           <Select
@@ -877,12 +907,6 @@ function BulkBar({
           <CellEditor key={id} property={property} row={blank} onCommit={(v) => onSet(property, v)} />
         </>
       ) : null}
-      <button type="button" className="page-db__btn" onClick={onDelete}>
-        Delete
-      </button>
-      <button type="button" className="page-db__btn" onClick={onClear}>
-        Clear
-      </button>
     </div>
   )
 }

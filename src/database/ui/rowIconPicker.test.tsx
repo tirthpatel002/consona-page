@@ -30,11 +30,11 @@ async function mountTable() {
 }
 
 describe('a row icon from the table', () => {
-  it('is reachable from the title cell, not only from a card', async () => {
+  it('is reachable from the row menu in the table, not only from a card', async () => {
     const { el, unmount } = await mountTable()
-    const button = el.querySelector<HTMLButtonElement>('.page-db__row-icon-btn')
+    const button = el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')
     expect(button).not.toBeNull()
-    expect(button?.getAttribute('aria-label')).toContain('Add an icon')
+    expect(button?.getAttribute('aria-label')).toContain('Actions for')
     act(() => button?.click())
     const picker = el.querySelector('.page-db__icon-picker')
     expect(picker).not.toBeNull()
@@ -51,7 +51,7 @@ describe('a row icon from the table', () => {
 
   it('offers emoji first and named glyphs as well', async () => {
     const { el, unmount } = await mountTable()
-    act(() => el.querySelector<HTMLButtonElement>('.page-db__row-icon-btn')?.click())
+    act(() => el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
     const grids = el.querySelectorAll('.page-db__icon-picker .page-db__icon-grid')
     expect(grids.length).toBe(2)
     const emoji = [...(grids[0]?.querySelectorAll('button') ?? [])].map((b) => b.textContent ?? '')
