@@ -1,7 +1,7 @@
 /* Database block: plain CSS on the editor tokens (core styles/tokens.css). Quiet borders, small type, no shadows. */
 .page-db {
   --db-gutter: 36px;
-  --db-row-h: 34px;
+  --db-row-h: 32px;
   font-size: 0.875rem;
   line-height: 1.4;
   color: var(--page-fg);
@@ -309,11 +309,13 @@
 }
 .page-db__th {
   position: relative;
+  box-sizing: border-box;
   text-align: left;
   font-weight: 500;
   font-size: 0.8125rem;
   color: var(--page-muted-fg);
-  padding: 0.3rem 0.5rem;
+  height: 32px;
+  padding: 6px 8px;
   border-bottom: var(--page-border-width) solid var(--page-border);
   background: var(--page-bg);
   white-space: nowrap;
@@ -338,9 +340,11 @@
   outline: none;
 }
 .page-db__td {
-  padding: 0 0.5rem;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  line-height: 20px;
   min-height: var(--db-row-h);
-  height: var(--db-row-h);
+  height: auto;
   border-bottom: var(--page-border-width) solid var(--page-border);
   vertical-align: middle;
   overflow: hidden;
@@ -446,10 +450,12 @@
 }
 .page-db__group-head,
 .page-db__group-head th {
+  box-sizing: border-box;
   text-align: left;
   font-weight: 600;
   font-size: 0.8125rem;
-  padding: 0.5rem 0.25rem 0.25rem;
+  height: 32px;
+  padding: 6px 8px;
 }
 .page-db__calc td {
   font-size: 0.75rem;
@@ -479,7 +485,11 @@
 .page-db__input {
   border: 0;
   background: transparent;
-  padding: 0.125rem 0.125rem;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 2px;
+  font: inherit;
+  line-height: 20px;
   width: 100%;
   min-width: 0;
   border-radius: var(--page-r-atom);
@@ -521,17 +531,36 @@
   --db-chip-gap: 6px;
 }
 .page-db__chips {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--db-chip-gap);
+  gap: 4px 6px;
   align-items: center;
 }
-/* Adding a related page is a chip-sized button, so it sits at the end of the last chip's line. */
-.page-db__sel--chip {
-  padding: 0 6px;
-  min-width: 24px;
+/* Adding a related page is a chip-sized square at the end of the last chip's line, there on hover. */
+.page-db__sel.page-db__sel--chip {
+  box-sizing: border-box;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #7d7a75;
+  font-size: 14px;
+  line-height: 20px;
   justify-content: center;
   gap: 0;
+  visibility: hidden;
+}
+.page-db__td:hover .page-db__sel--chip,
+.page-db__td:focus-within .page-db__sel--chip,
+.page-db__sel--chip:focus-visible {
+  visibility: visible;
+}
+.page-db__sel--chip:hover {
+  background: #efefee;
+  color: #32302c;
 }
 .page-db__sel--chip .page-db__sel-chev {
   display: none;
@@ -539,14 +568,27 @@
 .page-db__chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0 0.4rem;
-  border-radius: var(--page-r-atom);
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  box-sizing: border-box;
+  height: 20px;
+  max-width: 100%;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
   white-space: nowrap;
-  --chip: var(--page-muted);
-  background: var(--chip);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  background: var(--chip, #e3e2e0);
+  color: var(--chip-ink, #32302c);
+}
+/* The label is what ellipsizes; the chip keeps its box and the remove control keeps its slot. */
+.page-db__chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .page-db__chip-x {
   border: 0;
@@ -582,60 +624,70 @@
 /* palette: tags and conditional color share one set of tints */
 .page-db__chip--default,
 .page-db__select--default {
-  --chip: var(--page-muted);
+  --chip: #e3e2e0;
+  --chip-ink: #32302c;
 }
 .page-db__chip--gray,
 .page-db__select--gray,
 .page-db__tint--gray {
-  --chip: oklch(0.93 0.004 260);
+  --chip: #e3e2e0;
+  --chip-ink: #32302c;
   --tint: oklch(0.96 0.004 260);
 }
 .page-db__chip--brown,
 .page-db__select--brown,
 .page-db__tint--brown {
-  --chip: oklch(0.92 0.025 55);
+  --chip: #eee0da;
+  --chip-ink: #442a1e;
   --tint: oklch(0.95 0.018 55);
 }
 .page-db__chip--orange,
 .page-db__select--orange,
 .page-db__tint--orange {
-  --chip: oklch(0.93 0.05 65);
+  --chip: #fadec9;
+  --chip-ink: #49290e;
   --tint: oklch(0.96 0.03 65);
 }
 .page-db__chip--yellow,
 .page-db__select--yellow,
 .page-db__tint--yellow {
-  --chip: oklch(0.95 0.07 95);
+  --chip: #fdecc8;
+  --chip-ink: #402c1b;
   --tint: oklch(0.97 0.045 95);
 }
 .page-db__chip--green,
 .page-db__select--green,
 .page-db__tint--green {
-  --chip: oklch(0.93 0.05 150);
+  --chip: #dbeddb;
+  --chip-ink: #1c3829;
   --tint: oklch(0.96 0.03 150);
 }
 .page-db__chip--blue,
 .page-db__select--blue,
 .page-db__tint--blue {
-  --chip: oklch(0.93 0.04 245);
+  --chip: #d3e5ef;
+  --chip-ink: #183347;
   --tint: oklch(0.96 0.025 245);
 }
 .page-db__chip--purple,
 .page-db__select--purple,
 .page-db__tint--purple {
-  --chip: oklch(0.93 0.04 305);
+  --chip: #e8deee;
+  --chip-ink: #412454;
   --tint: oklch(0.96 0.025 305);
 }
 .page-db__chip--pink,
 .page-db__select--pink,
 .page-db__tint--pink {
-  --chip: oklch(0.94 0.04 355);
+  --chip: #f5e0e9;
+  --chip-ink: #4c2337;
   --tint: oklch(0.96 0.025 355);
 }
 .page-db__chip--red,
 .page-db__select--red,
 .page-db__tint--red {
-  --chip: oklch(0.93 0.05 25);
+  --chip: #ffe2dd;
+  --chip-ink: #5d1715;
   --tint: oklch(0.96 0.03 25);
 }
 .page-db__select[class*='--'] {
@@ -987,9 +1039,9 @@
   grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
 }
 .page-db__relation {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--db-chip-gap);
+  gap: 4px 6px;
   align-items: center;
 }
 .page-db__chip-x {
@@ -1868,14 +1920,15 @@
   display: inline-flex;
   flex: 1 1 auto;
   min-width: 0;
+  height: 20px;
   align-items: center;
   gap: 0.375rem;
   max-width: 100%;
   border: 0;
   background: transparent;
   color: inherit;
-  padding: 0.125rem 0.25rem;
-  margin: 0 -0.25rem;
+  padding: 0 4px;
+  margin: 0 -4px;
   border-radius: var(--page-r-atom);
   cursor: pointer;
   text-align: left;
@@ -2201,18 +2254,27 @@
   font-size: 12px;
 }
 .page-db__tag-add {
+  box-sizing: border-box;
   border: none;
   background: transparent;
-  color: rgba(55, 53, 47, 0.45);
+  color: #7d7a75;
   cursor: pointer;
-  border-radius: 4px;
-  width: 22px;
-  height: 22px;
+  border-radius: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   font-size: 14px;
+  line-height: 20px;
+  visibility: hidden;
+}
+.page-db__td:hover .page-db__tag-add,
+.page-db__td:focus-within .page-db__tag-add,
+.page-db__tag-add:focus-visible {
+  visibility: visible;
 }
 .page-db__tag-add:hover {
-  background: rgba(55, 53, 47, 0.08);
-  color: inherit;
+  background: #efefee;
+  color: #32302c;
 }
 .page-db__tagpop {
   min-width: 220px;

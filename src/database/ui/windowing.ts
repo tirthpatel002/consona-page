@@ -1,6 +1,6 @@
 /** Rows below this count render in full; windowing only pays off on large tables. */
 export const WINDOW_FROM = 300
-export const ROW_HEIGHT = 34
+export const ROW_HEIGHT = 32
 const OVERSCAN = 20
 
 export interface RowWindow {

@@ -101,7 +101,9 @@ export function TagPicker({
       ) : (
         <button type="button" className="page-db__tag-trigger" aria-label={property.name} onClick={toggle}>
           {current ? (
-            <span className={`page-db__chip page-db__chip--${current.color}`}>{current.name}</span>
+            <span className={`page-db__chip page-db__chip--${current.color}`}>
+              <span className="page-db__chip-text">{current.name}</span>
+            </span>
           ) : (
             <span className="page-db__tag-empty">Empty</span>
           )}
@@ -150,7 +152,9 @@ export function TagPicker({
                           pick(o.id)
                         }}
                       >
-                        <span className={`page-db__chip page-db__chip--${o.color}`}>{o.name}</span>
+                        <span className={`page-db__chip page-db__chip--${o.color}`}>
+                          <span className="page-db__chip-text">{o.name}</span>
+                        </span>
                         {selected.includes(o.id) ? <span aria-hidden="true">✓</span> : null}
                       </button>
                     ))}

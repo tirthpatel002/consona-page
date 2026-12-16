@@ -36,7 +36,9 @@ export function fileIcon(name: string): ReactNode {
 }
 
 export const Chip = ({ option }: { readonly option: SelectOption }) => (
-  <span className={`page-db__chip page-db__chip--${option.color}`}>{option.name}</span>
+  <span className={`page-db__chip page-db__chip--${option.color}`}>
+    <span className="page-db__chip-text">{option.name}</span>
+  </span>
 )
 
 const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null => {
@@ -417,7 +419,7 @@ function MultiSelectEditor({
         if (!option) return null
         return (
           <span key={id} className={`page-db__chip page-db__chip--${option.color}`}>
-            {option.name}
+            <span className="page-db__chip-text">{option.name}</span>
             {disabled ? null : (
               <button
                 type="button"
@@ -649,7 +651,7 @@ export function RelationCell({
     <span className="page-db__chips page-db__relation">
       {ids.map((id) => (
         <span key={id} className="page-db__chip page-db__chip--default">
-          {titles.get(id) || 'Untitled'}
+          <span className="page-db__chip-text">{titles.get(id) || 'Untitled'}</span>
           {disabled ? null : (
             <button
               type="button"

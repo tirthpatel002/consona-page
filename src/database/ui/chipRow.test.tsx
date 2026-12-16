@@ -74,11 +74,10 @@ describe('chips in a cell', () => {
 
     // And the stylesheet really wraps that row, with one shared gap.
     const rowCss = block('.page-db__chips')
-    expect(rowCss).toContain('display: inline-flex')
+    expect(rowCss).toContain('display: flex')
     expect(rowCss).toContain('flex-wrap: wrap')
-    expect(rowCss).toContain('gap: var(--db-chip-gap)')
-    expect(block('.page-db__relation')).toContain('gap: var(--db-chip-gap)')
-    expect(css).toContain('--db-chip-gap:')
+    expect(rowCss).toContain('gap: 4px 6px')
+    expect(block('.page-db__relation')).toContain('gap: 4px 6px')
     act(() => root.unmount())
   })
 })

@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const css = readFileSync(`${process.cwd()}/src/database/ui/database.css`, 'utf8')
+
+/** The declarations of the first rule for a selector, as a name to value map. */
+function rule(selector: string): Record<string, string> {
+  const start = css.indexOf(`${selector} {`)
+  expect(start, `no rule for ${selector}`).toBeGreaterThan(-1)
+  const body = css.slice(start + selector.length + 2, css.indexOf('}', start))
+  const out: Record<string, string> = {}
+  for (const line of body.split(';')) {
+    const at = line.indexOf(':')
+    if (at === -1) continue
+    out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+  }
+  return out
+}
+
+describe('the chip, to the spec', () => {
+  it('is a 20px pill with 6px sides and a 3px radius', () => {
+    const chip = rule('.page-db__chip')
+    expect(chip.height).toBe('20px')
+    expect(chip.padding).toBe('0 6px')
+    expect(chip['border-radius']).toBe('3px')
+    expect(chip['font-size']).toBe('14px')
+    expect(chip['font-weight']).toBe('400')
+    expect(chip['line-height']).toBe('20px')
+    expect(chip.display).toBe('inline-flex')
+    expect(chip['align-items']).toBe('center')
+    expect(chip['white-space']).toBe('nowrap')
+    expect(chip.overflow).toBe('hidden')
+    expect(chip['text-overflow']).toBe('ellipsis')
+    expect(chip['max-width']).toBe('100%')
+    expect(chip['vertical-align']).toBe('middle')
+  })
+
+  it('sits in a row that wraps with 4px between lines and 6px between chips', () => {
+    for (const selector of ['.page-db__chips', '.page-db__relation']) {
+      const row = rule(selector)
+      expect(row.display).toBe('flex')
+      expect(row['flex-wrap']).toBe('wrap')
+      expect(row.gap).toBe('4px 6px')
+    }
+  })
+
+  it('fills and inks every option colour the way the spec names them', () => {
+    const pairs: Record<string, [string, string]> = {
+      default: ['#e3e2e0', '#32302c'],
+      gray: ['#e3e2e0', '#32302c'],
+      blue: ['#d3e5ef', '#183347'],
+      green: ['#dbeddb', '#1c3829'],
+      yellow: ['#fdecc8', '#402c1b'],
+      purple: ['#e8deee', '#412454'],
+      red: ['#ffe2dd', '#5d1715'],
+      orange: ['#fadec9', '#49290e'],
+      brown: ['#eee0da', '#442a1e'],
+      pink: ['#f5e0e9', '#4c2337'],
+    }
+    for (const [name, [fill, ink]] of Object.entries(pairs)) {
+      const start = css.indexOf(`.page-db__chip--${name},`)
+      expect(start, `no colour rule for ${name}`).toBeGreaterThan(-1)
+      const body = css.slice(start, css.indexOf('}', start))
+      expect(body, `${name} fill`).toContain(`--chip: ${fill};`)
+      expect(body, `${name} ink`).toContain(`--chip-ink: ${ink};`)
+    }
+  })
+
+  it('offers the add control as a 20px square that only appears on hover or focus', () => {
+    const add = rule('.page-db__sel--chip')
+    expect(add.width).toBe('20px')
+    expect(add.height).toBe('20px')
+    expect(add['border-radius']).toBe('3px')
+    expect(add.background).toBe('transparent')
+    expect(add.border).toBe('0')
+    expect(add.color).toBe('#7d7a75')
+    expect(add.visibility).toBe('hidden')
+    expect(css).toContain('.page-db__td:hover .page-db__sel--chip')
+    expect(css).toContain('.page-db__td:focus-within .page-db__sel--chip')
+    expect(rule('.page-db__sel--chip:hover').background).toBe('#efefee')
+  })
+
+  it('keeps one 32px rhythm for cells, header and group header', () => {
+    expect(css).toContain('--db-row-h: 32px;')
+    const td = rule('.page-db__td')
+    expect(td.padding).toBe('6px 8px')
+    expect(td['min-height']).toBe('var(--db-row-h)')
+    expect(td.height).toBe('auto')
+    expect(rule('.page-db__th').height).toBe('32px')
+    expect(rule('.page-db__th').padding).toBe('6px 8px')
+    // The group header rule is written for the row and its th together.
+    const groupAt = css.indexOf('.page-db__group-head,')
+    const group = css.slice(groupAt, css.indexOf('}', groupAt))
+    expect(group).toContain('height: 32px;')
+    expect(group).toContain('padding: 6px 8px;')
+  })
+})
