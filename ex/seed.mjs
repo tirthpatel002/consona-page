@@ -45,6 +45,8 @@ const views = [
   view('v_gallery', 'Gallery', 'gallery', {
     options: { cardSize: 'medium', cover: 'cover', cardProperties: ['owner', 'status', 'tags', 'target'] },
   }),
+  // A plain table with no sort and no grouping: the one place a person's own row order is what shows.
+  view('v_all', 'All projects', 'table', {}),
   view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
   view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
   view('v_time', 'Quarter timeline', 'timeline', {
@@ -306,6 +308,58 @@ try {
     })
     await pause(500)
     await shot('view-row-icon-picker-table')
+    // Close the picker again, so the next shots show the table rather than an open menu.
+    await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.page-db__row')]
+      rows[0]?.querySelector('.page-db__row-icon-btn')?.click()
+    })
+    await pause(400)
+  }
+
+  // The table gutter: hovering a row shows its selection box and drag handle; the header offers select-all.
+  {
+    const openView = async (name) => {
+      await page.evaluate((viewName) => {
+        const db = document.querySelector('.page-db')
+        const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === viewName)
+        tab?.click()
+      }, name)
+      await pause(900)
+    }
+    const hoverRow = async (index) => {
+      const box = await page.evaluate((i) => {
+        const rows = [...document.querySelectorAll('.page-db__row')]
+        const row = rows[i]
+        row?.scrollIntoView({ block: 'center' })
+        const r = row?.getBoundingClientRect()
+        return r ? { x: r.x, y: r.y, h: r.height } : null
+      }, index)
+      if (box) {
+        await page.mouse.move(box.x + 12, box.y + box.h / 2)
+        await pause(400)
+      }
+      return box
+    }
+    await page.setViewport({ width: 1280, height: 900 })
+    await page.keyboard.press('Escape')
+    await pause(400)
+    await openView('All projects')
+    await hoverRow(1)
+    await shot('view-table-gutter-hover')
+    await page.evaluate(() => {
+      document.querySelector('.page-db__select-all')?.click()
+    })
+    await pause(600)
+    await hoverRow(1)
+    await shot('view-table-select-all')
+    await page.evaluate(() => {
+      document.querySelector('.page-db__select-all')?.click()
+    })
+    await pause(400)
+    // A sorted view keeps the handle but says why it will not move the row.
+    await openView('Monday review')
+    await hoverRow(1)
+    await shot('view-table-gutter-sorted')
   }
 
   // The view options with the card-property checkboxes, so the shot shows the control exists.

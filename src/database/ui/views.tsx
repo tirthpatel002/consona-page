@@ -31,6 +31,8 @@ export interface ViewBodyProps {
   readonly timeZone?: string
   readonly selected: ReadonlySet<string>
   readonly onSelect: (id: string, on: boolean) => void
+  /** Select or clear many rows at once, so a header select-all is one change rather than a race of clicks. */
+  readonly onSelectMany?: (ids: readonly string[], on: boolean) => void
   readonly onOpen: (id: string) => void
   readonly onDelete: (id: string) => void
   readonly onCell: (rowId: string, property: Property, value: unknown) => void
@@ -292,6 +294,19 @@ export function TableView(props: ViewBodyProps) {
   const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
   // Dragging rows sets the manual order, which only means something while the view is not sorted or grouped.
   const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
+  // The gutter always offers both row controls; the grip explains itself when the order is not the row's own.
+  const canReorder = !!props.onMoveRow && !locked
+  const sortedBy =
+    view.sorts.length > 0
+      ? (schema.properties.find((p) => p.id === view.sorts[0]?.property)?.name ?? 'a property')
+      : null
+  const gripHint = sortedBy
+    ? `Sorted by ${sortedBy}. Clear the sort to drag rows.`
+    : groups
+      ? 'Grouped view. Dragging sets the order once the rows are ungrouped.'
+      : 'Drag to reorder'
+  const allSelected = rows.length > 0 && rows.every((r) => props.selected.has(r.id))
+  const someSelected = rows.some((r) => props.selected.has(r.id))
   const order = rows.map((r) => r.id)
   const tableRef = useRef<HTMLTableElement>(null)
   const [frame, setFrame] = useState({ offset: 0, viewport: 900 })
@@ -338,13 +353,14 @@ export function TableView(props: ViewBodyProps) {
         }}
       >
         <td className="page-db__gutter">
-          {manualOrder ? (
+          {canReorder ? (
             <button
               type="button"
-              className="page-db__grip"
-              aria-label="Drag to reorder row"
-              title="Drag to reorder"
-              draggable
+              className={`page-db__grip${manualOrder ? '' : ' is-idle'}`}
+              aria-label={manualOrder ? 'Drag to reorder row' : `Row order is set elsewhere. ${gripHint}`}
+              title={gripHint}
+              draggable={manualOrder}
+              disabled={!manualOrder}
               onDragStart={(event) => {
                 event.dataTransfer.setData('text/plain', r.id)
                 event.dataTransfer.effectAllowed = 'move'
@@ -471,7 +487,25 @@ export function TableView(props: ViewBodyProps) {
       >
         <thead>
           <tr>
-            <th className="page-db__gutter" aria-label="Select" />
+            <th className="page-db__gutter" aria-label="Select">
+              {locked || rows.length === 0 ? null : (
+                <input
+                  type="checkbox"
+                  className="page-db__select-all"
+                  aria-label={allSelected ? 'Clear the row selection' : 'Select every row'}
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected && !allSelected
+                  }}
+                  onChange={(event) => {
+                    const on = event.currentTarget.checked
+                    const ids = rows.map((r) => r.id)
+                    if (props.onSelectMany) props.onSelectMany(ids, on)
+                    else for (const id of ids) props.onSelect(id, on)
+                  }}
+                />
+              )}
+            </th>
             {shown.map((c, i) => (
               <Header
                 key={c.property.id}

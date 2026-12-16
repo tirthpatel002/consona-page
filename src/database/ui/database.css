@@ -2430,6 +2430,29 @@
 .page-db__grip:focus-visible {
   opacity: 1;
 }
+/* A grip that cannot reorder says why on hover instead of pretending to work. */
+.page-db__grip.is-idle {
+  cursor: default;
+}
+.page-db__row:hover .page-db__grip.is-idle,
+.page-db__grip.is-idle:focus-visible {
+  opacity: 0.5;
+}
+.page-db__gutter .page-db__grip + input[type='checkbox'] {
+  margin-left: 2px;
+}
+/* Select every row: the header's own box, shown when the header is in reach. */
+.page-db__select-all {
+  opacity: 0;
+  vertical-align: middle;
+  transition: opacity 100ms ease;
+}
+.page-db__table thead tr:hover .page-db__select-all,
+.page-db__select-all:checked,
+.page-db__select-all:indeterminate,
+.page-db__select-all:focus-visible {
+  opacity: 1;
+}
 
 /* One column per swipe on a phone: the next column starts off-screen instead of being sliced. */
 @media (max-width: 480px) {

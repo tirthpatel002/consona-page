@@ -252,10 +252,22 @@ function Loaded({
     now,
     selected,
     onSelect: (id, on) => {
-      const next = new Set(selected)
-      if (on) next.add(id)
-      else next.delete(id)
-      setSelected(next)
+      setSelected((was) => {
+        const next = new Set(was)
+        if (on) next.add(id)
+        else next.delete(id)
+        return next
+      })
+    },
+    onSelectMany: (ids, on) => {
+      setSelected((was) => {
+        const next = new Set(was)
+        for (const id of ids) {
+          if (on) next.add(id)
+          else next.delete(id)
+        }
+        return next
+      })
     },
     onOpen: (id) => {
       if (view.openPagesIn === 'full' && host.openRowPage) host.openRowPage(databaseId, id)
