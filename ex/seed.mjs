@@ -86,6 +86,56 @@ const SPANS = [
 const plusDays = (iso, days) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 const now = Date.parse('2026-12-15T18:30:00Z')
+// A second database with different properties, to show the same card code reads any schema.
+const HIRING_ID = 'db_hiring'
+const ROLES = [opt('hg_applied', 'Applied', 'gray'), opt('hg_screen', 'Screen', 'blue'), opt('hg_interview', 'Interview', 'purple'), opt('hg_offer', 'Offer', 'green')]
+const hiringProps = [
+  { id: 'title', name: 'Candidate', type: 'title', config: {} },
+  { id: 'role', name: 'Role', type: 'text', config: {} },
+  { id: 'hstage', name: 'Stage', type: 'select', config: { options: ROLES } },
+  { id: 'email', name: 'Email', type: 'email', config: {} },
+  { id: 'portfolio', name: 'Portfolio', type: 'url', config: {} },
+  { id: 'interview', name: 'Interview', type: 'date', config: { includeTime: false } },
+  { id: 'score', name: 'Score', type: 'number', config: { format: 'percent', showAs: 'bar', divideBy: 100 } },
+  { id: 'docs', name: 'Documents', type: 'files', config: {} },
+  { id: 'remote', name: 'Remote', type: 'checkbox', config: {} },
+]
+const hiringViews = [
+  view('hv_board', 'Hiring board', 'board', { group: { property: 'hstage', hideEmpty: true, order: [], hidden: [] }, options: { cardSize: 'medium' } }),
+  view('hv_table', 'Hiring table', 'table', {}),
+]
+const CANDIDATES = [
+  ['Nadia Rahman', 'Staff engineer, search', 'hg_interview', 'nadia@example.com', 'https://example.com/nadia', '2027-01-14', 82, true],
+  ['Marcus Bell', 'Design lead, platform', 'hg_offer', 'marcus@example.com', 'https://example.com/marcus', '2027-01-09', 91, false],
+  ['Ivy Chen', 'Data engineer', 'hg_screen', 'ivy@example.com', '', '2027-01-20', 64, true],
+  ['Owen Petrov', 'Mobile engineer', 'hg_applied', 'owen@example.com', 'https://example.com/owen', '', 0, true],
+  ['Sara Okonjo', 'Programme manager', 'hg_interview', 'sara@example.com', 'https://example.com/sara', '2027-01-16', 77, false],
+  ['Dev Shah', 'Analytics engineer', 'hg_screen', 'dev@example.com', '', '2027-01-22', 58, true],
+]
+const hiringRows = CANDIDATES.map(([title, role, hstage, email, portfolio, interview, score, remote], i) => ({
+  key: `${HIRING_ID}\u0000h${String(i + 1)}`,
+  id: `h${String(i + 1)}`,
+  databaseId: HIRING_ID,
+  values: {
+    title, role, hstage, email,
+    portfolio,
+    interview: interview ? { start: interview } : undefined,
+    score,
+    docs: [{ name: i % 2 === 0 ? 'cv.pdf' : 'portfolio.png', url: `https://example.com/${String(i + 1)}/cv.pdf` }],
+    remote,
+  },
+  revision: 1, seq: i + 1, createdAt: now + i * 60000, updatedAt: now + i * 60000,
+}))
+const hiring = {
+  id: HIRING_ID,
+  schema: { title: 'Hiring pipeline', dataSourceId: 'ds_hiring', properties: hiringProps, views: hiringViews, automations: [], templates: [], locked: false },
+  format: 2, revision: 1, createdAt: now, updatedAt: now,
+}
+pageDoc.content.push(
+  { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Hiring pipeline' }] },
+  { type: 'paragraph', content: [{ type: 'text', text: 'A different database, with its own properties, drawn by the same card.' }] },
+  { type: 'embedBlock', attrs: { blockType: 'database', props: { databaseId: HIRING_ID } } },
+)
 const rows = PROJECTS.map(([title, owner, stage, status, tags, target, budget, approved, brief], i) => ({
   key: `${DATABASE_ID}\u0000r${String(i + 1).padStart(2, '0')}`,
   id: `r${String(i + 1).padStart(2, '0')}`,
@@ -119,7 +169,7 @@ try {
     return all[0]?.id ?? 'demo-page'
   })
   log('page id', pageId)
-  await page.evaluate(async ({ database, rows, pageDoc, PAGE_TITLE, pageId }) => {
+  await page.evaluate(async ({ database, rows, pageDoc, PAGE_TITLE, pageId, hiring, hiringRows }) => {
     const open = (name, version, upgrade) => new Promise((res, rej) => {
       const req = indexedDB.open(name, version)
       req.onupgradeneeded = () => upgrade(req.result)
@@ -143,9 +193,12 @@ try {
       t.objectStore('databases').put(database)
       for (const row of rows) t.objectStore('rows').put(row)
       t.objectStore('counters').put({ key: `${database.id}\u0000seq`, value: rows.length })
+      t.objectStore('databases').put(hiring)
+      for (const row of hiringRows) t.objectStore('rows').put(row)
+      t.objectStore('counters').put({ key: `${hiring.id}\u0000seq`, value: hiringRows.length })
     })
     return true
-  }, { database, rows, pageDoc, PAGE_TITLE, pageId })
+  }, { database, rows, pageDoc, PAGE_TITLE, pageId, hiring, hiringRows })
   await page.reload({ waitUntil: 'networkidle0' })
   await page.waitForSelector('.ProseMirror')
   await pause(1500)
@@ -180,6 +233,22 @@ try {
     await pause(900)
     log('view', label, clicked)
     await shot(`view-${names[i]}-desktop`)
+  }
+
+  // The same card code on a second database with different properties and types.
+  for (const [width, height, tag] of [[1280, 900, 'desktop'], [390, 844, 'phone']]) {
+    await page.setViewport({ width, height })
+    await pause(500)
+    await page.evaluate(() => {
+      const db = document.querySelector('[data-database="db_hiring"]')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Hiring board')
+      tab?.click()
+      db?.scrollIntoView({ block: 'start' })
+    })
+    await pause(900)
+    await page.evaluate(() => document.querySelector('[data-database="db_hiring"]')?.scrollIntoView({ block: 'start' }))
+    await pause(400)
+    await shot(`view-cards-hiring-${tag}`)
   }
 
   for (const [width, height, tag] of [[390, 844, 'phone'], [768, 1024, 'tablet']]) {

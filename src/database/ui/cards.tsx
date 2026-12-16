@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Property, StoredRow } from '../types'
 import { CellDisplay } from './cells'
 import type { ViewBodyProps } from './views'
@@ -28,8 +28,21 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
   return null
 }
 
-/** How many properties a card shows before the rest become a count. */
-export const CARD_PREVIEW = 3
+/** Rows of property chips a card shows before the rest are counted. A view can widen or narrow this. */
+export const CARD_ROWS = 2
+
+/** The properties a card previews: the view's chosen list and order, or every visible property in column order. */
+function cardProperties(props: ViewBodyProps): readonly ViewBodyProps['columns'][number][] {
+  const chosen = props.view.options['cardProperties']
+  if (Array.isArray(chosen)) {
+    const ids = chosen.filter((id): id is string => typeof id === 'string')
+    return ids.flatMap((id) => {
+      const column = props.columns.find((c) => c.property.id === id)
+      return column ? [column] : []
+    })
+  }
+  return props.columns.filter((c) => c.visible)
+}
 
 function Card({
   props,
@@ -46,12 +59,13 @@ function Card({
     ? props.schema.properties.find((p) => p.id === props.view.group?.property)
     : undefined
   const movable = valueForGroup(groupProp, '') !== null && !props.locked
-  const chosen = typeof props.view.options['preview'] === 'number' ? props.view.options['preview'] : CARD_PREVIEW
+  const rows = typeof props.view.options['cardRows'] === 'number' ? props.view.options['cardRows'] : CARD_ROWS
 
-  // The properties a card previews: the first few that hold a value, in column order.
+  // Every property the card holds, each drawn by its own type renderer. Which of them fit is a layout question,
+  // answered after the card is measured, so a narrow card shows fewer chips and a wide one shows more.
   const previews: { id: string; name: string; node: React.ReactNode }[] = []
-  for (const c of props.columns) {
-    if (!c.visible || c.property.type === 'title' || c.property.type === 'files') continue
+  for (const c of cardProperties(props)) {
+    if (c.property.type === 'title') continue
     // The column already says what the group-by property holds, so the card does not repeat it.
     if (c.property.id === props.view.group?.property || c.property.id === props.view.subGroup?.property) continue
     if (c.source?.type === 'relation') {
@@ -72,9 +86,35 @@ function Card({
       node: <CellDisplay property={c.property} row={row} />,
     })
   }
-  const shown = previews.slice(0, Math.max(0, chosen))
-  const hidden = previews.length - shown.length
+
   const checked = props.selected.has(row.id)
+  const propsRef = useRef<HTMLDivElement | null>(null)
+  const [clipped, setClipped] = useState<readonly string[]>([])
+
+  useLayoutEffect(() => {
+    const el = propsRef.current
+    if (!el) return
+    const measure = () => {
+      const chips = [...el.querySelectorAll<HTMLElement>('[data-card-prop]')]
+      if (!chips.length) return
+      const firstTop = chips[0]?.getBoundingClientRect().top ?? 0
+      const rowTop = chips.map((chip) => chip.getBoundingClientRect().top - firstTop)
+      const step = rowTop.find((top) => top > 1) ?? 0
+      // A chip is hidden when its row is past the rows the card shows, whatever the width did to the wrapping.
+      const names = chips
+        .filter((_, i) => (step > 0 ? Math.round((rowTop[i] ?? 0) / step) : 0) >= rows)
+        .map((chip) => chip.dataset['cardProp'] ?? '')
+        .filter(Boolean)
+      setClipped((was) => (was.join('\u0000') === names.join('\u0000') ? was : names))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
+  }, [row.id, rows, previews.length])
 
   return (
     <article
@@ -108,19 +148,21 @@ function Card({
         >
           {text || 'Untitled'}
         </button>
-        {hidden > 0 ? (
-          <span className="page-db__card-more" title={previews.map((p) => p.name).join(', ')}>
+        {clipped.length ? (
+          <span className="page-db__card-more" title={clipped.join(', ')}>
             {'\u2026'}
           </span>
         ) : null}
       </div>
-      {shown.length || hidden > 0 ? (
-        <div className="page-db__card-props">
-          {shown.map((p) => (
-            <span key={p.id} className="page-db__card-prop" title={p.name}>
-              {p.node}
-            </span>
-          ))}
+      {previews.length ? (
+        <div className="page-db__card-body">
+          <div className="page-db__card-props" ref={propsRef} style={{ '--card-rows': rows } as React.CSSProperties}>
+            {previews.map((p) => (
+              <span key={p.id} className="page-db__card-prop" data-card-prop={p.name} title={p.name}>
+                {p.node}
+              </span>
+            ))}
+          </div>
         </div>
       ) : null}
     </article>

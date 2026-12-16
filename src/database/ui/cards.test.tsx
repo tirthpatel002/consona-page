@@ -60,17 +60,25 @@ describe('board and gallery cards', () => {
     unmount()
   })
 
-  it('shows three previewed properties and counts the rest', async () => {
+  it('draws every property the schema gives it, in the view order, with no count baked in', async () => {
     const { el, unmount } = await mountBoard()
     const props = el.querySelector('.page-db__card-props')
-    const items = [...(props?.children ?? [])] as HTMLElement[]
-    expect(items).toHaveLength(3)
-    const more = el.querySelector('.page-db__card-more')
-    expect(more?.parentElement?.className).toContain('page-db__card-head')
-    expect(more?.textContent?.trim()).toBe('…')
-    expect(more?.getAttribute('title') ?? '').toContain('Extra')
-    expect(props?.textContent ?? '').not.toContain('Extra')
-    expect(props?.textContent ?? '').not.toContain('Doing')
+    const names = [...(props?.querySelectorAll('[data-card-prop]') ?? [])].map((n) => n.getAttribute('data-card-prop'))
+    // Owner, Area, Note, Extra: every filled property that is not the title and not the group-by.
+    expect(names).toEqual(['Owner', 'Area', 'Note', 'Extra'])
+    unmount()
+  })
+
+  it('takes the card properties from the view when the view names them, in the view order', async () => {
+    const { el, engine, unmount } = await mountBoard()
+    await act(async () => {
+      await engine.edit('d1', {
+        steps: [{ op: 'updateView', id: 'v_board', changes: { options: { cardProperties: ['extra', 'owner'] } } }],
+      })
+    })
+    await settle()
+    const names = [...el.querySelectorAll('[data-card-prop]')].map((n) => n.getAttribute('data-card-prop'))
+    expect(names).toEqual(['Extra', 'Owner'])
     unmount()
   })
 
