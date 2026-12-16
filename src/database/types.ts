@@ -124,6 +124,8 @@ export interface FileValue {
   readonly name: string
   readonly blobId?: string
   readonly url?: string
+  /** Media type, when known: it decides whether the cell shows a thumbnail or a chip. */
+  readonly type?: string
 }
 
 /** A place: a name, and optionally an address and coordinates (filled by the host's lookup function). */

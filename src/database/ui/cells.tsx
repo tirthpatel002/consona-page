@@ -1,5 +1,5 @@
 import { CalendarDays, File as FileGlyph, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo } from 'lucide-react'
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { propertyType } from '../properties'
 import { cellValue } from '../query'
 import type { DateValue, FileValue, Property, SelectOption, StoredRow } from '../types'
@@ -87,21 +87,9 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
       if (!files.length) return null
       return (
         <span className="page-db__chips">
-          {files.map((f, i) => {
-            const href = f.url ? safeHref(f.url, 'url') : null
-            return (
-              <span key={`${f.name}-${String(i)}`} className="page-db__chip page-db__chip--default page-db__file">
-                {fileIcon(f.name)}
-                {href ? (
-                  <a href={href} target="_blank" rel="noreferrer noopener">
-                    {f.name}
-                  </a>
-                ) : (
-                  f.name
-                )}
-              </span>
-            )
-          })}
+          {files.map((f, i) => (
+            <FileChip key={`${f.name}-${String(i)}`} file={f} />
+          ))}
         </span>
       )
     }
@@ -287,6 +275,64 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
   }
 }
 
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i
+const VIDEO_NAME = /\.(mp4|webm|mov|m4v|ogv)$/i
+
+/** What a file is, from its media type first and its name second: a data URL has no other signal. */
+export function fileKind(file: FileValue): 'image' | 'video' | 'file' {
+  const type = (file.type ?? '').toLowerCase()
+  if (type.startsWith('image/')) return 'image'
+  if (type.startsWith('video/')) return 'video'
+  if (file.url?.startsWith('data:image/')) return 'image'
+  if (file.url?.startsWith('data:video/')) return 'video'
+  if (IMAGE_NAME.test(file.name)) return 'image'
+  if (VIDEO_NAME.test(file.name)) return 'video'
+  return 'file'
+}
+
+/**
+ * One file in a cell. Pictures and video fill the same square at the same size, so a row of them lines up whatever
+ * the media; a click opens the file full size. Anything else keeps the name chip with its type icon.
+ */
+export function FileChip({ file }: { readonly file: FileValue }) {
+  const kind = fileKind(file)
+  const href = file.url ? (file.url.startsWith('data:') ? file.url : safeHref(file.url, 'url')) : null
+  if (kind !== 'file' && href) {
+    const label = `${kind === 'image' ? 'Image' : 'Video'} ${file.name}`
+    return (
+      <a
+        className="page-db__file-media"
+        href={href}
+        target="_blank"
+        rel="noreferrer noopener"
+        aria-label={label}
+        title={file.name}
+        onClick={(event) => {
+          event.stopPropagation()
+        }}
+      >
+        {kind === 'image' ? (
+          <img className="page-db__file-thumb" src={href} alt={file.name} loading="lazy" />
+        ) : (
+          <video className="page-db__file-thumb" src={href} muted playsInline preload="metadata" aria-label={file.name} />
+        )}
+      </a>
+    )
+  }
+  return (
+    <span className="page-db__chip page-db__chip--default page-db__file">
+      {fileIcon(file.name)}
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer noopener">
+          {file.name}
+        </a>
+      ) : (
+        file.name
+      )}
+    </span>
+  )
+}
+
 /** A link you can click, with the editor behind a small control so the cell still reads as a value. */
 function LinkCell({
   property,
@@ -469,6 +515,21 @@ function DateEditor({
   )
 }
 
+/** Upload reads the bytes into the value, so a cell keeps its file after a reload with no server behind it. */
+const MAX_INLINE_BYTES = 5 * 1024 * 1024
+
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      resolve(String(reader.result ?? ''))
+    }
+    reader.onerror = () => {
+      reject(reader.error ?? new Error('Could not read the file'))
+    }
+    reader.readAsDataURL(file)
+  })
+
 function FilesEditor({
   value,
   disabled,
@@ -479,17 +540,12 @@ function FilesEditor({
   readonly disabled?: boolean
   readonly onCommit: (v: unknown) => void
 }) {
+  const input = useRef<HTMLInputElement | null>(null)
   return (
     <span className="page-db__chips">
       {value.map((f, i) => (
         <span key={`${f.name}-${String(i)}`} className="page-db__chip page-db__chip--default">
-          {f.url ? (
-            <a href={safeHref(f.url, 'url') ?? undefined} target="_blank" rel="noreferrer noopener">
-              {f.name}
-            </a>
-          ) : (
-            f.name
-          )}
+          <FileChip file={f} />
           {disabled ? null : (
             <button
               type="button"
@@ -505,18 +561,56 @@ function FilesEditor({
         </span>
       ))}
       {disabled ? null : (
-        <input
-          className="page-db__input page-db__input--add"
-          aria-label="Add a link"
-          placeholder="Add link"
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            const url = safeHref(e.currentTarget.value, 'url')
-            if (!url) return
-            onCommit([...value, { name: e.currentTarget.value.trim(), url }])
-            e.currentTarget.value = ''
-          }}
-        />
+        <span className="page-db__file-tools">
+          <input
+            ref={input}
+            type="file"
+            multiple
+            hidden
+            aria-label="Upload files"
+            onChange={(event) => {
+              const picked = [...(event.currentTarget.files ?? [])]
+              const field = event.currentTarget
+              if (picked.length === 0) return
+              void Promise.all(
+                picked.map(async (file): Promise<FileValue> => {
+                  const base = { name: file.name, type: file.type }
+                  if (file.size > MAX_INLINE_BYTES) return base
+                  try {
+                    return { ...base, url: await readAsDataUrl(file) }
+                  } catch {
+                    return base
+                  }
+                }),
+              ).then((added) => {
+                onCommit([...value, ...added])
+                field.value = ''
+              })
+            }}
+          />
+          <button
+            type="button"
+            className="page-db__chip page-db__chip--default page-db__file-add"
+            onClick={() => {
+              input.current?.click()
+            }}
+          >
+            <FileGlyph size={12} aria-hidden="true" />
+            Upload
+          </button>
+          <input
+            className="page-db__input page-db__input--add"
+            aria-label="Add a link"
+            placeholder="Add link"
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              const url = safeHref(e.currentTarget.value, 'url')
+              if (!url) return
+              onCommit([...value, { name: e.currentTarget.value.trim(), url }])
+              e.currentTarget.value = ''
+            }}
+          />
+        </span>
       )}
     </span>
   )

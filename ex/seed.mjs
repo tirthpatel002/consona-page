@@ -1,5 +1,6 @@
 import { launch, startServer } from '../e2e/helpers.mjs'
 import { pageDoc, DATABASE_ID, PAGE_TITLE } from './content.mjs'
+import { MEDIA } from './media.mjs'
 
 const SHOTS = '/downloads/examples'
 const server = await startServer(5231)
@@ -124,7 +125,13 @@ const hiringProps = [
 ]
 const hiringViews = [
   view('hv_board', 'Hiring board', 'board', { group: { property: 'hstage', hideEmpty: true, order: [], hidden: [] }, options: { cardSize: 'medium' } }),
-  view('hv_table', 'Hiring table', 'table', {}),
+  // A table cut down to the two columns that matter here, so the Documents cell is on screen at 1280.
+  view('hv_table', 'Hiring table', 'table', {
+    columns: [
+      { property: 'title', width: 260, visible: true },
+      { property: 'docs', width: 420, visible: true },
+    ],
+  }),
 ]
 const CANDIDATES = [
   ['Nadia Rahman', 'Staff engineer, search', 'hg_interview', 'nadia@example.com', 'https://example.com/nadia', '2027-01-14', 82, true],
@@ -143,7 +150,16 @@ const hiringRows = CANDIDATES.map(([title, role, hstage, email, portfolio, inter
     portfolio,
     interview: interview ? { start: interview } : undefined,
     score,
-    docs: [{ name: i % 2 === 0 ? 'cv.pdf' : 'portfolio.png', url: `https://example.com/${String(i + 1)}/cv.pdf` }],
+    docs:
+      i === 0
+        ? [
+            { name: 'portfolio-shot.png', type: 'image/png', url: MEDIA.image },
+            { name: 'walkthrough.mp4', type: 'video/mp4', url: MEDIA.video },
+            { name: 'cv.pdf', type: 'application/pdf', url: MEDIA.pdf },
+          ]
+        : i === 1
+          ? [{ name: 'cv.pdf', type: 'application/pdf', url: MEDIA.pdf }]
+          : [{ name: 'portfolio.png', type: 'image/png', url: MEDIA.image }],
     remote,
   },
   revision: 1, seq: i + 1, createdAt: now + i * 60000, updatedAt: now + i * 60000,
@@ -258,6 +274,53 @@ try {
     log('shot', name)
   }
   await shot('page-desktop-top')
+  // A Files cell holding a picture, a video and a document: same square for both kinds of media, chip for the PDF.
+  await page.setViewport({ width: 1280, height: 900 })
+  await pause(300)
+  await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Hiring table')
+    tab?.click()
+  })
+  await pause(800)
+  await page.evaluate(() => {
+    document.querySelector('[data-database="db_hiring"]')?.scrollIntoView({ block: 'start' })
+  })
+  await pause(400)
+  // The Documents column is the second one here, so leave the table unscrolled and the cell sits in plain view.
+  await page.evaluate(() => {
+    const db = document.querySelector('[data-database="db_hiring"]')
+    const scroller = db?.querySelector('.page-db__scroll')
+    if (scroller) scroller.scrollLeft = 0
+  })
+  await pause(400)
+  log(
+    'files cell',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const db = document.querySelector('[data-database="db_hiring"]')
+        const thumbs = [...(db?.querySelectorAll('.page-db__file-thumb') ?? [])]
+        const boxes = thumbs.map((t) => {
+          const r = t.getBoundingClientRect()
+          return { tag: t.tagName.toLowerCase(), w: Math.round(r.width), h: Math.round(r.height) }
+        })
+        const media = db?.querySelector('.page-db__file-media')
+        const chip = db?.querySelector('.page-db__file')
+        const row = db?.querySelector('.page-db__row')
+        const headers = [...(db?.querySelectorAll('.page-db__th-name') ?? [])].map((n) => (n.textContent ?? '').trim())
+        return {
+          thumbs: boxes,
+          sameSquare: boxes.length > 1 ? boxes.every((b) => b.w === boxes[0]?.w && b.h === boxes[0]?.h) : null,
+          opensFullSize: media?.getAttribute('target'),
+          chipText: (chip?.textContent ?? '').trim(),
+          rowHeight: row ? Math.round(row.getBoundingClientRect().height) : null,
+          headers,
+        }
+      }),
+    ),
+  )
+  await shot('cell-files-thumbnails')
+
   // The page bar and the title area: breadcrumbs in the bar, cover and icon ghosts in the page above the H1.
   await page.setViewport({ width: 1280, height: 900 })
   await pause(300)
