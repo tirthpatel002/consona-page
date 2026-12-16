@@ -363,7 +363,7 @@ export function FormView(props: ViewBodyProps) {
           const property = byId.get(q.property)
           if (!property) return null
           return (
-            <div key={q.id} className="page-db__form-q">
+            <div key={q.id} className="page-db__form-q page-db__form-q--answer">
               <label className="page-db__form-label">
                 {property.name}
                 {q.required ? <span className="page-db__form-req">*</span> : null}

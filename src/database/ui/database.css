@@ -1659,6 +1659,31 @@
 .page-db__form-label {
   font-weight: 500;
 }
+/*
+ * A question people answer reads as a label with a control under it, the way a form field does
+ * anywhere else; only the builder's questions keep the card outline.
+ */
+.page-db__form-q--answer {
+  border: 0;
+  padding: 0;
+  gap: 4px;
+}
+.page-db__form-q--answer .page-db__input,
+.page-db__form-q--answer .page-db__select,
+.page-db__form-q--answer .page-db__dateinput {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 6px;
+  background: var(--page-bg);
+}
+.page-db__form-q--answer .page-db__input:focus,
+.page-db__form-q--answer .page-db__select:focus {
+  outline: none;
+  box-shadow: 0 0 0 var(--page-focus-width) var(--page-focus-ring);
+}
 .page-db__form-req {
   color: #eb5757;
   margin-left: 3px;

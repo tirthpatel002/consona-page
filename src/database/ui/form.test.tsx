@@ -39,6 +39,21 @@ const setInput = (input: HTMLInputElement, value: string) => {
 }
 
 describe('FormView', () => {
+  it('renders an answerable question as a label above its own control', async () => {
+    const { el, unmount } = await setup()
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
+    act(() => el.querySelector<HTMLElement>('[aria-label="Add form view"]')?.click())
+    await settle()
+    // The question people fill in carries its own class, which is what gives the control its chrome;
+    // the builder's question cards keep the outline instead.
+    const question = el.querySelector('.page-db__form-q--answer')
+    expect(question).not.toBeNull()
+    expect(question?.querySelector('.page-db__form-label')?.textContent).toContain('Name')
+    expect(question?.querySelector('.page-db__input')).not.toBeNull()
+    unmount()
+  })
+
+
   it('turns a form submission into a row', async () => {
     const { el, host, unmount } = await setup()
     act(() => el.querySelector<HTMLElement>('[aria-label="Add a view"]')?.click())
