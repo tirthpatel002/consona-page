@@ -26,7 +26,8 @@ const NARROW_INLINE_GROUPS = 2
 
 /** True at phone and tablet widths, where the full row of controls does not fit. */
 function useNarrowToolbar(): boolean {
-  const query = '(max-width: 48rem)'
+  // Wide enough to hold the whole row on a desktop window, narrow enough that it never has to wrap.
+  const query = '(max-width: 62rem)'
   const [narrow, setNarrow] = useState(
     () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
   )

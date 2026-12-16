@@ -14,9 +14,12 @@
   top: 0;
   z-index: 20;
   display: flex;
-  flex-wrap: wrap;
+  /* One row, always. Controls that do not fit fold into the overflow button instead of wrapping. */
+  flex-wrap: nowrap;
   gap: 6px;
   align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 6px 16px;
   border-bottom: 1px solid var(--page-border);
   background: color-mix(in oklab, var(--page-bg) 92%, transparent);
@@ -1289,4 +1292,10 @@ body.page-is-marqueeing {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
+}
+.page-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.page-toolbar > * {
+  flex: 0 0 auto;
 }

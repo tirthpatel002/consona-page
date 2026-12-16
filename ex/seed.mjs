@@ -563,6 +563,31 @@ try {
     })
     await pause(300)
     await shot(`view-toolbar-${tag}`)
+    await page.evaluate(() => {
+      window.scrollTo(0, 0)
+      const bar = document.querySelector('.page-toolbar')
+      bar?.scrollIntoView({ block: 'start' })
+    })
+    await pause(400)
+    log(
+      `pagebar ${tag}`,
+      JSON.stringify(
+        await page.evaluate(() => {
+          const bar = document.querySelector('.page-toolbar')
+          if (!bar) return null
+          const r = bar.getBoundingClientRect()
+          return {
+            height: Math.round(r.height),
+            scrolls: bar.scrollWidth > bar.clientWidth + 1,
+            more: Boolean(bar.querySelector('.page-toolbar__more')),
+            insertBlock: Boolean(
+              [...bar.querySelectorAll('button')].find((b) => /Insert block/.test(b.textContent || '')),
+            ),
+          }
+        }),
+      ),
+    )
+    await shot(`page-bar-${tag}`)
   }
 
   // The view options with the card-property checkboxes, so the shot shows the control exists.
