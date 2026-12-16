@@ -50,6 +50,14 @@ const views = [
   }),
   // A plain table with no sort and no grouping: the one place a person's own row order is what shows.
   view('v_all', 'All projects', 'table', {}),
+  // A narrow table, one of each cell kind, so a cell can be shown on its own without scrolling.
+  view('v_cells', 'Cell gallery', 'table', {
+    columns: ['title', 'stage', 'tags', 'approved', 'when', 'hours', 'spec', 'mail'].map((id) => ({
+      property: id,
+      visible: true,
+      width: 130,
+    })),
+  }),
   view('v_list', 'After January', 'list', { filter: { and: [{ property: 'target', op: 'on_or_after', value: '2027-02-01' }] } }),
   view('v_cal', 'Cutover calendar', 'calendar', { options: { dateProperty: 'target', mode: 'month' } }),
   view('v_time', 'Quarter timeline', 'timeline', {
@@ -403,14 +411,13 @@ try {
 
   // The cell editors themselves, one shot each, in a real table.
   {
-    await page.setViewport({ width: 1600, height: 900 })
+    await page.setViewport({ width: 1700, height: 900 })
     await page.keyboard.press('Escape')
     await pause(400)
     // Zoomed out so the whole row of property types is on screen at once, with no sideways scroll.
     await page.evaluate(() => {
-      document.documentElement.style.zoom = '0.8'
       const db = document.querySelector('.page-db')
-      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'All projects')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Cell gallery')
       tab?.click()
     })
     await pause(900)
@@ -441,9 +448,13 @@ try {
     await page.keyboard.press('Escape')
     await pause(400)
 
+    await page.mouse.click(700, 210)
+    await pause(300)
     box = await cellBox('Stage')
     if (box) await page.mouse.click(box.x + 10, box.y + box.h / 2)
     await pause(700)
+    log('select card open', await page.evaluate(() => Boolean(document.querySelector('.page-db__tagpop'))))
+    log('date card open', await page.evaluate(() => Boolean(document.querySelector('.page-db__datepop'))))
     await noScroll()
     await shot('cell-select-card')
     await page.keyboard.press('Escape')
@@ -452,6 +463,10 @@ try {
     box = await cellBox('Hours')
     if (box) {
       await page.mouse.click(box.x + 20, box.y + box.h / 2)
+      // Clear what is there first, so the shot shows exactly what was typed.
+      await page.keyboard.down('Control')
+      await page.keyboard.press('a')
+      await page.keyboard.up('Control')
       await page.keyboard.type('1,250')
       await page.keyboard.press('Enter')
     }
@@ -465,10 +480,15 @@ try {
     await noScroll()
     await shot('cell-link-display')
     const edit = await page.evaluate(() => {
-      const b = document.querySelector('.page-db__row .page-db__linkcell-edit')
+      const row = document.querySelector('.page-db__row')
+      const b = row?.querySelector('.page-db__linkcell-edit')
+      const cell = row?.querySelector('.page-db__linkcell')
+      const c = cell?.getBoundingClientRect()
       const r = b?.getBoundingClientRect()
-      return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
+      return r && c ? { x: r.x, y: r.y, w: r.width, h: r.height, cx: c.x, cy: c.y, ch: c.height } : null
     })
+    if (edit) await page.mouse.move(edit.cx + 5, edit.cy + edit.ch / 2)
+    await pause(300)
     if (edit) await page.mouse.click(edit.x + edit.w / 2, edit.y + edit.h / 2)
     await pause(500)
     await noScroll()
