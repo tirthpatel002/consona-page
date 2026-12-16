@@ -18,6 +18,8 @@ import { createPersistencePlugin } from '../src/plugins/persistence'
 import { demoBlobs, demoPages, demoRegistry, demoSessionFor, getCurrentPageId } from './demoSession'
 import { openPageById } from './navigation'
 import { createPagePreviewPlugin } from '../src/blocks/page-preview/plugin'
+import { createPageBlockPlugin } from '../src/blocks/page/plugin'
+import { pageBlockActions } from './pageHost'
 import { createSyncedPlugin } from '../src/blocks/synced'
 import { templateButtonPlugin } from '../src/blocks/template-button'
 import { emojiPlugin } from '../src/plugins/emoji'
@@ -66,6 +68,13 @@ export const pagePlugins: readonly PagePlugin[] = [
     registry: demoRegistry,
     pages: demoPages,
     blobs: demoBlobs,
+    pageId: getCurrentPageId,
+    onOpen: openPageById,
+  }),
+  createPageBlockPlugin({
+    registry: demoRegistry,
+    createPage: pageBlockActions.createPage,
+    rename: pageBlockActions.rename,
     pageId: getCurrentPageId,
     onOpen: openPageById,
   }),

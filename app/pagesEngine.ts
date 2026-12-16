@@ -14,6 +14,7 @@ import {
 } from '../src/editor/engine'
 import { fromMarkdown, inlineToMarkdown, parseInline } from '../src/plugins/export/markdown'
 import { demoPages, demoRegistry, demoSettings } from './demoSession'
+import { setPageBlockActions } from './pageHost'
 import { pagePlugins } from './plugins'
 
 /** The export plugin's Markdown converter, in the shape the engine takes. */
@@ -51,4 +52,13 @@ export const demoPagesEngine: PagesEngine = createDemoPagesEngine({
   store: demoPages,
   settings: demoSettings,
   requestLog: createLocalStorageRequestLog(),
+})
+
+// A page block makes and renames real pages through the engine, once the engine exists.
+setPageBlockActions({
+  createPage: async (parentId) => {
+    const made = await demoPagesEngine.create({ parent: parentId, title: '' })
+    return made.ok ? made.id : null
+  },
+  rename: async (id, title) => (await demoPagesEngine.rename(id, title)).ok,
 })
