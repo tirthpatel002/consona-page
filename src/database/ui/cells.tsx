@@ -476,6 +476,8 @@ function DateEditor({
     onCommit(next)
   }
   return (
+    // One line, always: the range toggle lives in the calendar footer, so the cell
+    // holds two triggers and an arrow and nothing else.
     <span className="page-db__date" key={JSON.stringify(value)}>
       <DateInput
         className="page-db__input"
@@ -483,36 +485,40 @@ function DateEditor({
         withTime={time}
         value={fit(value?.start)}
         disabled={disabled}
+        rangeAction={
+          disabled || !value
+            ? undefined
+            : {
+                label: range ? 'Remove end date' : 'Add end date',
+                onClick: () => {
+                  if (range) {
+                    setRange(false)
+                    onCommit({ ...value, end: undefined })
+                  } else setRange(true)
+                },
+              }
+        }
         onChange={(v) => {
           emit(v, fit(value?.end))
         }}
       />
       {range ? (
-        <DateInput
-          className="page-db__input"
-          aria-label={`${property.name} end`}
-          withTime={time}
-          value={fit(value?.end)}
-          disabled={disabled}
-          onChange={(v) => {
-            emit(fit(value?.start), v)
-          }}
-        />
+        <>
+          <span className="page-db__date-arrow" aria-hidden="true">
+            →
+          </span>
+          <DateInput
+            className="page-db__input"
+            aria-label={`${property.name} end`}
+            withTime={time}
+            value={fit(value?.end)}
+            disabled={disabled}
+            onChange={(v) => {
+              emit(fit(value?.start), v)
+            }}
+          />
+        </>
       ) : null}
-      {disabled || !value ? null : (
-        <button
-          type="button"
-          className="page-db__link-btn"
-          onClick={() => {
-            if (range) {
-              setRange(false)
-              onCommit({ ...value, end: undefined })
-            } else setRange(true)
-          }}
-        >
-          {range ? 'No end' : 'End date'}
-        </button>
-      )}
     </span>
   )
 }

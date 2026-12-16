@@ -49,6 +49,8 @@ export interface DateInputProps {
   readonly placeholder?: string
   readonly 'aria-label'?: string
   readonly className?: string
+  /** A range toggle shown in the calendar footer, where it has room to say what it does. */
+  readonly rangeAction?: { readonly label: string; readonly onClick: () => void }
 }
 
 /**
@@ -56,7 +58,7 @@ export interface DateInputProps {
  * Today and Clear, so no native date control ever shows. Portaled so it
  * never clips inside a panel or cell.
  */
-export function DateInput({ value, onChange, withTime, disabled, placeholder, className, ...rest }: DateInputProps) {
+export function DateInput({ value, onChange, withTime, disabled, placeholder, className, rangeAction, ...rest }: DateInputProps) {
   const [open, setOpen] = useState(false)
   const parsed = parts(value)
   const base = parsed.date || todayIso()
@@ -216,6 +218,18 @@ export function DateInput({ value, onChange, withTime, disabled, placeholder, cl
                 />
               ) : null}
               <div className="page-db__datepop-foot">
+                {rangeAction ? (
+                  <button
+                    type="button"
+                    className="page-db__link-btn"
+                    onClick={() => {
+                      rangeAction.onClick()
+                      setOpen(false)
+                    }}
+                  >
+                    {rangeAction.label}
+                  </button>
+                ) : null}
                 <button type="button" className="page-db__link-btn" onClick={() => emitDate(today)}>
                   Today
                 </button>

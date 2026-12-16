@@ -49,6 +49,14 @@
   cursor: pointer;
   color: var(--page-muted-fg);
 }
+/* A button inside a table cell is a 20px control like a chip: anything taller sets
+   the row height and breaks the 32px rhythm. */
+.page-db__td .page-db__btn {
+  height: 20px;
+  padding: 0 8px;
+  line-height: 18px;
+  font-size: 13px;
+}
 .page-db__btn:hover:not(:disabled),
 .page-db__btn.is-active {
   background: var(--page-hover-fill);
@@ -350,6 +358,9 @@
   overflow: hidden;
   background: var(--page-bg);
 }
+.page-db__td > * {
+  vertical-align: middle;
+}
 .page-db__td.is-wrap {
   height: auto;
   white-space: normal;
@@ -528,10 +539,19 @@
 .page-db__date {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .page-db__date input {
   width: auto;
+}
+.page-db__date-arrow {
+  flex: 0 0 auto;
+  color: var(--page-muted-fg);
+  font-size: 12px;
+  line-height: 20px;
 }
 .page-db {
   --db-chip-gap: 6px;
@@ -2246,7 +2266,8 @@
 .page-db__tag-trigger {
   border: none;
   background: transparent;
-  padding: 2px;
+  height: 20px;
+  padding: 0 2px;
   cursor: pointer;
   font: inherit;
   border-radius: 4px;
@@ -2428,7 +2449,11 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
-  padding: 3px 8px;
+  height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
   font: inherit;
   font-size: 13px;
   color: inherit;
@@ -2748,6 +2773,14 @@
   position: relative;
   display: inline-flex;
 }
+/* In a table cell a thumbnail is a chip-sized square: a bigger image would set the
+   row height and break the 32px rhythm the rest of the table keeps. Cards and the
+   page peek show the file at full size. */
+.page-db__td .page-db__file-slot {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
 .page-db__file-x {
   position: absolute;
   top: 3px;
@@ -2812,6 +2845,7 @@
   width: 48px;
   height: 48px;
   border-radius: 6px;
+  /* Sized down in a table cell below: a 48px thumbnail would set the row height. */
   overflow: hidden;
   border: var(--page-border-width) solid var(--page-border);
   background: var(--page-hover-fill);
@@ -2825,6 +2859,15 @@
 .page-db__file-add {
   gap: 4px;
   cursor: pointer;
+}
+.page-db__td .page-db__file-media {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+}
+.page-db__td .page-db__file-slot {
+  width: 20px;
+  height: 20px;
 }
 .page-db__chips:has(.page-db__file-media) {
   align-items: center;
