@@ -3,13 +3,15 @@ import { CHART_TYPES, chartData, donutSlices, type ChartType } from './chartMode
 import type { Calculation } from '../types'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
+import { formatNumber } from './model'
 
 const AGGREGATES: readonly Calculation[] = ['count', 'sum', 'average', 'median', 'min', 'max']
 const W = 560
 const H = 260
-const PAD = { l: 40, r: 12, t: 12, b: 40 }
+// Left padding fits a formatted currency tick ($500,000) without clipping it.
+const PAD = { l: 68, r: 12, t: 22, b: 40 }
 
-const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
+const plain = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
 
 /** Shows a bubble next to the pointer with the text of the hovered mark's <title> (kept for screen readers). */
 function Tip({ children }: { readonly children: ReactNode }) {
@@ -51,7 +53,10 @@ export function ChartView(props: ViewBodyProps) {
   const setOpt = (patch: Record<string, string>) => {
     props.onViewOptions?.({ ...view.options, ...patch })
   }
-  const unit = valueProp && fn !== 'count' ? `${fn} of ${valueProp.name}` : 'Rows'
+  const label = `${fn.slice(0, 1).toUpperCase()}${fn.slice(1)}`
+  const unit = valueProp && fn !== 'count' ? `${label} of ${valueProp.name}` : 'Rows'
+  // Axis and tooltip numbers read the way the column itself reads them (currency, commas, percent).
+  const num = (n: number) => (valueProp ? formatNumber(n, valueProp) : plain(n))
 
   let body
   if (type === 'number') {
@@ -109,6 +114,9 @@ export function ChartView(props: ViewBodyProps) {
         role="img"
         aria-label={`${type} chart of ${unit}`}
       >
+        <text className="page-db__axis-label" x={PAD.l + plotW} y={12} textAnchor="end">
+          {unit}
+        </text>
         {ticks.map((t) => {
           const p = horizontal ? PAD.l + scale(t) : PAD.t + plotH - scale(t)
           return (

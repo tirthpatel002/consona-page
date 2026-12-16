@@ -25,6 +25,15 @@ export interface ChartData {
 
 type G = { readonly label: string; readonly rows: readonly StoredRow[]; readonly sub?: readonly G[] }
 
+/** Rounds an axis top up to a round number, so the ticks read 500,000 rather than 456,312. */
+export function niceMax(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 1
+  const magnitude = 10 ** Math.floor(Math.log10(value))
+  const scaled = value / magnitude
+  const step = scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 2.5 ? 2.5 : scaled <= 5 ? 5 : 10
+  return step * magnitude
+}
+
 /**
  * Turns groups into chart data. The value is a count of rows, or a calculation (`sum`, `average`, `min`, `max`,
  * `median`) of a number property. Groups beyond 200 and sub-groups beyond 50 are dropped and `truncated` is set.
@@ -62,7 +71,7 @@ export function chartData(
   return {
     categories: used.map((g) => g.label || 'No value'),
     series,
-    max: Math.max(1, ...stacked),
+    max: niceMax(Math.max(1, ...stacked)),
     total: measure(allRows),
     truncated,
   }
