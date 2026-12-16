@@ -131,13 +131,13 @@ describe('board and gallery cards', () => {
     const { el, store, unmount } = await mountBoard()
     const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
     act(() => button?.click())
-    const pick = el.querySelector<HTMLButtonElement>('.page-db__card-icons button')
+    const pick = el.querySelector<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')
     expect(pick).not.toBeNull()
     act(() => pick?.click())
     await settle()
     const stored = (await store.getRow('d1', 'r1'))?.icon
     expect(stored).toBeTruthy()
-    expect(el.querySelector('.page-db__row-icon svg')).not.toBeNull()
+    expect(el.querySelector('.page-db__row-icon')?.textContent).toBe(stored)
     unmount()
   })
 

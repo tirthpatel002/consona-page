@@ -4,7 +4,7 @@ import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
-import { rowIconNode } from './cards'
+import { rowIconNode, RowIconButton } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
@@ -395,11 +395,21 @@ export function TableView(props: ViewBodyProps) {
                       <span className="page-db__expand-gap" />
                     )
                   ) : null}
-                  {r.icon ? (
-                    <span className="page-db__row-icon" aria-hidden="true">
-                      {rowIconNode(r.icon)}
-                    </span>
-                  ) : null}
+                  {locked ? (
+                    r.icon ? (
+                      <span className="page-db__row-icon" aria-hidden="true">
+                        {rowIconNode(r.icon)}
+                      </span>
+                    ) : null
+                  ) : (
+                    <RowIconButton
+                      icon={r.icon}
+                      label={String(r.values[c.property.id] ?? 'this row') || 'this row'}
+                      onPick={(icon) => {
+                        props.onEdit?.([{ op: 'setRowIcon', id: r.id, icon }])
+                      }}
+                    />
+                  )}
                   <CellEditor
                     property={c.property}
                     row={r}

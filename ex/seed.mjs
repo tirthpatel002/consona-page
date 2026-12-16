@@ -90,7 +90,7 @@ const SPANS = [
 ]
 const plusDays = (iso, days) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
-const ICONS = ['rocket', '', '', 'zap', '', 'pin', '', '', '', 'flame', '', '']
+const ICONS = ['\u{1F680}', '', '', '\u26A1', '', '\u{1F4CC}', '', '', '', '\u{1F525}', '', '']
 const now = Date.parse('2026-12-15T18:30:00Z')
 // A second database with different properties, to show the same card code reads any schema.
 const HIRING_ID = 'db_hiring'
@@ -208,6 +208,17 @@ try {
   }, { database, rows, pageDoc, PAGE_TITLE, pageId, hiring, hiringRows })
   await page.reload({ waitUntil: 'networkidle0' })
   await page.waitForSelector('.ProseMirror')
+  // The screenshot browser ships no emoji font, so the shots load one. The product keeps system emoji.
+  {
+    const fs = await import('node:fs')
+    if (fs.existsSync('/tmp/gf.css')) {
+      const css = fs.readFileSync('/tmp/gf.css', 'utf8')
+      await page.addStyleTag({
+        content: css + '\n.page-db__emoji, .page-db__icon-grid button { font-family: "Noto Color Emoji", system-ui, sans-serif; }',
+      })
+      await pause(1200)
+    }
+  }
   await pause(1500)
   log('blocks', await page.evaluate(() => document.querySelectorAll('.ProseMirror > *').length))
   const shot = async (name) => {
@@ -275,6 +286,26 @@ try {
     })
     await pause(500)
     await shot('view-card-menu-desktop')
+  }
+
+  // The row-icon picker opened from the table, so the shot shows it is reachable there.
+  {
+    await page.setViewport({ width: 1280, height: 900 })
+    await pause(400)
+    await page.evaluate(() => {
+      const db = document.querySelector('.page-db')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Monday review')
+      tab?.click()
+    })
+    await pause(900)
+    await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.page-db__row')]
+      const row = rows[0]
+      row?.querySelector('.page-db__row-icon-btn')?.click()
+      row?.scrollIntoView({ block: 'center' })
+    })
+    await pause(500)
+    await shot('view-row-icon-picker-table')
   }
 
   // The view options with the card-property checkboxes, so the shot shows the control exists.
