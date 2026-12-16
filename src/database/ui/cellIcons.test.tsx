@@ -31,7 +31,7 @@ describe('cell icons', () => {
     unmount()
   })
 
-  it('gives a file the glyph of its kind', () => {
+  it('gives a document the glyph of its kind and a picture a thumbnail', () => {
     const { el, unmount } = show('files', {
       p1: [
         { name: 'brief.pdf', url: 'https://example.com/brief.pdf' },
@@ -39,10 +39,11 @@ describe('cell icons', () => {
       ],
     })
     const chips = [...el.querySelectorAll('.page-db__file')]
-    expect(chips).toHaveLength(2)
+    // The document keeps its glyph chip; the picture is drawn as a thumbnail of itself instead.
+    expect(chips).toHaveLength(1)
     expect(chips[0]?.querySelector('svg')).not.toBeNull()
     expect(chips[0]?.textContent).toBe('brief.pdf')
-    expect(chips[1]?.querySelector('svg')).not.toBeNull()
+    expect(el.querySelector('img.page-db__file-thumb')?.getAttribute('src')).toBe('https://example.com/shot.png')
     unmount()
   })
 
