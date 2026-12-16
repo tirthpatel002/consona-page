@@ -11,6 +11,7 @@ import {
   type FileValue,
   type NumberFormat,
   type NumberShowAs,
+  type PersonValue,
   type PropertyConfigs,
   type PropertyType,
   type PropertyValues,
@@ -58,7 +59,18 @@ function stringValue(max: number, label: string) {
 
 function simple<
   T extends
-    'title' | 'text' | 'checkbox' | 'url' | 'email' | 'phone' | 'files' | 'place' | 'created_time' | 'last_edited_time',
+    | 'title'
+    | 'text'
+    | 'checkbox'
+    | 'url'
+    | 'email'
+    | 'phone'
+    | 'files'
+    | 'place'
+    | 'created_time'
+    | 'last_edited_time'
+    | 'created_by'
+    | 'last_edited_by',
 >(
   type: T,
   label: string,
@@ -433,6 +445,56 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
     computed: true,
     readOnly: true,
     parseValue: () => bad('Last edited time is filled in automatically.'),
+    isEmpty: () => false,
+  }),
+  person: {
+    type: 'person',
+    label: 'Person',
+    computed: false,
+    readOnly: false,
+    defaultConfig: () => ({ people: [] }),
+    parseConfig(raw) {
+      if (raw === undefined) return good({ people: [] })
+      if (!isRecord(raw)) return bad('Settings must be an object.')
+      const list = raw.people
+      if (list === undefined) return good({ people: [] })
+      if (!Array.isArray(list)) return bad('People must be a list.')
+      const people: PersonValue[] = []
+      for (const entry of list) {
+        if (!isRecord(entry)) return bad('A person needs an id and a name.')
+        const id = typeof entry.id === 'string' ? entry.id.trim() : ''
+        const name = typeof entry.name === 'string' ? entry.name.trim() : ''
+        if (!id || !name) return bad('A person needs an id and a name.')
+        if (people.some((p) => p.id === id)) return bad('That person is already on this property.')
+        people.push({ id, name })
+      }
+      return people.length > 50 ? bad('That is more than 50 people.') : good({ people })
+    },
+    parseValue(raw, config) {
+      if (!Array.isArray(raw)) return bad('Expected a list of people.')
+      const picked: PersonValue[] = []
+      for (const entry of raw) {
+        if (!isRecord(entry)) return bad('A person needs an id and a name.')
+        const id = typeof entry.id === 'string' ? entry.id : ''
+        const known = config.people.find((p) => p.id === id)
+        if (!known) return bad('That person is not on this property.')
+        if (picked.some((p) => p.id === id)) return bad('A person can be picked once.')
+        picked.push({ id: known.id, name: known.name })
+      }
+      return good(picked)
+    },
+    isEmpty: (v) => v === undefined || v.length === 0,
+  },
+  created_by: simple('created_by', 'Created by', {
+    computed: true,
+    readOnly: true,
+    parseValue: () => bad('Created by is filled in automatically.'),
+    isEmpty: () => false,
+  }),
+  last_edited_by: simple('last_edited_by', 'Last edited by', {
+    computed: true,
+    readOnly: true,
+    parseValue: () => bad('Last edited by is filled in automatically.'),
     isEmpty: () => false,
   }),
   unique_id: {

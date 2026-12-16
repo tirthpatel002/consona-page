@@ -145,6 +145,10 @@ export function filterOps(type: PropertyType): readonly string[] {
     case 'number':
     case 'unique_id':
       return NUMBER_OPS
+    case 'person':
+    case 'created_by':
+    case 'last_edited_by':
+      return SELECT_OPS
     case 'select':
       return SELECT_OPS
     case 'status':

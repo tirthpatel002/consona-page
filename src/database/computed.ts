@@ -2,8 +2,8 @@ import { calculate, cellValue } from './query'
 import { evaluateExpr, FormulaRuntimeError, toText, truthy, type FDate, type FValue } from './formula/eval'
 import { parseFormula, type Expr } from './formula/parser'
 import { makeProperty, titleProperty, valueToText } from './schema'
+import { LOCAL_AUTHOR, type DatabaseSchema, type DateValue, type PersonValue, type Property, type PropertyValue, type StoredRow } from './types'
 import type { DatabaseStore } from './store'
-import type { DatabaseSchema, DateValue, Property, PropertyValue, StoredRow } from './types'
 
 /**
  * Formula, rollup and relation properties are worked out before a view runs. `resolveComputed` returns a derived
@@ -144,6 +144,11 @@ export async function resolveComputed(
         return dateOf(row.createdAt, true)
       case 'last_edited_time':
         return dateOf(row.updatedAt, true)
+      case 'created_by':
+      case 'last_edited_by':
+        return LOCAL_AUTHOR
+      case 'person':
+        return ((row.values[p.id] as readonly PersonValue[] | undefined) ?? []).map((person) => person.name)
       case 'files':
         return ((row.values[p.id] as readonly { name: string }[] | undefined) ?? []).map((f) => f.name)
       case 'place': {

@@ -1,29 +1,4 @@
-import {
-  ArrowDownAZ,
-  ArrowUpAZ,
-  AtSign,
-  Calendar,
-  CheckSquare,
-  Clock,
-  EyeOff,
-  File as FileIcon,
-  Hash,
-  Link as LinkIcon,
-  ListChecks,
-  ListTodo,
-  MapPin,
-  Phone,
-  Plus,
-  Trash2,
-  Type,
-  WrapText,
-  ChevronDown,
-  Sigma,
-  Link2,
-  MousePointerClick,
-  ArrowLeftToLine,
-  ArrowRightToLine,
-} from 'lucide-react'
+import { ArrowDownAZ, ArrowLeftToLine, ArrowRightToLine, ArrowUpAZ, AtSign, Calendar, CheckSquare, ChevronDown, Clock, EyeOff, File as FileIcon, Hash, Link as LinkIcon, Link2, ListChecks, ListTodo, MapPin, MousePointerClick, Phone, Plus, Sigma, Trash2, Type, User, UserCheck, UserPlus, WrapText } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { DatabaseStep } from '../engine'
 import { propertyType } from '../properties'
@@ -49,6 +24,9 @@ export const PROPERTY_ICON: Readonly<Record<PropertyType, ReactNode>> = {
   files: <FileIcon size={s} />,
   created_time: <Clock size={s} />,
   last_edited_time: <Clock size={s} />,
+  person: <User size={s} />,
+  created_by: <UserPlus size={s} />,
+  last_edited_by: <UserCheck size={s} />,
   unique_id: <Hash size={s} />,
   formula: <Sigma size={s} />,
   relation: <Link2 size={s} />,

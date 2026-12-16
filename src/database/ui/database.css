@@ -599,6 +599,25 @@
 .page-db__sel--chip .page-db__sel-chev {
   display: none;
 }
+.page-db__person {
+  padding-left: 3px;
+}
+/* A person chip leads with a face, so a name is recognisable before it is read. */
+.page-db__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--page-hover-fill);
+  color: var(--page-muted-fg);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+}
 .page-db__chip {
   display: inline-flex;
   align-items: center;

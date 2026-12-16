@@ -2,7 +2,7 @@ import { CalendarDays, File as FileGlyph, FileArchive, FileAudio, FileImage, Fil
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { propertyType } from '../properties'
 import { cellValue } from '../query'
-import type { DateValue, FileValue, Property, SelectOption, StoredRow } from '../types'
+import { LOCAL_AUTHOR, type DateValue, type FileValue, type PersonValue, type Property, type SelectOption, type StoredRow } from '../types'
 import { useDatabaseHost } from './host'
 import { TagPicker } from './tagPicker'
 import { displayText, formatNumber, progressOf } from './model'
@@ -55,6 +55,18 @@ const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null 
 }
 
 /** Read-only rendering of a cell, used by lists, peeks and locked views. */
+/** A person reads as a face and a name, the same shape the reference product uses. */
+export function PersonChip({ person }: { readonly person: PersonValue }) {
+  return (
+    <span className="page-db__chip page-db__chip--default page-db__person">
+      <span className="page-db__avatar" aria-hidden="true">
+        {person.name.trim().slice(0, 1).toUpperCase()}
+      </span>
+      {person.name}
+    </span>
+  )
+}
+
 export function CellDisplay({ property, row }: { readonly property: Property; readonly row: StoredRow }) {
   const value = cellValue(property, row)
   switch (property.type) {
@@ -91,6 +103,23 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
         <span className="page-db__chips">
           {files.map((f, i) => (
             <FileChip key={`${f.name}-${String(i)}`} file={f} />
+          ))}
+        </span>
+      )
+    }
+    case 'person':
+    case 'created_by':
+    case 'last_edited_by': {
+      // The two author properties are filled in by the app, so they always name the local author.
+      const people =
+        property.type === 'person'
+          ? ((value as readonly PersonValue[] | undefined) ?? [])
+          : [{ id: 'local-author', name: LOCAL_AUTHOR }]
+      if (people.length === 0) return null
+      return (
+        <span className="page-db__chips">
+          {people.map((person) => (
+            <PersonChip key={person.id} person={person} />
           ))}
         </span>
       )
@@ -141,6 +170,8 @@ export interface CellEditorProps {
   readonly onCommit: (value: unknown) => void
   /** Creates a new select option by name and sets it on the row in one step. Without it, tags can only be picked. */
   readonly onCreateOption?: (options: readonly SelectOption[], value: unknown) => void
+  /** Adds a person to the property and sets the row in one step. Without it, people can only be picked. */
+  readonly onCreatePerson?: (people: readonly PersonValue[], value: readonly PersonValue[]) => void
 }
 
 const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -152,12 +183,57 @@ const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
 }
 
 /** An inline editor for one cell. Read-only types fall back to the display. */
-export function CellEditor({ property, row, disabled, onCommit, onCreateOption }: CellEditorProps) {
+export function CellEditor({ property, row, disabled, onCommit, onCreateOption, onCreatePerson }: CellEditorProps) {
   const def = propertyType(property.type)
   const value = cellValue(property, row)
   const label = property.name
   if (def.readOnly || def.computed) return <CellDisplay property={property} row={row} />
 
+  if (property.type === 'person') {
+    const people = property.config.people
+    const picked = (value as readonly PersonValue[] | undefined) ?? []
+    return (
+      <span className="page-db__chips">
+        {picked.map((person) => (
+          <span key={person.id} className="page-db__chip page-db__chip--default page-db__person">
+            <span className="page-db__avatar" aria-hidden="true">
+              {person.name.trim().slice(0, 1).toUpperCase()}
+            </span>
+            <span className="page-db__chip-text">{person.name}</span>
+            {disabled ? null : (
+              <button
+                type="button"
+                className="page-db__chip-x"
+                aria-label={`Remove ${person.name}`}
+                onClick={() => onCommit(picked.filter((p) => p.id !== person.id))}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {disabled ? null : (
+          <TagPicker
+            property={property}
+            options={people.map((person) => ({ id: person.id, name: person.name, color: 'gray' as const }))}
+            selected={picked.map((person) => person.id)}
+            multi
+            onChange={(ids) => onCommit(people.filter((person) => ids.includes(person.id)))}
+            {...(onCreatePerson
+              ? {
+                  onCreateOption: (options: readonly SelectOption[], ids: string[]) => {
+                    const added = options[options.length - 1]
+                    if (!added) return
+                    const nextPeople = [...people, { id: added.id, name: added.name }]
+                    onCreatePerson(nextPeople, nextPeople.filter((person) => ids.includes(person.id)))
+                  },
+                }
+              : {})}
+          />
+        )}
+      </span>
+    )
+  }
   if (property.type === 'place')
     return (
       <PlaceCell

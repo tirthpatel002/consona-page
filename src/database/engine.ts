@@ -21,6 +21,7 @@ import {
   validateSchema,
 } from './schema'
 import { DatabaseNotFoundError, StaleRecordError, type DatabaseStore } from './store'
+import { LOCAL_AUTHOR } from './types'
 import type {
   Automation,
   AutomationTrigger,
@@ -852,7 +853,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const text =
         property.type === 'created_time' || property.type === 'last_edited_time'
           ? new Date(property.type === 'created_time' ? row.createdAt : row.updatedAt).toISOString()
-          : valueToText(property, row.values[property.id])
+          : property.type === 'created_by' || property.type === 'last_edited_by'
+            ? LOCAL_AUTHOR
+            : valueToText(property, row.values[property.id])
       if (text !== '' && !(property.type === 'checkbox' && text === 'false')) values[property.name] = text
     }
     return { id: row.id, values }

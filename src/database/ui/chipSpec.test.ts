@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(`${process.cwd()}/src/database/ui/database.css`, 'utf8')
+// Comments carry prose with colons in it, so they are stripped before any rule is read.
+const css = readFileSync(`${process.cwd()}/src/database/ui/database.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The declarations of the first rule for a selector, as a name to value map. */
 function rule(selector: string): Record<string, string> {
@@ -74,10 +75,16 @@ describe('the chip, to the spec', () => {
     expect(add.background).toBe('transparent')
     expect(add.border).toBe('0')
     expect(add.color).toBe('#7d7a75')
-    expect(add.visibility).toBe('hidden')
+    // Hidden by opacity, never by visibility: a hover-only control still has to be
+    // reachable with the keyboard, and visibility:hidden removes it from the tab order.
+    expect(add.opacity).toBe('0')
+    expect(add['pointer-events']).toBe('none')
+    expect(add.visibility).toBeUndefined()
     expect(css).toContain('.page-db__td:hover .page-db__sel--chip')
     expect(css).toContain('.page-db__td:focus-within .page-db__sel--chip')
     expect(rule('.page-db__sel--chip:hover').background).toBe('#efefee')
+    // The focus ring is its own rule, so it is read from the source rather than the group above.
+    expect(css).toMatch(/\.page-db__sel--chip:focus-visible \{\s*outline: 2px solid/)
   })
 
   it('keeps one 32px rhythm for cells, header and group header', () => {

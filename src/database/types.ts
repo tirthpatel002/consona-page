@@ -36,6 +36,9 @@ export const PROPERTY_TYPES = [
   'files',
   'created_time',
   'last_edited_time',
+  'person',
+  'created_by',
+  'last_edited_by',
   'unique_id',
   'formula',
   'relation',
@@ -44,6 +47,15 @@ export const PROPERTY_TYPES = [
   'button',
 ] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
+
+/** A person as a value: the id is stable, the name is what the row shows. */
+export interface PersonValue {
+  readonly id: string
+  readonly name: string
+}
+
+/** The one local author this app writes as, the same identity comments use. */
+export const LOCAL_AUTHOR = 'You'
 
 export interface SelectOption {
   readonly id: string
@@ -78,6 +90,10 @@ export interface PropertyConfigs {
   files: Record<string, never>
   created_time: Record<string, never>
   last_edited_time: Record<string, never>
+  /** The people this property can name. The app has one local author, so the list is kept on the property. */
+  person: { readonly people: readonly PersonValue[] }
+  created_by: Record<string, never>
+  last_edited_by: Record<string, never>
   unique_id: { readonly prefix: string }
   formula: { readonly expression: string; readonly resultType: FormulaResultType }
   relation: {
@@ -152,6 +168,9 @@ export interface PropertyValues {
   files: readonly FileValue[]
   created_time: never
   last_edited_time: never
+  person: readonly PersonValue[]
+  created_by: never
+  last_edited_by: never
   unique_id: number
   formula: never
   relation: readonly string[]
@@ -172,7 +191,7 @@ export type Property = PropertyOf
 
 export type PropertyValue = PropertyValues[Exclude<
   PropertyType,
-  'created_time' | 'last_edited_time' | 'formula' | 'rollup'
+  'created_time' | 'last_edited_time' | 'created_by' | 'last_edited_by' | 'formula' | 'rollup'
 >]
 
 // ---- Views ----------------------------------------------------------------------------------------

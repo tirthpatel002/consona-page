@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
-import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
+import type { Calculation, DatabaseSchema, PersonValue, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
 import { rowIconNode, RowIconMenuItem } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
@@ -120,6 +120,18 @@ function BodyCell({
       onCommit={(v) => {
         props.onCell(row.id, column.property, v)
       }}
+      {...(props.onEdit && !props.locked && column.property.type === 'person'
+        ? {
+            onCreatePerson: (people: readonly PersonValue[], next: readonly PersonValue[]) => {
+              const p = column.property
+              if (p.type !== 'person') return
+              props.onEdit?.([
+                { op: 'setPropertyConfig', id: p.id, config: { ...p.config, people } },
+                { op: 'updateRow', id: row.id, values: { [p.id]: next } },
+              ])
+            },
+          }
+        : {})}
       {...(props.onEdit && !props.locked && ['select', 'multi_select', 'status'].includes(column.property.type)
         ? {
             onCreateOption: (options: readonly SelectOption[], next: unknown) => {
