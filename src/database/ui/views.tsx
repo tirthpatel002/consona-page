@@ -5,7 +5,7 @@ import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
-import { rowIconNode, RowIconPicker } from './rowIcon'
+import { rowIconNode, RowIconMenuItem } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
@@ -282,6 +282,7 @@ function Header({
 /** The row's own actions, at the end of the title cell: icon, open, duplicate, delete. */
 function RowActions({
   label,
+  icon,
   locked,
   onOpen,
   onIcon,
@@ -289,6 +290,7 @@ function RowActions({
   onDelete,
 }: {
   readonly label: string
+  readonly icon?: string | null
   readonly locked: boolean
   readonly onOpen: () => void
   readonly onIcon?: (icon: string | null) => void
@@ -330,10 +332,11 @@ function RowActions({
               style={at ? { position: 'fixed', top: at.top, left: at.left, right: 'auto' } : undefined}
             >
           {locked || !onIcon ? null : (
-            <RowIconPicker
-              onPick={(icon) => {
+            <RowIconMenuItem
+              icon={icon}
+              onPick={(next) => {
                 setOpen(false)
-                onIcon?.(icon)
+                onIcon?.(next)
               }}
             />
           )}
@@ -527,6 +530,7 @@ export function TableView(props: ViewBodyProps) {
                   ) : null}
                   <RowActions
                     label={String(r.values[c.property.id] ?? '') || 'Untitled'}
+                    icon={r.icon}
                     locked={locked}
                     onOpen={() => {
                       props.onOpen(r.id)

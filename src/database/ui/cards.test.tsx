@@ -131,6 +131,9 @@ describe('board and gallery cards', () => {
     const { el, store, unmount } = await mountBoard()
     const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
     act(() => button?.click())
+    // The picker lives in its own popover, opened from the menu's Icon line.
+    act(() => el.querySelector<HTMLButtonElement>('.page-db__icon-menu-btn')?.click())
+    await settle()
     const pick = el.querySelector<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')
     expect(pick).not.toBeNull()
     act(() => pick?.click())

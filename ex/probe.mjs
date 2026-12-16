@@ -243,37 +243,42 @@ try {
     log('shot', name)
   }
 
-  await page.setViewport({ width: 1700, height: 900 })
+  await page.setViewport({ width: 1280, height: 900 })
   await page.evaluate(() => {
     const db = document.querySelector('.page-db')
-    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Cell gallery')
+    const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Monday review')
     tab?.click()
   })
-  await pause(900)
-  const info = await page.evaluate(() => {
-    const btn = document.querySelector('.page-db__row [aria-label="Stage"]')
-    if (!btn) return { found: false }
-    btn.scrollIntoView({ block: 'center' })
-    const r = btn.getBoundingClientRect()
-    const at = document.elementFromPoint(r.x + 10, r.y + r.height / 2)
-    return {
-      found: true,
-      rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
-      atPoint: at ? `${at.tagName}.${at.className}` : null,
-      btnClass: btn.className,
+  await pause(800)
+  const metrics = await page.evaluate(() => {
+    const pick = (sel) => {
+      const el = document.querySelector(sel)
+      if (!el) return null
+      const cs = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      return {
+        sel,
+        font: cs.fontSize,
+        line: cs.lineHeight,
+        height: Math.round(r.height * 10) / 10,
+        pad: `${cs.paddingTop}/${cs.paddingBottom}`,
+      }
     }
+    return [
+      pick('.ProseMirror p'),
+      pick('.ProseMirror h2'),
+      pick('.page-db__title'),
+      pick('.page-db__tab'),
+      pick('.page-db__th'),
+      pick('.page-db__td'),
+      pick('.page-db__row .page-db__input'),
+      pick('.page-db__chip'),
+      pick('.page-db__card-title'),
+      pick('.page-sidebar a, .sidebar a, [class*="sidebar"] a'),
+      pick('.page-toolbar button'),
+    ].filter(Boolean)
   })
-  log('info', JSON.stringify(info))
-  const r = info.rect
-  if (r) {
-    await page.mouse.click(r.x + 10, r.y + r.height / 2)
-  }
-  await pause(150)
-  log('after 150ms', await page.evaluate(() => Boolean(document.querySelector('.page-db__tagpop'))))
-  log('peek?', await page.evaluate(() => Boolean(document.querySelector('.page-db__peek'))))
-  await pause(600)
-  log('after 750ms', await page.evaluate(() => Boolean(document.querySelector('.page-db__tagpop'))))
-  log('cards', await page.evaluate(() => document.querySelectorAll('.page-db__pop-card').length))
+  log('metrics', JSON.stringify(metrics, null, 1))
 
 } finally {
   await browser.close()

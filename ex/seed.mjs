@@ -322,7 +322,12 @@ try {
       row?.querySelector('.page-db__row-menu-btn')?.click()
     })
     await pause(500)
-    // Seed a couple of recently used icons so the picker's memory is visible in the shot.
+    // The picker is its own popover now: open it from the menu's Icon line.
+    await page.evaluate(() => {
+      document.querySelector('.page-db__icon-menu-btn')?.click()
+    })
+    await pause(500)
+    // Seed a recently used icon so the picker's memory is visible in the shot.
     await page.evaluate(() => {
       const search = document.querySelector('.page-db__icon-picker input[aria-label="Search icons"]')
       if (search) {
@@ -341,6 +346,10 @@ try {
       rows[0]?.querySelector('.page-db__row-menu-btn')?.click()
     })
     await pause(500)
+    await page.evaluate(() => {
+      document.querySelector('.page-db__icon-menu-btn')?.click()
+    })
+    await pause(500)
     // Say out loud where the menu landed, so a clipped menu cannot pass as a good shot.
     log(
       'row menu box',
@@ -356,6 +365,35 @@ try {
             table: t ? { x: Math.round(t.x), y: Math.round(t.y), w: Math.round(t.width), h: Math.round(t.height) } : null,
             visible: m.height > 40 && m.width > 40,
           }
+        }),
+      ),
+    )
+    log(
+      'type metrics',
+      JSON.stringify(
+        await page.evaluate(() => {
+          const pick = (sel) => {
+            const el = document.querySelector(sel)
+            if (!el) return null
+            const cs = getComputedStyle(el)
+            const r = el.getBoundingClientRect()
+            return { sel, font: cs.fontSize, line: cs.lineHeight, height: Math.round(r.height * 10) / 10 }
+          }
+          return [
+            '.ProseMirror p',
+            '.pages-sidebar',
+            '.pages-row',
+            '.pages-open',
+            '.page-db__td',
+            '.page-db__th',
+            '.page-db__card-title',
+            '.page-db__tab',
+            '.ProseMirror h1',
+            '[data-block-type="heading1"]',
+            '.page-title',
+          ]
+            .map(pick)
+            .filter(Boolean)
         }),
       ),
     )

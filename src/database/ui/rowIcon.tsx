@@ -374,9 +374,82 @@ export function RowIconPicker({
           ))}
         </span>
       ) : null}
-      <button type="button" role="menuitem" className="page-db__icon-clear" onClick={() => pick(null)}>
-        {clearLabel}
+      <span className="page-db__icon-foot">
+        <button type="button" role="menuitem" className="page-db__icon-clear" onClick={() => pick(null)}>
+          {clearLabel}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          className="page-db__icon-clear page-db__icon-random"
+          onClick={() => {
+            const all = ALL_EMOJI.length > 0 ? ALL_EMOJI : []
+            if (all.length === 0) return
+            pick(all[Math.floor(Math.random() * all.length)]?.c ?? null)
+          }}
+        >
+          Random
+        </button>
+      </span>
+    </span>
+  )
+}
+
+/**
+ * A menu entry that opens the icon picker as its own popover.
+ *
+ * The picker keeps one job, so a menu that also holds Open, Duplicate and Delete puts only this line inside its own
+ * box and lets the picker sit beside it, rather than stacking unrelated actions under a grid of emoji.
+ */
+export function RowIconMenuItem({
+  icon,
+  onPick,
+  label = 'Icon',
+}: {
+  readonly icon?: string | null
+  readonly onPick: (icon: string | null) => void
+  readonly label?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null)
+  const button = useRef<HTMLButtonElement | null>(null)
+  return (
+    <span className="page-db__icon-menu-item">
+      <button
+        type="button"
+        role="menuitem"
+        ref={button}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="page-db__icon-menu-btn"
+        onClick={() => {
+          // Fixed beside the menu item: a table row and a card both clip their overflow.
+          const box = button.current?.getBoundingClientRect()
+          setAt(box ? { top: box.top, left: box.right + 6 } : null)
+          setOpen((was) => !was)
+        }}
+      >
+        {icon ? (
+          <span className="page-db__icon-menu-glyph" aria-hidden="true">
+            {rowIconNode(icon, 14)}
+          </span>
+        ) : null}
+        {label}
       </button>
+      {open ? (
+        <span
+          className="page-db__icon-pop"
+          role="menu"
+          style={at ? { position: 'fixed', top: at.top, left: at.left } : undefined}
+        >
+          <RowIconPicker
+            onPick={(next) => {
+              setOpen(false)
+              onPick(next)
+            }}
+          />
+        </span>
+      ) : null}
     </span>
   )
 }

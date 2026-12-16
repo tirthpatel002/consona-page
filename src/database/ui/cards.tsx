@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import type { Property, StoredRow } from '../types'
-import { RowIconPicker, rowIconNode } from './rowIcon'
+import { RowIconMenuItem, rowIconNode } from './rowIcon'
 import { CellDisplay } from './cells'
 import type { ViewBodyProps } from './views'
 
@@ -211,7 +211,8 @@ function Card({
           {menuOpen ? (
             <span className="page-db__card-menu" role="menu">
               {props.locked ? null : (
-                <RowIconPicker
+                <RowIconMenuItem
+                  icon={row.icon}
                   onPick={(icon) => {
                     setMenuOpen(false)
                     props.onEdit?.([{ op: 'setRowIcon', id: row.id, icon }])
