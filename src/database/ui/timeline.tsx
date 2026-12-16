@@ -7,6 +7,7 @@ import {
   axisTicks,
   barColour,
   fitPx,
+  planLabels,
   monthBands,
   dependencyLinks,
   barsOf,
@@ -35,6 +36,8 @@ export function TimelineView(props: ViewBodyProps) {
   const [showNames, setShowNames] = useState(true)
   const [scrolled, setScrolled] = useState(0)
   const [viewWidth, setViewWidth] = useState(0)
+  // Below the phone breakpoint the row column carries the names, so bars go without labels.
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 480)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   // Hooks stay above the early return; these are safe to compute without a date property.
@@ -45,6 +48,15 @@ export function TimelineView(props: ViewBodyProps) {
   const px = zoom === 'fit' ? fitPx(from, to, viewWidth) : PX_PER_DAY[zoom]
   // Open on the first project rather than on the empty weeks before it.
   const openAt = openingScrollLeft(from, bars, today, px, true)
+  useEffect(() => {
+    const onResize = () => {
+      setPhone(window.innerWidth <= 480)
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+    }
+  }, [])
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -80,6 +92,11 @@ export function TimelineView(props: ViewBodyProps) {
   const todayLeft = (today - from) * px
   const ticks = axisTicks(from, to, px, zoom)
   const bands = monthBands(from, to)
+  // Where each name goes: inside its bar, beside it, or nowhere when it would collide or run off the grid.
+  const labelPlan = planLabels(bars, name, from, px, width, phone)
+  // The row column sizes to the longest name it has to hold.
+  const longestName = bars.reduce((n, b) => Math.max(n, name(b.id).length), 0)
+  const namesWidth = `${String(Math.min(26, Math.max(8, longestName * 0.62 + 1.6)))}rem`
   /** Brings today back into view, a third in from the left edge. */
   const jumpToToday = () => {
     const el = scrollRef.current
@@ -170,7 +187,7 @@ export function TimelineView(props: ViewBodyProps) {
       </div>
       <div className="page-db__timeline-body">
         {showNames ? (
-          <div className="page-db__tl-names">
+          <div className="page-db__tl-names" style={{ width: namesWidth }}>
             <div className="page-db__tl-names-head" />
             {bars.map((b) => (
               <button
@@ -257,10 +274,7 @@ export function TimelineView(props: ViewBodyProps) {
             {bars.map((b) => {
               const live = drag?.id === b.id ? dragBar(b, drag.edge, drag.delta) : b
               const single = live.start === live.end
-              const barWidth = single ? Math.max(px, 14) : (live.end - live.start + 1) * px
-              // A bar that cannot hold its whole name shows the name beside it rather than clipping it.
-              const nameWidth = name(b.id).length * 6.6 + 14
-              const narrow = barWidth < 72 || barWidth < nameWidth
+              const plan = labelPlan.get(b.id) ?? { where: 'none' as const, left: 0 }
               return (
                 <div key={b.id} className="page-db__tl-row" data-row={b.id}>
                   <div
@@ -305,9 +319,9 @@ export function TimelineView(props: ViewBodyProps) {
                     />
                     {single ? (
                       <span className="page-db__tl-dot" aria-hidden="true" />
-                    ) : narrow ? null : (
+                    ) : plan.where === 'inside' ? (
                       <span className="page-db__tl-label">{name(b.id)}</span>
-                    )}
+                    ) : null}
                     <span
                       className="page-db__tl-handle page-db__tl-handle--end"
                       hidden={px * (live.end - live.start + 1) < 40}
@@ -319,16 +333,10 @@ export function TimelineView(props: ViewBodyProps) {
                       onPointerUp={finish}
                     />
                   </div>
-                  {narrow ? (
+                  {plan.where === 'right' || plan.where === 'left' ? (
                     <span
-                      className={`page-db__tl-label page-db__tl-label--out${
-                        (live.start - from) * px + barWidth + nameWidth > width ? ' is-left' : ''
-                      }`}
-                      style={
-                        (live.start - from) * px + barWidth + nameWidth > width
-                          ? { left: Math.max(0, (live.start - from) * px - nameWidth - 6) }
-                          : { left: (live.start - from) * px + barWidth + 6 }
-                      }
+                      className={`page-db__tl-label page-db__tl-label--out${plan.where === 'left' ? ' is-left' : ''}`}
+                      style={{ left: plan.left }}
                     >
                       {name(b.id)}
                     </span>
