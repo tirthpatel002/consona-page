@@ -711,6 +711,7 @@
   position: relative;
 }
 .page-db__card {
+  position: relative;
   /* One spacing scale for the whole card: equal padding on all four sides, one gap between rows,
      one gap across the head/body divider. Nothing in a card uses a spacing value outside these. */
   --card-pad: 0.75rem;
@@ -763,11 +764,54 @@
 .page-db__card--selected {
   box-shadow: inset 0 0 0 2px var(--page-accent, #2383e2);
 }
-.page-db__card-more {
-  font-size: 0.75rem;
-  color: var(--page-muted-fg);
+.page-db__card-menu-wrap {
+  position: relative;
   margin-left: auto;
   align-self: flex-start;
+}
+.page-db__card-menu-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  line-height: 1;
+  color: var(--page-muted-fg);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.page-db__card-menu-btn:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+.page-db__card-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 8rem;
+  padding: 4px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 8px;
+  background: var(--page-bg, #fff);
+  box-shadow: 0 8px 24px rgba(15, 15, 15, 0.16);
+}
+.page-db__card-menu button {
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--page-fg);
+}
+.page-db__card-menu button:hover {
+  background: var(--page-hover-fill);
+}
+.page-db__card-menu-danger {
+  color: var(--page-danger, #d44c47);
 }
 .page-db__card-title {
   all: unset;
@@ -807,9 +851,9 @@
   line-height: var(--card-row);
 }
 .page-db__card-props {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(var(--card-columns, 1), minmax(0, 1fr));
+  align-items: start;
   gap: 0.25rem var(--card-gap);
   font-size: 0.8125rem;
   color: var(--page-muted-fg);

@@ -251,6 +251,25 @@ try {
     await shot(`view-cards-hiring-${tag}`)
   }
 
+  // The card's actions menu, open, so the shot proves it is a menu and not a mark.
+  {
+    await page.setViewport({ width: 1280, height: 900 })
+    await pause(400)
+    await page.evaluate(() => {
+      const db = document.querySelector('.page-db')
+      const tab = [...(db?.querySelectorAll('[role="tab"]') ?? [])].find((el) => el.textContent.trim() === 'Standup board')
+      tab?.click()
+    })
+    await pause(800)
+    await page.evaluate(() => {
+      const btn = document.querySelector('.page-db__card-menu-btn')
+      btn?.click()
+      document.querySelector('.page-db__card')?.scrollIntoView({ block: 'center' })
+    })
+    await pause(500)
+    await shot('view-card-menu-desktop')
+  }
+
   for (const [width, height, tag] of [[390, 844, 'phone'], [768, 1024, 'tablet']]) {
     await page.setViewport({ width, height })
     await pause(600)

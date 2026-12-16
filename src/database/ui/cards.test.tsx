@@ -95,6 +95,28 @@ describe('board and gallery cards', () => {
     unmount()
   })
 
+  it('opens a real actions menu from the head', async () => {
+    const { el, unmount } = await mountBoard()
+    const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
+    expect(button?.getAttribute('aria-haspopup')).toBe('menu')
+    act(() => button?.click())
+    const items = [...el.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent)
+    expect(items).toEqual(['Open', 'Duplicate', 'Delete'])
+    act(() => {
+      const del = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((n) => n.textContent === 'Delete')
+      del?.click()
+    })
+    unmount()
+  })
+
+  it('lays the properties out in a fixed grid, not a content flow', async () => {
+    const { el, unmount } = await mountBoard()
+    const grid = el.querySelector<HTMLElement>('.page-db__card-props')
+    expect(grid?.style.getPropertyValue('--card-columns')).toBe('1')
+    expect([...(grid?.children ?? [])].every((child) => child.className.includes('page-db__card-field'))).toBe(true)
+    unmount()
+  })
+
   it('offers no select control inside the card', async () => {
     const { el, unmount } = await mountBoard()
     expect(el.querySelector('.page-db__card select')).toBeNull()

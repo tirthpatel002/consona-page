@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
 import type { Property, StoredRow } from '../types'
 import { CellDisplay } from './cells'
 import type { ViewBodyProps } from './views'
@@ -28,8 +29,8 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
   return null
 }
 
-/** Rows of property chips a card shows before the rest are counted. A view can widen or narrow this. */
-export const CARD_ROWS = 2
+/** How many property values a card shows before the rest are counted. A view can widen or narrow this. */
+export const CARD_FIELDS = 4
 
 /** The properties a card previews: the view's chosen list and order, or every visible property in column order. */
 function cardProperties(props: ViewBodyProps): readonly ViewBodyProps['columns'][number][] {
@@ -59,7 +60,7 @@ function Card({
     ? props.schema.properties.find((p) => p.id === props.view.group?.property)
     : undefined
   const movable = valueForGroup(groupProp, '') !== null && !props.locked
-  const rows = typeof props.view.options['cardRows'] === 'number' ? props.view.options['cardRows'] : CARD_ROWS
+  const fields = typeof props.view.options['cardRows'] === 'number' ? props.view.options['cardRows'] : CARD_FIELDS
 
   // Every property the card holds, each drawn by its own type renderer. Which of them fit is a layout question,
   // answered after the card is measured, so a narrow card shows fewer chips and a wide one shows more.
@@ -88,7 +89,42 @@ function Card({
   }
 
   const checked = props.selected.has(row.id)
+  const [menuOpen, setMenuOpen] = useState(false)
   const propsRef = useRef<HTMLDivElement | null>(null)
+  const cardRef = useRef<HTMLElement | null>(null)
+  const [fieldColumns, setFieldColumns] = useState(1)
+  // The dial counts values, so a two-column card shows the same four values in half the height.
+  const rows = Math.max(1, Math.ceil(fields / fieldColumns))
+
+  // The property area is a fixed grid, not a content flow: one field per row, or two when the card is wide
+  // enough. The count comes from the measured card, so every card of the same width in a view agrees.
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el) return
+    const measure = () => {
+      const width = el.getBoundingClientRect().width
+      setFieldColumns(width >= 280 ? 2 : 1)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (!target?.closest('.page-db__card-menu-wrap')) setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+    }
+  }, [menuOpen])
   const [clipped, setClipped] = useState<readonly string[]>([])
 
   useLayoutEffect(() => {
@@ -118,6 +154,7 @@ function Card({
 
   return (
     <article
+      ref={cardRef}
       className={`page-db__card${checked ? ' page-db__card--selected' : ''}`}
       data-row={row.id}
       draggable={movable}
@@ -148,21 +185,79 @@ function Card({
         >
           {text || 'Untitled'}
         </button>
-        {clipped.length ? (
-          <span className="page-db__card-more" title={clipped.join(', ')}>
-            {'\u2026'}
-          </span>
-        ) : null}
+        <span className="page-db__card-menu-wrap">
+          <button
+            type="button"
+            className="page-db__card-menu-btn"
+            aria-label={`Actions for ${text || 'Untitled'}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => {
+              setMenuOpen((was) => !was)
+            }}
+          >
+            <MoreHorizontal size={14} aria-hidden="true" />
+          </button>
+          {menuOpen ? (
+            <span className="page-db__card-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  props.onOpen(row.id)
+                }}
+              >
+                Open
+              </button>
+              {props.locked ? null : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    props.onAddRowValues?.({
+                      ...row.values,
+                      ...(title ? { [title.property.id]: `${text || 'Untitled'} copy` } : {}),
+                    })
+                  }}
+                >
+                  Duplicate
+                </button>
+              )}
+              {props.locked ? null : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="page-db__card-menu-danger"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    props.onEdit?.([{ op: 'deleteRow', id: row.id }])
+                  }}
+                >
+                  Delete
+                </button>
+              )}
+            </span>
+          ) : null}
+        </span>
       </div>
       {previews.length ? (
         <div className="page-db__card-body">
-          <div className="page-db__card-props" ref={propsRef} style={{ '--card-rows': rows } as React.CSSProperties}>
+          <div
+            className="page-db__card-props"
+            ref={propsRef}
+            style={{ '--card-rows': rows, '--card-columns': fieldColumns } as React.CSSProperties}
+          >
             {previews.map((p) => (
               <span key={p.id} className="page-db__card-field" data-card-prop={p.name}>
                 <span className="page-db__card-label">{p.name}</span>
                 <span className="page-db__card-value">{p.node}</span>
               </span>
             ))}
+            {clipped.length ? (
+              <span className="page-db__card-rest">{`+${String(clipped.length)} more`}</span>
+            ) : null}
           </div>
         </div>
       ) : null}
