@@ -15,6 +15,14 @@ const optionsOf = (property: Property): readonly SelectOption[] =>
     ? property.config.options
     : []
 
+/** How a link reads to a person: host and path, without the scheme or a leading www. */
+export function readableUrl(text: string): string {
+  const trimmed = text.trim()
+  const withoutScheme = trimmed.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+  const withoutWww = withoutScheme.replace(/^www\./i, '')
+  return withoutWww.replace(/\/+$/, '') || trimmed
+}
+
 /** The glyph a file gets from its extension, so a cell says what kind of file it holds before the name is read. */
 export function fileIcon(name: string): ReactNode {
   const ext = name.split('.').pop()?.toLowerCase() ?? ''
@@ -122,12 +130,13 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     case 'phone': {
       const text = typeof value === 'string' ? value : ''
       const href = safeHref(text, property.type)
+      const shown = property.type === 'url' ? readableUrl(text) : text
       return href ? (
         <a href={href} target="_blank" rel="noreferrer noopener">
-          {text}
+          {shown}
         </a>
       ) : (
-        <>{text}</>
+        <>{shown}</>
       )
     }
     default:

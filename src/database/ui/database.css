@@ -461,7 +461,9 @@
   width: 4.5rem;
   height: 6px;
   border-radius: 999px;
-  background: var(--page-muted);
+  /* An empty bar still has to read as a bar: a visible track, not a hairline. */
+  background: var(--page-hover-fill, rgba(55, 53, 47, 0.08));
+  box-shadow: inset 0 0 0 1px var(--page-border);
   overflow: hidden;
 }
 .page-db__progress-fill {
@@ -715,6 +717,7 @@
   --card-gap: 0.5rem;
   --card-check: 0.875rem;
   --card-row: 1.25rem;
+  --card-field: 2.125rem;
   border: var(--page-border-width) solid var(--page-border);
   border-radius: var(--page-r-atom);
   background: var(--page-bg, transparent);
@@ -781,9 +784,26 @@
   border-top: var(--page-border-width) solid var(--page-border);
   padding-top: var(--card-gap);
 }
-.page-db__card-prop {
+.page-db__card-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+/* A value without its name is unreadable on a card, so every field carries its property name. */
+.page-db__card-label {
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  color: var(--page-muted-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.page-db__card-value {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   line-height: var(--card-row);
 }
 .page-db__card-props {
@@ -796,7 +816,7 @@
   min-width: 0;
   /* The card shows as many chip rows as it is told to; the rest wait behind the head's ellipsis. */
   margin-left: calc(var(--card-check) + var(--card-gap));
-  max-height: calc(var(--card-rows, 2) * var(--card-row) + (var(--card-rows, 2) - 1) * 0.25rem);
+  max-height: calc(var(--card-rows, 2) * var(--card-field) + (var(--card-rows, 2) - 1) * 0.25rem);
   overflow: hidden;
 }
 

@@ -24,6 +24,13 @@ function show(type: PropertyType, values: StoredRow['values'], name = 'Cell') {
 }
 
 describe('cell icons', () => {
+  it('shows a link without its scheme', () => {
+    const { el, unmount } = show('url', { p1: 'https://example.com/owen' })
+    expect(el.textContent).toBe('example.com/owen')
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('https://example.com/owen')
+    unmount()
+  })
+
   it('gives a file the glyph of its kind', () => {
     const { el, unmount } = show('files', {
       p1: [

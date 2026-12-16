@@ -158,8 +158,9 @@ function Card({
         <div className="page-db__card-body">
           <div className="page-db__card-props" ref={propsRef} style={{ '--card-rows': rows } as React.CSSProperties}>
             {previews.map((p) => (
-              <span key={p.id} className="page-db__card-prop" data-card-prop={p.name} title={p.name}>
-                {p.node}
+              <span key={p.id} className="page-db__card-field" data-card-prop={p.name}>
+                <span className="page-db__card-label">{p.name}</span>
+                <span className="page-db__card-value">{p.node}</span>
               </span>
             ))}
           </div>

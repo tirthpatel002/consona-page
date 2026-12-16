@@ -69,6 +69,19 @@ describe('board and gallery cards', () => {
     unmount()
   })
 
+  it('names every value it shows, so a number or a checkbox is not a bare control', async () => {
+    const { el, unmount } = await mountBoard()
+    const fields = [...el.querySelectorAll('.page-db__card-field')]
+    expect(fields.length).toBeGreaterThan(0)
+    for (const field of fields) {
+      const label = field.querySelector('.page-db__card-label')?.textContent ?? ''
+      expect(label).toBe(field.getAttribute('data-card-prop'))
+      expect(label.length).toBeGreaterThan(0)
+      expect(field.querySelector('.page-db__card-value')).not.toBeNull()
+    }
+    unmount()
+  })
+
   it('takes the card properties from the view when the view names them, in the view order', async () => {
     const { el, engine, unmount } = await mountBoard()
     await act(async () => {
