@@ -389,7 +389,10 @@
 .page-db__row-menu {
   right: 0;
   left: auto;
-  min-width: 13rem;
+  min-width: 14rem;
+  z-index: 60;
+  max-height: min(24rem, 70vh);
+  overflow-y: auto;
 }
 .page-db__open {
   flex: none;

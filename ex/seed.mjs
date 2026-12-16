@@ -307,6 +307,24 @@ try {
       row?.querySelector('.page-db__row-menu-btn')?.click()
     })
     await pause(500)
+    // Say out loud where the menu landed, so a clipped menu cannot pass as a good shot.
+    log(
+      'row menu box',
+      JSON.stringify(
+        await page.evaluate(() => {
+          const menu = document.querySelector('.page-db__row-menu')
+          const table = document.querySelector('.page-db__scroll')
+          if (!menu) return null
+          const m = menu.getBoundingClientRect()
+          const t = table?.getBoundingClientRect()
+          return {
+            menu: { x: Math.round(m.x), y: Math.round(m.y), w: Math.round(m.width), h: Math.round(m.height) },
+            table: t ? { x: Math.round(t.x), y: Math.round(t.y), w: Math.round(t.width), h: Math.round(t.height) } : null,
+            visible: m.height > 40 && m.width > 40,
+          }
+        }),
+      ),
+    )
     await shot('view-row-icon-picker-table')
     // Close the menu again, so the next shots show the table rather than an open menu.
     await page.evaluate(() => {
@@ -351,6 +369,20 @@ try {
     })
     await pause(600)
     await hoverRow(1)
+    log(
+      'bulk fields',
+      JSON.stringify(
+        await page.evaluate(() => {
+          const bar = document.querySelector('.page-db__bulk')
+          const input = bar?.querySelector('.page-db__input')
+          const r = input?.getBoundingClientRect()
+          return {
+            bar: bar ? Math.round(bar.getBoundingClientRect().height) : null,
+            value: r ? { x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height) } : null,
+          }
+        }),
+      ),
+    )
     await shot('view-table-select-all')
     await page.evaluate(() => {
       document.querySelector('.page-db__select-all')?.click()

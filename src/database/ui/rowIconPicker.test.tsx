@@ -36,23 +36,23 @@ describe('a row icon from the table', () => {
     expect(button).not.toBeNull()
     expect(button?.getAttribute('aria-label')).toContain('Actions for')
     act(() => button?.click())
-    const picker = el.querySelector('.page-db__icon-picker')
+    const picker = document.querySelector('.page-db__icon-picker')
     expect(picker).not.toBeNull()
-    const emoji = el.querySelector<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')
+    const emoji = document.querySelector<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')
     expect(emoji).not.toBeNull()
     const chosen = emoji?.textContent ?? ''
     expect(chosen.length).toBeGreaterThan(0)
     act(() => emoji?.click())
     await settle()
     // The picker closes on a pick; whether the write landed is covered by the engine's own row-icon tests.
-    expect(el.querySelector('.page-db__icon-picker')).toBeNull()
+    expect(document.querySelector('.page-db__icon-picker')).toBeNull()
     unmount()
   })
 
   it('offers emoji first and named glyphs as well', async () => {
     const { el, unmount } = await mountTable()
     act(() => el.querySelector<HTMLButtonElement>('.page-db__row-menu-btn')?.click())
-    const grids = el.querySelectorAll('.page-db__icon-picker .page-db__icon-grid')
+    const grids = document.querySelectorAll('.page-db__icon-picker .page-db__icon-grid')
     expect(grids.length).toBe(2)
     const emoji = [...(grids[0]?.querySelectorAll('button') ?? [])].map((b) => b.textContent ?? '')
     expect(emoji.some((text) => /\p{Emoji}/u.test(text))).toBe(true)
