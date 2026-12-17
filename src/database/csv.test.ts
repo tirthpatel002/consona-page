@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { exportCsv, importCsv, parseCsv } from './csv'
 import type { StoredRow } from './types'
+import { makeProperty, newDatabaseSchema } from './schema'
 
 describe('csv', () => {
   it('parses quotes, embedded newlines and CRLF', () => {
@@ -35,5 +36,21 @@ describe('csv', () => {
   it('dedupes and fills blank headers', () => {
     const { schema } = importCsv('a,a,\n1,2,3')
     expect(schema.properties.map((p) => p.name)).toEqual(['a', 'a 2', 'Column 3'])
+  })
+
+  it('writes relation and person values as names, whichever shape the row stores', () => {
+    const schema = newDatabaseSchema('T')
+    const title = schema.properties[0]
+    const relation = makeProperty('Hires', 'relation', { targetDatabaseId: 'db_people', reverseId: null, limitOne: false })
+    const person = makeProperty('People', 'person', { people: [] })
+    const withProps = { ...schema, properties: [title, relation, person] }
+    const rows: StoredRow[] = [
+      { id: 'r1', values: { [title.id]: 'One', [relation.id]: 'Nadia Rahman, Ivy Chen', [person.id]: [{ id: 'pp_1', name: 'Sara Okonjo' }] } },
+      { id: 'r2', values: { [title.id]: 'Two', [relation.id]: ['Marcus Bell'], [person.id]: [] } },
+    ] as unknown as StoredRow[]
+    const lines = exportCsv(withProps, rows).trim().split('\r\n')
+    expect(lines[0]).toBe('Name,Hires,People')
+    expect(lines[1]).toBe('One,"Nadia Rahman, Ivy Chen",Sara Okonjo')
+    expect(lines[2]).toBe('Two,Marcus Bell,')
   })
 })
