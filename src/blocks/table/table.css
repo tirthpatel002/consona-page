@@ -246,7 +246,7 @@
 }
 .page-block-menu__popup {
   position: fixed;
-  z-index: 40;
+  z-index: var(--page-z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--page-radius-step);

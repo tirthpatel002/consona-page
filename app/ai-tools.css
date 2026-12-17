@@ -23,7 +23,7 @@
 .ai-dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: var(--page-z-modal);
   display: grid;
   place-items: center;
   padding: 16px;

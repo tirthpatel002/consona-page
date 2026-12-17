@@ -112,7 +112,7 @@
 .tiptap .page-media__link {
   position: absolute;
   bottom: 8px;
-  z-index: 2;
+  z-index: var(--page-z-sticky);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -305,7 +305,7 @@
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px);
-  z-index: 5;
+  z-index: var(--page-z-lift);
   display: flex;
   flex-direction: column;
   min-width: 9rem;
@@ -349,7 +349,7 @@
   left: 0.55rem;
   right: 0.55rem;
   bottom: 0.55rem;
-  z-index: 2;
+  z-index: var(--page-z-sticky);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -494,7 +494,7 @@
 }
 .page-media-ghost {
   position: fixed;
-  z-index: 30;
+  z-index: var(--page-z-toolbar);
   border: 2px solid var(--page-fg);
   border-radius: var(--page-radius);
   background: color-mix(in oklab, var(--page-fg) 8%, transparent);
@@ -655,7 +655,7 @@
 .page-media-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--page-z-modal);
   display: grid;
   place-items: center;
 }
@@ -694,7 +694,7 @@
   position: absolute;
   top: 0.4rem;
   right: 0.4rem;
-  z-index: 1;
+  z-index: var(--page-z-base);
   display: grid;
   place-items: center;
   width: 2.2rem;

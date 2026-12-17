@@ -3,6 +3,19 @@
  * block plugins read these; override any of them on :root (or a wrapper) to re-theme the page.
  */
 :root {
+  /*
+   * One ladder for everything that floats above the page. A panel that picks its own number competes with
+   * siblings it can never escape; these are the only layers, in order.
+   */
+  --page-z-base: 1; /* a cell or control lifted above its own neighbours */
+  --page-z-sticky: 2; /* frozen columns, the checkbox gutter, a pinned group label */
+  --page-z-lift: 5; /* a control lifted inside its own row */
+  --page-z-toolbar: 30; /* block handle menu, selection toolbar, block toolbar */
+  --page-z-popover: 40; /* every menu, picker and panel */
+  --page-z-slash: 50; /* the slash menu, which opens over a toolbar */
+  --page-z-toast: 45; /* a toast, above every panel but under a dialog */
+  --page-z-modal: 70; /* dialogs and the error stack, above every panel */
+
   --page-font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --page-font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --page-radius: 0.625rem;

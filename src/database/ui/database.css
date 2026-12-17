@@ -379,7 +379,7 @@
 .page-db__th.is-frozen,
 .page-db__td.is-frozen {
   position: sticky;
-  z-index: 1;
+  z-index: var(--page-z-base);
   /* Opaque, or the columns scrolling underneath show through the frozen cell. */
   background: var(--page-bg);
 }
@@ -393,7 +393,7 @@
   background: var(--page-bg);
   position: sticky;
   left: 0;
-  z-index: 2;
+  z-index: var(--page-z-sticky);
 }
 .page-db__end {
   width: 28px;
@@ -827,7 +827,7 @@
   right: 0;
   bottom: 0;
   width: min(32rem, 92vw);
-  z-index: 40;
+  z-index: var(--page-z-popover);
   border-width: 0 0 0 var(--page-border-width);
 }
 .page-db__peek--center {
@@ -841,7 +841,7 @@
 .page-db__scrim {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--page-z-popover);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1334,7 +1334,7 @@
 .page-db__tl-today-edge {
   position: absolute;
   top: 2.6rem;
-  z-index: 2;
+  z-index: var(--page-z-sticky);
   padding: 0 0.25rem;
   border-radius: 3px;
   background: var(--page-fg);
@@ -1374,7 +1374,7 @@
   width: 1px;
   background: var(--page-fg);
   opacity: 0.55;
-  z-index: 1;
+  z-index: var(--page-z-base);
 }
 .page-db__tl-row {
   position: relative;
@@ -1816,7 +1816,7 @@
 .page-db__template-menu-list {
   position: absolute;
   right: 0;
-  z-index: 5;
+  z-index: var(--page-z-lift);
   list-style: none;
   margin: 2px 0 0;
   padding: 0.25rem;
@@ -2413,7 +2413,7 @@
 .page-db__chart-tip {
   position: absolute;
   pointer-events: none;
-  z-index: 5;
+  z-index: var(--page-z-lift);
   background: #2b2a27;
   color: #fff;
   font-size: 12px;
@@ -2981,7 +2981,7 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 40;
+  z-index: var(--page-z-popover);
   z-index: 6;
   padding: 6px;
   border: var(--page-border-width) solid var(--page-border);
