@@ -96,6 +96,9 @@ export function TimelineView(props: ViewBodyProps) {
   const bands = monthBands(from, to)
   // Where each name goes: inside its bar, beside it, or nowhere when it would collide or run off the grid.
   const labelPlan = planLabels(bars, name, from, px, width, phone)
+  // A name drawn beside its bar ends before the next month divider: running across two dividers reads as text
+  // painted over the grid. The whole name stays in the label's title.
+  const bandEdges = bands.map((b) => b.at * px)
   // The row column sizes to the longest name it has to hold.
   const longestName = bars.reduce((n, b) => Math.max(n, name(b.id).length), 0)
   const namesWidth = `${String(Math.min(26, Math.max(8, longestName * 0.62 + 1.6)))}rem`
@@ -370,7 +373,14 @@ export function TimelineView(props: ViewBodyProps) {
                   {plan.where === 'right' || plan.where === 'left' ? (
                     <span
                       className={`page-db__tl-label page-db__tl-label--out${plan.where === 'left' ? ' is-left' : ''}`}
-                      style={{ left: plan.left }}
+                      style={{
+                        left: plan.left,
+                        maxWidth: Math.max(
+                          40,
+                          (bandEdges.find((e) => e > plan.left + 2) ?? width) - plan.left - 6,
+                        ),
+                      }}
+                      title={name(b.id)}
                     >
                       {name(b.id)}
                     </span>

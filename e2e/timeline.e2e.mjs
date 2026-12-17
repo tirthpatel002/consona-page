@@ -64,6 +64,37 @@ try {
   console.log(`after scrolling ${after.scrolled}px the names sit at ${after.namesLeft}`)
   assert.equal(after.namesLeft, m.namesLeft, 'the name column moved with the axis')
   assert.ok(after.scrolled > 0, 'the timeline did not scroll at all')
+
+  // A name drawn beside its bar stops at the next month divider. It used to run straight across the grid, over
+  // the column rules, so a milestone at the start of a month painted its name into the next month.
+  await page.setViewport({ width: 1280, height: 900 })
+  await wait(900)
+  const out = await page.evaluate(() => {
+    const canvas = document.querySelector('.page-db__tl-canvas')
+    const cbox = canvas?.getBoundingClientRect()
+    const left = cbox?.left ?? 0
+    const edges = [...document.querySelectorAll('.page-db__tl-canvas [class*="band"]')].map(
+      (b) => b.getBoundingClientRect().left - left,
+    )
+    return [...document.querySelectorAll('.page-db__tl-label--out')].map((l) => {
+      const box = l.getBoundingClientRect()
+      const l0 = box.left - left
+      const l1 = box.right - left
+      return {
+        text: (l.textContent || '').trim(),
+        title: l.getAttribute('title') ?? '',
+        crossed: edges.filter((e) => e > l0 + 1 && e < l1 - 1).length,
+        cut: l.scrollWidth > l.clientWidth + 1,
+      }
+    })
+  })
+  console.log(out.map((l) => `${l.text} crosses ${l.crossed} dividers${l.cut ? ' (truncated)' : ''}`).join(', '))
+  assert.ok(out.length > 0, 'no names drawn beside a bar at desktop width')
+  for (const l of out) {
+    assert.equal(l.crossed, 0, `the name beside a bar runs across a month divider: ${l.text}`)
+    assert.ok(l.title.length > 0, `a name beside a bar has no full title: ${l.text}`)
+    assert.equal(l.title, l.text, `a name beside a bar does not carry its whole text in its title: ${l.text}`)
+  }
 } catch (e) {
   failed = true
   console.error(e)

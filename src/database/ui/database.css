@@ -1818,7 +1818,7 @@
   transform: translateY(-50%);
   flex: none;
   width: max-content;
-  max-width: none;
+  /* The clamp to the next divider comes from the element's own max-width: a name never paints across the grid. */
   padding: 0;
   pointer-events: none;
 }
@@ -3750,8 +3750,16 @@
   .page-db__toolbar .page-db__tool-text {
     display: none;
   }
+  /* The search is the one control that gives ground: with a fixed width the row came out wider than the page
+     and the New button painted 9px past the block edge, so the whole page scrolled sideways at 768. */
+  .page-db__toolbar .page-db__search-wrap {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .page-db__toolbar .page-db__search {
     width: 6rem;
+    max-width: 100%;
+    min-width: 0;
   }
 }
 @media (max-width: 620px) {
