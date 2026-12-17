@@ -141,6 +141,6 @@
   display: none;
 }
 .page-embed__error {
-  color: #d44c47;
+  color: var(--page-danger);
   font-size: 12px;
 }

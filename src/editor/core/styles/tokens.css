@@ -47,6 +47,12 @@
   --page-focus-ring: color-mix(in oklab, var(--page-selection) 14%, transparent);
 
   --page-density-factor: 1;
+  /* The page column: one measure and one padding, so the title and the body share a left edge by construction. */
+  --page-column-width: 896px;
+  --page-column-pad-x: 48px;
+  /* Gutter: 18px buttons sitting 32px clear of the text column. */
+  --page-gutter-button: 18px;
+  --page-gutter-gap: 32px;
   --page-border-width: 1px;
 
   --page-bg: oklch(99.75% 0.0016 66.2);

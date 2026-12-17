@@ -232,15 +232,15 @@
   height: 15px;
   margin: 0;
   flex: none;
-  border: 1.5px solid rgba(55, 53, 47, 0.35);
+  border: 1.5px solid var(--page-checkbox-border);
   border-radius: 4px;
-  background: #fff;
+  background: var(--page-checkbox-bg);
   cursor: pointer;
   position: relative;
 }
 .ai-check input[type='checkbox']:checked {
-  background: #2383e2;
-  border-color: #2383e2;
+  background: var(--page-checkbox-on);
+  border-color: var(--page-checkbox-on);
 }
 .ai-check input[type='checkbox']:checked::after {
   content: '';
@@ -249,11 +249,11 @@
   top: 1px;
   width: 4px;
   height: 8px;
-  border: solid #fff;
+  border: solid var(--page-checkbox-tick);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
 .ai-check input[type='checkbox']:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(35, 131, 226, 0.4);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--page-checkbox-on) 40%, transparent);
 }

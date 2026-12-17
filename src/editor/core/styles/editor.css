@@ -134,10 +134,10 @@
   grid-template-columns: minmax(0, 1fr) 420px;
 }
 .page-document {
-  max-width: 860px;
+  max-width: var(--page-column-width);
   width: 100%;
   margin: 0 auto;
-  padding: 40px 56px 120px;
+  padding: 40px var(--page-column-pad-x) 120px;
   box-sizing: border-box;
 }
 .page-panel {
@@ -294,18 +294,19 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 24px;
+  height: var(--page-gutter-button);
   /* Horizontal position comes from the anchor as a custom property, so a narrow-width rule can move the whole
      gutter into a reserved column without an !important fighting the inline style. */
   left: var(--page-gutter-x);
-  transform: translate(calc(-100% - 6px), -50%);
+  /* One rule, not two matching numbers: the gutter hangs off the same text edge the title and body share. */
+  transform: translate(calc(-100% - var(--page-gutter-gap)), -50%);
 }
 .page-gutter button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 24px;
+  width: var(--page-gutter-button);
+  height: var(--page-gutter-button);
   padding: 0;
   border: 0;
   border-radius: var(--page-r-2);
@@ -380,7 +381,7 @@
   background: Canvas;
   color: CanvasText;
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--page-shadow);
   border: 1px solid color-mix(in oklab, currentColor 12%, transparent);
 }
 .page-handle-menu__section + .page-handle-menu__section {
@@ -465,14 +466,14 @@
   color: var(--page-danger);
 }
 .page-handle-menu button.is-danger {
-  color: #dc2626;
+  color: var(--page-danger);
 }
 
 .page-block-problem {
   padding: 12px 14px;
-  border: 1px dashed #ef4444;
+  border: 1px dashed var(--page-danger);
   border-radius: var(--page-r-1);
-  color: #b91c1c;
+  color: var(--page-danger);
   font-size: 13px;
 }
 .page-block-problem ul {
@@ -492,7 +493,7 @@
   background: Canvas;
   color: CanvasText;
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--page-shadow);
   border: 1px solid color-mix(in oklab, currentColor 12%, transparent);
 }
 .page-slash-menu__group {
