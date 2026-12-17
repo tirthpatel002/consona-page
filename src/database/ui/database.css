@@ -407,8 +407,7 @@
 /* Cell content never widens its column past the width the view gave it: a long file name or address used to
    stretch the column (130 asked, 299 drawn), which pushed the last column past the block edge. */
 .page-db__td > a,
-.page-db__td .page-db__file-slot,
-.page-db__td .page-db__chips {
+.page-db__td .page-db__file-slot {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -636,6 +635,9 @@
   flex-wrap: wrap;
   gap: 4px 6px;
   align-items: center;
+  /* A cell narrows its chips rather than pushing the column wider. */
+  min-width: 0;
+  max-width: 100%;
 }
 /* Adding a related page is a chip-sized square at the end of the last chip's line, there on hover. */
 .page-db__sel.page-db__sel--chip {
@@ -888,6 +890,19 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   min-width: 0;
+}
+/* Phone: the title and two properties are what fits across 358px. The rest stay in the row's own panel
+   rather than running off the block edge. */
+@media (max-width: 600px) {
+  /* The title and the owner are what a phone row can carry. The title keeps the wider share, and the two
+     columns keep a gap so a name does not run into the title. */
+  .page-db__list-row {
+    grid-template-columns: auto minmax(9rem, 1.8fr) minmax(5.5rem, 1fr) auto auto;
+    column-gap: 0.5rem;
+  }
+  .page-db__list-prop:nth-of-type(n + 2) {
+    display: none;
+  }
 }
 /* One line per cell: a second row of chips made the row twice as tall as its neighbours. */
 .page-db__list-prop > * {

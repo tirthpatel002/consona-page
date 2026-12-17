@@ -9,14 +9,15 @@ const data = JSON.parse(readFileSync(new URL('./data.json', import.meta.url), 'u
   databaseSchema: { views: { id: string; name: string; layout: string; filter: unknown; columns: { property: string; width: number }[] }[] }
 }
 
-/** The block's inner width at the frame the page is reviewed at, less the row-menu column. */
-const FIT = 1140 - 32
+/** The block's inner width at the frame the page is reviewed at (sidebar open, 1280 wide), less the row-menu column. */
+const FIT = 748 - 32
 
 describe('example views fit the block', () => {
   for (const view of data.databaseSchema.views) {
-    if (view.layout !== 'table' || view.columns.length === 0) continue
+    const shown = view.columns.filter((c) => c.visible !== false)
+    if (view.layout !== 'table' || shown.length === 0) continue
     it(`${view.name} columns fit`, () => {
-      const total = view.columns.reduce((sum, c) => sum + c.width, 0)
+      const total = shown.reduce((sum, c) => sum + c.width, 0)
       expect(total).toBeLessThanOrEqual(FIT)
     })
   }

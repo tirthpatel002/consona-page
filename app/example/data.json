@@ -408,12 +408,12 @@
           {
             "property": "stage",
             "visible": true,
-            "width": 100
+            "width": 90
           },
           {
             "property": "tags",
             "visible": true,
-            "width": 150
+            "width": 130
           },
           {
             "property": "approved",
@@ -428,7 +428,7 @@
           {
             "property": "hours",
             "visible": true,
-            "width": 80
+            "width": 70
           },
           {
             "property": "spec",
