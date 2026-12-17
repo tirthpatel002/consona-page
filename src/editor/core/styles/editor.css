@@ -479,6 +479,20 @@
 }
 
 /* Shared UI primitives: bubble toolbar, popover, menu, colour picker */
+.page-block-toolbar {
+  position: fixed;
+  z-index: var(--page-z-toolbar);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--page-overlay);
+  color: var(--page-overlay-fg);
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-radius);
+  box-shadow: 0 4px 16px oklch(0.25 0.01 260 / 0.14);
+  font-family: var(--page-font-sans);
+}
 .page-bubble {
   position: fixed;
   z-index: var(--page-z-toolbar);
@@ -682,6 +696,16 @@ body.page-is-dragging {
 }
 body.page-is-dragging .page-gutter .page-gutter__handle {
   cursor: grabbing;
+}
+
+/*
+ * Phone: the page's side padding is narrower than the gutter, so sitting entirely left of the block put the
+ * controls off the screen (the grip was unclickable at 390). Inside the block's left edge they stay reachable.
+ */
+@media (max-width: 600px) {
+  .page-gutter {
+    transform: translate(calc(-100% + 44px), -50%);
+  }
 }
 
 /* Touch: the grip must receive pointermove instead of scrolling the page, and be easy to hit. */
