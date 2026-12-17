@@ -62,8 +62,11 @@ try {
         const content = block?.querySelectorAll(
           '.page-db__row, .page-db__card, .page-db__cal-day, .page-db__list-row, .page-db__tl-name, .page-db__chart, .page-db__map, .page-db__form, .page-db__dash',
         ).length
+        const newBtn = block?.querySelector('.page-db__new')
+        const newRight = newBtn ? Math.round(newBtn.getBoundingClientRect().right) : 0
         return {
           blockRight,
+          newRight,
           pageScroll: document.documentElement.scrollWidth,
           viewport: window.innerWidth,
           spills: spills.slice(0, 3),
@@ -72,12 +75,19 @@ try {
           content,
         }
       })
-      const ok = m.pageScroll <= m.viewport + 1 && m.spillCount === 0 && !m.alert && m.content > 0
+      // A control flush to the viewport edge reads as cut off, and is the same class of defect as the page
+      // scrolling sideways: everything in the block keeps a margin from the right edge at every width.
+      const inset = m.viewport - m.blockRight
+      const newInset = m.newRight ? m.viewport - m.newRight : 99
+      const ok =
+        m.pageScroll <= m.viewport + 1 && m.spillCount === 0 && !m.alert && m.content > 0 && inset >= 8 && newInset >= 8
       if (!ok) failed = true
       rows.push({
         view,
         width,
-        verdict: ok ? 'ok' : `FAIL page ${m.pageScroll}/${m.viewport} spills ${m.spillCount} alert ${m.alert} content ${m.content}`,
+        verdict: ok
+          ? 'ok'
+          : `FAIL page ${m.pageScroll}/${m.viewport} spills ${m.spillCount} alert ${m.alert} content ${m.content} inset ${inset} new ${newInset}`,
         sample: m.spills[0] ?? '',
       })
     }
