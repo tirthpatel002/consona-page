@@ -72,13 +72,29 @@ const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null 
 }
 
 /** Read-only rendering of a cell, used by lists, peeks and locked views. */
+/**
+ * The face beside a name. The box is a fixed size whether a face or a letter sits in it, so a missing or broken
+ * image never changes the row's height and never leaves a broken-image icon: the letter takes over instead.
+ */
+export function PersonAvatar({ person }: { readonly person: PersonValue }) {
+  const [broken, setBroken] = useState(false)
+  const url = person.avatarUrl?.trim() ?? ''
+  return (
+    <span className="page-db__avatar" aria-hidden="true">
+      {url && !broken ? (
+        <img className="page-db__avatar-img" src={url} alt="" loading="lazy" onError={() => setBroken(true)} />
+      ) : (
+        person.name.trim().slice(0, 1).toUpperCase()
+      )}
+    </span>
+  )
+}
+
 /** A person reads as a face and a name, the same shape the reference product uses. */
 export function PersonChip({ person }: { readonly person: PersonValue }) {
   return (
     <span className="page-db__chip page-db__chip--default page-db__person">
-      <span className="page-db__avatar" aria-hidden="true">
-        {person.name.trim().slice(0, 1).toUpperCase()}
-      </span>
+      <PersonAvatar person={person} />
       <span className="page-db__chip-text">{person.name}</span>
     </span>
   )
@@ -95,6 +111,9 @@ export const OneLineChips = createContext(false)
 export function ChipLine({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   const clamp = useContext(OneLineChips)
   const items = Children.toArray(children)
+  // One chip is a value, not a list: a "+1" in its place would hide the only person the cell has, so it stays
+  // and shrinks with an ellipsis instead.
+  const single = items.length === 1
   const probe = useRef<HTMLSpanElement>(null)
   const [shown, setShown] = useState(items.length)
   useLayoutEffect(() => {
@@ -106,13 +125,14 @@ export function ChipLine({ children, className }: { readonly children: ReactNode
     const line = kids[0].offsetTop
     const fits = kids.filter((k) => k.offsetTop === line).length
     // One slot goes to the "+N" chip, so the last chip that fits makes room for it.
-    const next = fits >= kids.length ? kids.length : Math.max(0, fits - 1)
+    const next = fits >= kids.length ? kids.length : single ? 1 : Math.max(0, fits - 1)
     setShown((prev) => (prev === next ? prev : next))
-  }, [clamp, items.length])
-  if (!clamp) return <span className={className ? `page-db__chips ${className}` : 'page-db__chips'}>{children}</span>
+  }, [clamp, items.length, single])
+  const wrap = (extra: string) => ['page-db__chips', extra, className].filter(Boolean).join(' ')
+  if (!clamp) return <span className={wrap(single ? 'page-db__chips--single' : '')}>{children}</span>
   const hidden = items.length - shown
   return (
-    <span className={className ? `page-db__chips ${className}` : 'page-db__chips'}>
+    <span className={wrap(single ? 'page-db__chips--single' : '')}>
       {items.slice(0, shown)}
       {hidden > 0 ? (
         <span className="page-db__chip page-db__chip--default page-db__chip-more" title={`${String(hidden)} more`}>
@@ -258,9 +278,7 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption, 
       <ChipLine>
         {picked.map((person) => (
           <span key={person.id} className="page-db__chip page-db__chip--default page-db__person">
-            <span className="page-db__avatar" aria-hidden="true">
-              {person.name.trim().slice(0, 1).toUpperCase()}
-            </span>
+            <PersonAvatar person={person} />
             <span className="page-db__chip-text">{person.name}</span>
             {disabled ? null : (
               <button

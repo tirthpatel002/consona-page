@@ -12,8 +12,43 @@
    {
     "id": "owner",
     "name": "Owner",
-    "type": "text",
-    "config": {}
+    "type": "person",
+    "config": {
+     "people": [
+      {
+       "id": "pp_sara",
+       "name": "Sara Okonjo"
+      },
+      {
+       "id": "pp_nadia",
+       "name": "Nadia Rahman"
+      },
+      {
+       "id": "pp_marcus",
+       "name": "Marcus Bell"
+      },
+      {
+       "id": "pp_tom_okafor",
+       "name": "Tom Okafor",
+       "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+      },
+      {
+       "id": "pp_priya_raman",
+       "name": "Priya Raman",
+       "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+      },
+      {
+       "id": "pp_ana_duarte",
+       "name": "Ana Duarte",
+       "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+      },
+      {
+       "id": "pp_sam_whitfield",
+       "name": "Sam Whitfield",
+       "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+      }
+     ]
+    }
    },
    {
     "id": "stage",
@@ -943,7 +978,13 @@
    "icon": "🚀",
    "values": {
     "title": "Warehouse cutover",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_blocked",
     "tags": [
@@ -1000,7 +1041,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Reconciliation job",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_doing",
     "tags": [
@@ -1051,7 +1098,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Search rebuild: indexing",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_doing",
     "tags": [
@@ -1093,7 +1146,13 @@
    "icon": "⚡",
    "values": {
     "title": "Search rebuild: ranking",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [
@@ -1133,7 +1192,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Mobile release train 4.2",
-    "owner": "Sam Whitfield",
+    "owner": [
+     {
+      "id": "pp_sam_whitfield",
+      "name": "Sam Whitfield",
+      "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+     }
+    ],
     "stage": "st_launch",
     "status": "s_doing",
     "tags": [
@@ -1175,7 +1240,13 @@
    "icon": "📌",
    "values": {
     "title": "Mobile release train 4.3",
-    "owner": "Sam Whitfield",
+    "owner": [
+     {
+      "id": "pp_sam_whitfield",
+      "name": "Sam Whitfield",
+      "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [
@@ -1215,7 +1286,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Billing migration",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_discovery",
     "status": "s_todo",
     "tags": [
@@ -1256,7 +1333,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Dashboard freeze notice",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_launch",
     "status": "s_done",
     "tags": [],
@@ -1294,7 +1377,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Vendor window request",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_blocked",
     "tags": [
@@ -1335,7 +1424,13 @@
    "icon": "🔥",
    "values": {
     "title": "Cutover runbook",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_doing",
     "tags": [
@@ -1376,7 +1471,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "On-call rota for cutover",
-    "owner": "Sam Whitfield",
+    "owner": [
+     {
+      "id": "pp_sam_whitfield",
+      "name": "Sam Whitfield",
+      "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_doing",
     "tags": [],
@@ -1415,7 +1516,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Re-plan memo",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [],
@@ -1454,7 +1561,13 @@
    "icon": "🚀",
    "values": {
     "title": "Dependency list for finance",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_launch",
     "status": "s_done",
     "tags": [
@@ -1494,7 +1607,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Relevance review pack",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [
@@ -1535,7 +1654,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Old ranker flag cleanup",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_discovery",
     "status": "s_todo",
     "tags": [
@@ -1576,7 +1701,13 @@
    "icon": "⚡",
    "values": {
     "title": "Warehouse cost review",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_discovery",
     "status": "s_todo",
     "tags": [
@@ -1618,7 +1749,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Ledger parallel writes",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_blocked",
     "tags": [
@@ -1660,7 +1797,13 @@
    "icon": "📌",
    "values": {
     "title": "Mobile crash triage",
-    "owner": "Sam Whitfield",
+    "owner": [
+     {
+      "id": "pp_sam_whitfield",
+      "name": "Sam Whitfield",
+      "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+     }
+    ],
     "stage": "st_launch",
     "status": "s_doing",
     "tags": [
@@ -1700,7 +1843,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Accessibility pass",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [],
@@ -1738,7 +1887,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Vendor escalation",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_blocked",
     "tags": [
@@ -1780,7 +1935,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Cutover dry run",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_todo",
     "tags": [
@@ -1822,7 +1983,13 @@
    "icon": "🔥",
    "values": {
     "title": "Support macro update",
-    "owner": "Sam Whitfield",
+    "owner": [
+     {
+      "id": "pp_sam_whitfield",
+      "name": "Sam Whitfield",
+      "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+     }
+    ],
     "stage": "st_discovery",
     "status": "s_todo",
     "tags": [],
@@ -1860,7 +2027,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Finance sign-off",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [
@@ -1901,7 +2074,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Search load test",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_build",
     "status": "s_todo",
     "tags": [
@@ -1943,7 +2122,13 @@
    "icon": "🚀",
    "values": {
     "title": "Dashboard request queue",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_discovery",
     "status": "s_todo",
     "tags": [],
@@ -1982,7 +2167,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Data platform training",
-    "owner": "Tom Okafor",
+    "owner": [
+     {
+      "id": "pp_tom_okafor",
+      "name": "Tom Okafor",
+      "avatarUrl": "https://picsum.photos/seed/pp_tom_okafor/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [
@@ -2022,7 +2213,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Release notes 4.2",
-    "owner": "Sam Whitfield",
+    "owner": [
+     {
+      "id": "pp_sam_whitfield",
+      "name": "Sam Whitfield",
+      "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+     }
+    ],
     "stage": "st_launch",
     "status": "s_done",
     "tags": [
@@ -2063,7 +2260,13 @@
    "icon": "⚡",
    "values": {
     "title": "Q1 checkpoint",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_discovery",
     "status": "s_todo",
     "tags": [],
@@ -2101,7 +2304,13 @@
    "databaseId": "db_q1_programme",
    "values": {
     "title": "Retire old composer",
-    "owner": "Ana Duarte",
+    "owner": [
+     {
+      "id": "pp_ana_duarte",
+      "name": "Ana Duarte",
+      "avatarUrl": "https://picsum.photos/seed/pp_ana_duarte/64/64"
+     }
+    ],
     "stage": "st_launch",
     "status": "s_done",
     "tags": [],
@@ -2141,7 +2350,13 @@
    "icon": "📌",
    "values": {
     "title": "Programme budget review",
-    "owner": "Priya Raman",
+    "owner": [
+     {
+      "id": "pp_priya_raman",
+      "name": "Priya Raman",
+      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+     }
+    ],
     "stage": "st_design",
     "status": "s_todo",
     "tags": [

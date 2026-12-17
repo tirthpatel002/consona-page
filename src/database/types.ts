@@ -52,6 +52,8 @@ export type PropertyType = (typeof PROPERTY_TYPES)[number]
 export interface PersonValue {
   readonly id: string
   readonly name: string
+  /** A face for the avatar. Absent or failing to load, the avatar falls back to the name's first letter. */
+  readonly avatarUrl?: string
 }
 
 /** The one local author this app writes as, the same identity comments use. */

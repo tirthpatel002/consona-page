@@ -60,7 +60,7 @@ try {
         }
         const alert = block?.querySelector('[role="alert"]')
         const content = block?.querySelectorAll(
-          '.page-db__row, .page-db__card, .page-db__cal-day, .page-db__list-row, .page-db__tl-name, .page-db__chart, .page-db__map, .page-db__form, .page-db__dash',
+          '.page-db__row, .page-db__card, .page-db__cal-day, .page-db__list-row, .page-db__tl-name, .page-db__chart, .page-db__map, .page-db__form, .page-db__dash, .page-db__person',
         ).length
         const newBtn = block?.querySelector('.page-db__new')
         const newRight = newBtn ? Math.round(newBtn.getBoundingClientRect().right) : 0
