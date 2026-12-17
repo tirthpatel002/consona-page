@@ -55,9 +55,15 @@ describe('phone database layout', () => {
     expect(css).toContain('width: calc(100vw - 32px - 150px - 2rem) !important')
   })
 
-  it('puts the owner under the title on a phone row', () => {
-    const start = css.indexOf('.page-db__list-prop:first-of-type {')
-    expect(start).toBeGreaterThan(-1)
-    expect(css.slice(start, start + 160)).toContain('grid-area: 2 / 2 / 3 / 3')
+  it('puts every property under the title on a phone row instead of hiding all but the first', () => {
+    // The block sits under the title and wraps, so the row keeps every value the desktop row shows.
+    const phone = css.indexOf('@media (max-width: 600px)')
+    const start = css.indexOf('.page-db__list-props {', phone)
+    expect(start).toBeGreaterThan(phone)
+    const block = css.slice(start, start + 260)
+    expect(block).toContain('grid-area: 2 / 2 / 3 / 3')
+    expect(block).toContain('flex-wrap: wrap')
+    // The rule that dropped the rest of the row's properties is gone.
+    expect(css).not.toContain('.page-db__list-prop:nth-of-type(n + 2)')
   })
 })

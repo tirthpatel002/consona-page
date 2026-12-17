@@ -1,0 +1,67 @@
+// Browser flow for the list row's property set. Run: node e2e/list.e2e.mjs (starts its own dev server).
+//
+// A phone row must carry every property the desktop row carries. Measured on the laid-out page: a property
+// that CSS hides is still in the DOM, so only its box tells the truth.
+import assert from 'node:assert/strict'
+import { launch, startServer } from './helpers.mjs'
+
+const server = await startServer(5833)
+const browser = await launch()
+const page = await browser.newPage()
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+let failed = false
+try {
+  await page.setViewport({ width: 1280, height: 900 })
+  await page.goto(server.url, { waitUntil: 'networkidle2' })
+  await page.waitForSelector('.page-document')
+  await wait(1400)
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('.page-db__tab, [role="tab"]')].find((t) => /after january/i.test(t.textContent || ''))
+    b?.click()
+  })
+  await wait(900)
+
+  const counts = {}
+  for (const width of [1280, 390]) {
+    await page.setViewport({ width, height: width === 390 ? 844 : 900 })
+    await wait(700)
+    const m = await page.evaluate(() => {
+      const row = document.querySelector('.page-db__list-row')
+      const props = [...(row?.querySelectorAll('.page-db__list-prop') ?? [])]
+      const shown = props.filter((p) => {
+        const box = p.getBoundingClientRect()
+        return box.width > 1 && box.height > 1
+      })
+      const values = shown.map((p) => (p.textContent || '').trim())
+      return {
+        inDom: props.length,
+        shown: shown.length,
+        values,
+        rowRight: Math.round(row?.getBoundingClientRect().right ?? 0),
+        blockRight: Math.round(document.querySelector('.page-db__list')?.getBoundingClientRect().right ?? 0),
+      }
+    })
+    counts[width] = m
+    console.log(`${width}: ${m.shown}/${m.inDom} properties shown ${JSON.stringify(m.values)}`)
+  }
+  assert.ok(counts[1280].shown > 0, 'no properties on the desktop row')
+  assert.equal(
+    counts[390].shown,
+    counts[1280].shown,
+    `phone row shows ${counts[390].shown} properties, desktop shows ${counts[1280].shown}`,
+  )
+  assert.deepEqual(counts[390].values, counts[1280].values, 'phone row carries different values from the desktop row')
+  for (const width of [1280, 390]) {
+    assert.ok(
+      counts[width].rowRight <= counts[width].blockRight + 1,
+      `row reaches ${counts[width].rowRight}, past the block ${counts[width].blockRight} at ${width}`,
+    )
+  }
+} catch (e) {
+  failed = true
+  console.error(e)
+} finally {
+  await browser.close()
+  server.stop()
+}
+if (failed) process.exit(1)
