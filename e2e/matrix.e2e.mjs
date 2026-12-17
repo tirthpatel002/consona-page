@@ -18,12 +18,12 @@ try {
   await wait(1600)
 
   const views = await page.evaluate(() =>
-    [...document.querySelectorAll('[role="tab"]')].map((t) => (t.textContent || '').trim()).filter(Boolean),
+    [...document.querySelectorAll('.page-db [role="tab"]')].map((t) => (t.textContent || '').trim()).filter(Boolean),
   )
 
   for (const view of views) {
     const opened = await page.evaluate((want) => {
-      const t = [...document.querySelectorAll('[role="tab"]')].find((x) => (x.textContent || '').trim() === want)
+      const t = [...document.querySelectorAll('.page-db [role="tab"]')].find((x) => (x.textContent || '').trim() === want)
       t?.click()
       return Boolean(t)
     }, view)
