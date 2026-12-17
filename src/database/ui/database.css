@@ -1656,18 +1656,20 @@
 }
 @media (max-width: 480px) {
   .page-db__tl-names {
-    min-width: 6rem;
-    max-width: 55vw;
+    /* Names keep 8rem so the timeline gets the rest of a phone: at 55vw the names took two thirds of the view
+       and left one month on screen. The column sits outside the scrolling canvas, so it stays put. */
+    min-width: 8rem;
+    max-width: 8rem;
   }
   /* Two lines of name beat a name cut at twenty characters. */
   .page-db__tl-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
+    /* One line, cut with an ellipsis: the full name is in the button's title. A two-line clamp made the rows
+       uneven, and a row that grows is a bar that no longer lines up with its name. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 0.75rem;
     line-height: 1.15;
-    padding-top: 0.15rem;
   }
 }
 .page-db__tl-canvas {
