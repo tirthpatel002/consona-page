@@ -133,6 +133,28 @@
   font-size: 0.8125rem;
   color: var(--page-muted-fg);
 }
+/* A crumb over a cover is text on an arbitrary image, so it carries its own scrim: white on rgba(0,0,0,0.72)
+   caps the background at RGB 71 whatever the picture is, which is 7.9:1 against a white cover and 21:1 against a
+   black one. A fixed text colour picked to suit one cover is not an answer. */
+.app-banner.is-open .app-banner__crumbs {
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  border-radius: 6px;
+  padding: 3px 10px;
+  gap: 8px;
+}
+.app-banner.is-open .app-banner__crumb {
+  color: #fff;
+  opacity: 0.92;
+}
+.app-banner.is-open .app-banner__crumb--current {
+  color: #fff;
+  opacity: 1;
+}
+.app-banner.is-open .app-banner__crumb-sep {
+  color: #fff;
+  opacity: 0.72;
+}
 .app-banner__crumb-sep {
   opacity: 0.6;
 }
@@ -156,6 +178,8 @@
   flex-direction: column;
   justify-content: center;
   margin-top: 40px;
+  /* The crumb and the control row are two things, not one crowded block. */
+  row-gap: 14px;
 }
 
 .app-banner.is-editing .app-banner__content {
