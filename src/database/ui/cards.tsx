@@ -35,8 +35,11 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
 export const CARD_FIELDS = 4
 
 /** The properties a card previews: the view's chosen list and order, or every visible property in column order. */
-/** Field types that take the card's whole row: a date is not one more chip in the run. */
-const WHOLE_ROW_KINDS = new Set(['date', 'created_time', 'last_edited_time'])
+/**
+ * Field types that take the card's whole row: a date is not one more chip in the run, and a field whose value is
+ * a run of chips wraps to a second line in a half-width cell, which pushed every field below it out of the card.
+ */
+const WHOLE_ROW_KINDS = new Set(['date', 'created_time', 'last_edited_time', 'multi_select', 'person', 'file', 'relation'])
 
 function cardProperties(props: ViewBodyProps): readonly ViewBodyProps['columns'][number][] {
   const chosen = props.view.options['cardProperties']
@@ -55,12 +58,18 @@ function Card({
   row,
   cover,
   coverProperty,
+  labels,
+  countHidden = true,
 }: {
   readonly props: ViewBodyProps
   readonly row: StoredRow
   readonly cover?: string | null
   /** The property drawn as the card's cover image; it is not repeated as a value. */
   readonly coverProperty?: string
+  /** Overrides the view's own label setting for this card: a gallery card labels its fields unless told not to. */
+  readonly labels?: boolean
+  /** Whether fields past the card's budget are counted in a "+n more". A gallery card holds a fixed set instead. */
+  readonly countHidden?: boolean
 }) {
   const title = props.columns.find((c) => c.property.type === 'title')
   const text = title ? String(row.values[title.property.id] ?? '') : ''
@@ -101,6 +110,10 @@ function Card({
     })
   }
 
+  // A card with a fixed field set holds the same properties at every width: the set is the view's budget, and a
+  // property past it stays out rather than turning into a count that differs by width.
+  const shown = countHidden ? previews : previews.slice(0, fields)
+
   const checked = props.selected.has(row.id)
   const [menuOpen, setMenuOpen] = useState(false)
   const propsRef = useRef<HTMLDivElement | null>(null)
@@ -109,8 +122,9 @@ function Card({
   // The dial counts values, so a two-column card shows the same four values in half the height. A date takes a
   // whole row of its own, so it costs a row rather than half of one: without this the date was the field the
   // card had no row left for, and it fell out as "+1 more".
-  const wholeRow = previews.filter((p) => WHOLE_ROW_KINDS.has(p.kind)).length
-  const rows = Math.max(1, Math.ceil((fields - wholeRow) / fieldColumns) + wholeRow)
+  const wholeRow = shown.filter((p) => WHOLE_ROW_KINDS.has(p.kind)).length
+  const budget = countHidden ? fields : Math.min(fields, shown.length)
+  const rows = Math.max(1, Math.ceil((budget - wholeRow) / fieldColumns) + wholeRow)
 
   // The property area is a fixed grid, not a content flow: one field per row, or two when the card is wide
   // enough. The count comes from the measured card, so every card of the same width in a view agrees.
@@ -130,8 +144,9 @@ function Card({
     }
   }, [])
 
-  // Off unless the view turns them on: a card reads as value first, the way the reference's default does.
-  const showLabels = props.view.options['cardLabels'] === true
+  // A gallery card names each field above its value, the way the reference's gallery does; a board card keeps
+  // reading as value first unless the view turns labels on.
+  const showLabels = labels ?? props.view.options['cardLabels'] === true
   const [clipped, setClipped] = useState<readonly string[]>([])
 
   useLayoutEffect(() => {
@@ -277,15 +292,21 @@ function Card({
             ref={propsRef}
             style={{ '--card-rows': rows, '--card-columns': fieldColumns } as React.CSSProperties}
           >
-            {previews.map((p) => (
-              <span key={p.id} className="page-db__card-field" data-card-prop={p.name} data-kind={p.kind}>
+            {shown.map((p) => (
+              <span
+                key={p.id}
+                className="page-db__card-field"
+                data-card-prop={p.name}
+                data-kind={p.kind}
+                data-wide={WHOLE_ROW_KINDS.has(p.kind) ? '' : undefined}
+              >
                 {showLabels ? <span className="page-db__card-label">{p.name}</span> : null}
                 <span className="page-db__card-value">{p.node}</span>
               </span>
             ))}
           </div>
           {/* Outside the clamped area: the count has to stay visible even though the fields it counts do not. */}
-          {clipped.length ? (
+          {countHidden && clipped.length ? (
             <span className="page-db__card-rest" title={clipped.join(', ')}>{`+${String(clipped.length)} more`}</span>
           ) : null}
         </div>
@@ -394,6 +415,8 @@ export function GalleryView(props: ViewBodyProps) {
           row={r}
           cover={coverOf(props.stored?.get(r.id) ?? r, coverProp)}
           coverProperty={coverProp}
+          labels={view.options['cardLabels'] !== false}
+          countHidden={false}
         />
       ))}
     </div>

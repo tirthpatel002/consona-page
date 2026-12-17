@@ -1398,11 +1398,10 @@
   min-width: 0;
   line-height: var(--card-row);
 }
-.page-db__card-field[data-kind='date'],
-.page-db__card-field[data-kind='created_time'],
-.page-db__card-field[data-kind='last_edited_time'] {
+.page-db__card-field[data-wide] {
   /* A date is not another chip in the run: it takes the whole row, so it never lands between two status chips
-     where it reads as one more tag. Same rule at both widths. */
+     where it reads as one more tag. A field holding a run of chips takes the row too, because half a row wraps
+     its chips onto a second line and pushes the fields below it out of the card. Same rule at both widths. */
   grid-column: 1 / -1;
 }
 .page-db__card-props {

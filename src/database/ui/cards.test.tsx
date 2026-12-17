@@ -55,6 +55,26 @@ async function mountBoard() {
   return { el, engine, store, unmount: () => act(() => root.unmount()) }
 }
 
+async function mountGallery() {
+  const store = createMemoryDatabaseStore()
+  const engine = createDatabaseEngine({ store })
+  await engine.createDatabase({ id: 'd1', title: 'Plan' })
+  await engine.edit('d1', {
+    steps: [
+      { op: 'addProperty', id: 'owner', name: 'Owner', type: 'text' },
+      { op: 'addProperty', id: 'due', name: 'Due', type: 'date' },
+      { op: 'addView', id: 'v_gallery', layout: 'gallery', name: 'Gallery' },
+      { op: 'addRow', id: 'r1', values: { title: 'Billing migration', owner: 'Priya', due: { start: '2027-04-12', end: '2027-04-23' } } },
+    ],
+  })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<DatabaseView databaseId="d1" host={{ store, engine }} initialViewId="v_gallery" />))
+  await settle()
+  return { el, engine, unmount: () => act(() => root.unmount()) }
+}
+
 describe('board and gallery cards', () => {
   it('adds a card from a column with that group value already set', async () => {
     const { store, unmount } = await mountBoard()
@@ -110,6 +130,23 @@ describe('board and gallery cards', () => {
       expect(label).toBe(field.getAttribute('data-card-prop'))
       expect(label.length).toBeGreaterThan(0)
     }
+    unmount()
+  })
+
+  it('names every field on a gallery card by default, and drops the names when the view says so', async () => {
+    const { engine, unmount } = await mountGallery()
+    const names = () =>
+      [...document.querySelectorAll('.page-db__card-label')].map((n) => n.textContent)
+    // The reference's gallery names each field above its value; a gallery card follows it without being asked.
+    expect(names()).toContain('Owner')
+    expect(names()).toContain('Due')
+    await act(async () => {
+      await engine.edit('d1', {
+        steps: [{ op: 'updateView', id: 'v_gallery', changes: { options: { cardLabels: false } } }],
+      })
+    })
+    await settle()
+    expect(names()).toEqual([])
     unmount()
   })
 
