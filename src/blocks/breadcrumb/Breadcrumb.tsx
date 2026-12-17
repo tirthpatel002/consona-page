@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { isSafeUrl } from '../../editor/core'
 import { EditableText } from '../callout/EditableText'
 import { joinLabels, splitLabels, type BreadcrumbItem } from './model'
@@ -43,6 +43,13 @@ function BreadcrumbTrail({
     if (event.target instanceof Element && event.target.closest('a.page-breadcrumb__link')) return
     onEditActivate()
   }
+  /** The breadcrumb is a press target, so it answers Enter and Space as well as a click. */
+  const activateOnKey = (event: KeyboardEvent) => {
+    if (!onEditActivate) return
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    onEditActivate()
+  }
 
   if (items.length === 0) {
     return (
@@ -56,6 +63,9 @@ function BreadcrumbTrail({
           .join(' ')}
         aria-label="Breadcrumb"
         onClick={onEditActivate ? () => onEditActivate() : undefined}
+        role={onEditActivate ? 'button' : undefined}
+        tabIndex={onEditActivate ? 0 : undefined}
+        onKeyDown={activateOnKey}
       >
         Click to add breadcrumb
       </nav>
@@ -69,6 +79,9 @@ function BreadcrumbTrail({
         .join(' ')}
       aria-label="Breadcrumb"
       onClick={onEditActivate ? activateEdit : undefined}
+      role={onEditActivate ? 'button' : undefined}
+      tabIndex={onEditActivate ? 0 : undefined}
+      onKeyDown={activateOnKey}
     >
       <ol>
         {items.map((item, index) => {
