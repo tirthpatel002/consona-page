@@ -31,6 +31,7 @@ export {
   type AppearanceSetting,
   type ResolvedTheme,
 } from './theme/appearance'
+export { PAGE_TITLE_NODE, PageDocument, PageTitle, pageTitlePlugin } from './title'
 export { defineBlock, formatIssues } from './block/defineBlock'
 export { defineContainerBlock, insertContainer } from './block/containerBlock'
 export type {

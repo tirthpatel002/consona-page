@@ -1,7 +1,7 @@
 import type { JsonObject } from '../../src/editor/core/json'
 import type { DatabaseSchema, RowWrite } from '../../src/database'
 import { demoDatabaseHost } from '../databaseHost'
-import { moveLegacyBodiesIntoContainers } from '../../src/editor/core/store/blockMigration'
+import { normalizeDocTitles, moveLegacyBodiesIntoContainers } from '../../src/editor/core/store/blockMigration'
 import { demoDocumentId, demoPages, demoRegistry } from '../demoSession'
 import data from './data.json'
 import { childPageDoc } from './child'
@@ -16,7 +16,7 @@ const HIRING = 'db_hiring'
  * app opens on, so a reader can click through every block and every view without building any of it.
  * A seed version in the marker means a changed example reaches a browser that already has the old one.
  */
-const SEED_VERSION = '18'
+const SEED_VERSION = '19'
 const markerKey = (pageId: string) => `page:example:${pageId}:v${SEED_VERSION}`
 
 const alreadySeeded = (pageId: string): boolean => {
@@ -40,7 +40,10 @@ export async function seedExamplePage(): Promise<void> {
 
   if (await demoRegistry.get(pageId)) await demoRegistry.rename(pageId, EXAMPLE_PAGE_TITLE)
   else await demoRegistry.create({ id: pageId, title: EXAMPLE_PAGE_TITLE })
-  await demoPages.put(pageId, moveLegacyBodiesIntoContainers(examplePageDoc as unknown as JsonObject))
+  await demoPages.put(
+    pageId,
+    normalizeDocTitles(moveLegacyBodiesIntoContainers(examplePageDoc as unknown as JsonObject)),
+  )
 
   // A child page, so the page block on the example has a real page to point at and the tree has depth.
   if (!(await demoRegistry.get(CHILD_PAGE_ID))) {

@@ -208,7 +208,11 @@ describe('IndexedDB schema 2', () => {
     const registry = createPageRegistry({ storage: createIndexedDbRegistryStorage({ name }), pages })
     await registry.create({ title: 'New', id: 'new' })
     expect((await registry.children(null)).map((p) => p.id)).toEqual(['new'])
-    expect((await pages.get('old'))?.doc).toEqual(doc('kept'))
+    // The body survives the upgrade; the current format adds the page's title role above it.
+    expect((await pages.get('old'))?.doc.content).toEqual([
+      { type: 'pageTitle' },
+      { type: 'paragraph', content: [{ type: 'text', text: 'kept' }] },
+    ])
   })
 })
 

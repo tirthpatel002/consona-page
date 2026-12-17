@@ -167,20 +167,37 @@
   margin-top: 0.6em;
 }
 .ProseMirror h1 {
-  font-size: 2.1rem;
+  font-size: var(--page-h1-size);
+  line-height: var(--page-h1-line);
+  letter-spacing: var(--page-h1-tracking);
   font-weight: 700;
-  line-height: 1.2;
   margin-bottom: 0.4em;
 }
 .ProseMirror h2 {
-  font-size: 1.4rem;
-  font-weight: 650;
+  font-size: var(--page-h2-size);
+  line-height: var(--page-h2-line);
+  letter-spacing: var(--page-h2-tracking);
+  font-weight: 600;
   margin-top: 1.4em;
 }
 .ProseMirror h3 {
-  font-size: 1.15rem;
+  font-size: var(--page-h3-size);
+  line-height: var(--page-h3-line);
   font-weight: 600;
   margin-top: 1.2em;
+}
+/* The page's own name. One node carries it (see title/pageTitle.ts), so it is not "the first big block". */
+.ProseMirror > h1[data-page-title],
+.page-title-block {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-line);
+  letter-spacing: var(--page-title-tracking);
+  font-weight: 700;
+  margin: 0 0 0.5em;
+}
+.ProseMirror p {
+  font-size: var(--page-body-size);
+  line-height: var(--page-body-line);
 }
 .ProseMirror ul {
   list-style: disc;

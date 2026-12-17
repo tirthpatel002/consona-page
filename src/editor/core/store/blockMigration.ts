@@ -65,6 +65,41 @@ export function moveLegacyBodiesIntoContainers(doc: JsonObject): JsonObject {
   return migrateNode(doc) as JsonObject
 }
 
+/**
+ * Gives a document the page-title role, and keeps it to one node at the top:
+ * - no title: an empty one goes above the content, and the first block keeps its own type and text, so a
+ *   heading-1 that led the page stays a heading-1 rather than being promoted into the title;
+ * - the title is not first: it moves to the front, with its text;
+ * - more than one: the first keeps the role, the rest become heading-1 blocks with their text intact.
+ * Safe to run twice: a document that already has exactly one leading title is returned unchanged.
+ */
+export function normalizeDocTitles(doc: JsonObject): JsonObject {
+  const content = Array.isArray(doc.content) ? doc.content : null
+  if (!content) return doc
+  const titles: number[] = []
+  content.forEach((node, index) => {
+    if (isJsonObject(node) && node.type === 'pageTitle') titles.push(index)
+  })
+  const leading = isJsonObject(content[0]) && content[0].type === 'pageTitle'
+  if (leading && titles.length === 1) return doc
+  if (titles.length === 0) return { ...doc, content: [{ type: 'pageTitle' }, ...content] }
+  const [first, ...rest] = titles
+  const titleNode = content[first] as JsonObject
+  const next = content.map((node, index) => {
+    if (index === first) return node
+    if (rest.includes(index)) return { ...(node as JsonObject), type: 'heading', attrs: { level: 1 } }
+    return node
+  })
+  const withoutTitle = next.filter((_, index) => index !== first)
+  return { ...doc, content: [titleNode, ...withoutTitle] }
+}
+
+/** True when a document's first block is the page title. */
+export function hasPageTitle(doc: JsonObject): boolean {
+  const content = Array.isArray(doc.content) ? doc.content : null
+  return content !== null && isJsonObject(content[0]) && content[0].type === 'pageTitle'
+}
+
 /** True when the document still holds a legacy body-in-a-prop block anywhere. */
 export function hasLegacyBodyBlocks(doc: JsonObject): boolean {
   let found = false

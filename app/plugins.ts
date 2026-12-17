@@ -1,4 +1,4 @@
-import { containerPlugin, type PagePlugin } from '../src/editor/core'
+import { containerPlugin, pageTitlePlugin, type PagePlugin } from '../src/editor/core'
 import {
   breadcrumbPlugin,
   calloutContainer,
@@ -47,6 +47,8 @@ setExportHost({
 export const pagePlugins: readonly PagePlugin[] = [
   textPlugin(),
   formattingPlugin,
+  // After the text plugin: its Document node is replaced by the one that knows about the title role.
+  pageTitlePlugin,
   listsPlugin,
   columnsPlugin,
   exportPlugin,

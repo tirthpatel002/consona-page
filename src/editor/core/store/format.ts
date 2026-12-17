@@ -1,5 +1,5 @@
 import type { JsonObject } from '../json'
-import { moveLegacyBodiesIntoContainers } from './blockMigration'
+import { normalizeDocTitles, moveLegacyBodiesIntoContainers } from './blockMigration'
 import type { StoredPage } from './types'
 
 /**
@@ -8,9 +8,10 @@ import type { StoredPage } from './types'
  *
  * 0: records written before versions existed (no `format` field, no block ids required).
  * 1: blocks stored as atoms with their body in props.
- * 2: toggle and callout bodies live in real child blocks (container nodes); current.
+ * 2: toggle and callout bodies live in real child blocks (container nodes).
+ * 3: the page title is a document role (`pageTitle` first); current.
  */
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 3
 
 /** Thrown when a stored page was written by a newer version than this code understands. It is never opened or overwritten. */
 export class UnsupportedFormatError extends Error {
@@ -55,6 +56,7 @@ type Migration = (page: StoredPage) => StoredPage
 const MIGRATIONS: readonly Migration[] = [
   (page) => ({ ...page, format: 1 }),
   (page) => ({ ...page, doc: moveLegacyBodiesIntoContainers(page.doc), format: 2 }),
+  (page) => ({ ...page, doc: normalizeDocTitles(page.doc), format: 3 }),
 ]
 
 /** Brings a stored record up to the current format. Throws UnsupportedFormatError for a newer one. */

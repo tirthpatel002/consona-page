@@ -36,7 +36,9 @@ afterEach(() => {
 describe('stored page format', () => {
   it('upgrades a record without a format field and keeps its content and revision', () => {
     const page = migrateStoredPage({ id: 'a', doc: doc('x'), revision: 4, updatedAt: 9 })
-    expect(page).toEqual({ id: 'a', doc: doc('x'), revision: 4, updatedAt: 9, format: FORMAT_VERSION })
+    // The body is untouched; the current format also gives the page its title role, above the first block.
+    expect(page.doc.content).toEqual([{ type: 'pageTitle' }, { type: 'paragraph', content: [{ type: 'text', text: 'x' }] }])
+    expect(page).toMatchObject({ id: 'a', revision: 4, updatedAt: 9, format: FORMAT_VERSION })
   })
 
   it('refuses a newer or invalid format instead of guessing', () => {

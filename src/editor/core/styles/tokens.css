@@ -46,6 +46,24 @@
   --page-focus-fill: color-mix(in oklab, var(--page-selection) 8%, transparent);
   --page-focus-ring: color-mix(in oklab, var(--page-selection) 14%, transparent);
 
+  /*
+   * Type ladder. A page has a name (the title role) and a hierarchy under it: title, h1, h2, h3. Sizes are
+   * absolute px so the ladder is the same at every width, and tracking tightens as the size grows.
+   */
+  --page-title-size: 36px;
+  --page-title-line: 45px;
+  --page-title-tracking: -0.9px;
+  --page-h1-size: 24px;
+  --page-h1-line: 32px;
+  --page-h1-tracking: -0.6px;
+  --page-h2-size: 20px;
+  --page-h2-line: 28px;
+  --page-h2-tracking: -0.5px;
+  --page-h3-size: 18px;
+  --page-h3-line: 28px;
+  --page-body-size: 16px;
+  --page-body-line: 26.4px;
+
   --page-density-factor: 1;
   /* The page column: one measure and one padding, so the title and the body share a left edge by construction. */
   --page-column-width: 896px;

@@ -20,6 +20,8 @@ import { PagesSidebar } from './PagesSidebar'
 import { StorageTools } from './StorageTools'
 import { AppearanceControl } from './AppearanceControl'
 import { startAppearance } from './appearance'
+import { normalizeDocTitles } from '../src/editor/core/store/blockMigration'
+import type { JsonObject } from '../src/editor/core/json'
 import { collectPageReferenceIds } from './pageRefs'
 import { BacklinksSection } from './Backlinks'
 import { AiTools, type AiToolsHandle } from './AiTools'
@@ -261,7 +263,9 @@ function PageLoader({
       </div>
     )
   }
-  return <Page documentId={documentId} title={title} initialContent={load.content} previewVersion={previewVersion} />
+  // Every load goes through the title normalizer: one title, first, and a leading heading stays a heading.
+  const content = normalizeDocTitles(load.content as unknown as JsonObject) as unknown as JSONContent
+  return <Page documentId={documentId} title={title} initialContent={content} previewVersion={previewVersion} />
 }
 
 /** The page list on the left and the open page on the right. Opening another page remounts the editor. */
