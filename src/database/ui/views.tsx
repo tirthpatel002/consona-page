@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, PersonValue, Property, SelectOption, StoredRow, View } from '../types'
-import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
+import { CellDisplay, CellEditor, ChipLine, OneLineChips, RelationCell, type RelationOption } from './cells'
 import { rowIconNode, RowIconMenuItem } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
@@ -428,6 +428,14 @@ export function TableView(props: ViewBodyProps) {
   const shown = columns.filter((c) => c.visible)
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   const calcProps = shown.filter((c) => calculationsFor(c.property.type).length > 1)
+  // The footer is off until the reader opens it, and it opens itself once a column carries a calculation:
+  // an unconfigured Calculate control under every column of every table is noise the reference does not draw.
+  const [calcOpen, setCalcOpen] = useState(false)
+  const hasCalc = calcProps.some((c) => {
+    const fn = view.calculations[c.property.id]
+    return fn !== undefined && fn !== 'none'
+  })
+  const showCalc = calcOpen || hasCalc
   const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
   // Dragging rows sets the manual order, which only means something while the view is not sorted or grouped.
   const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
@@ -594,13 +602,15 @@ export function TableView(props: ViewBodyProps) {
                       {rowIconNode(r.icon)}
                     </span>
                   ) : null}
-                  <CellEditor
-                    property={c.property}
-                    row={r}
-                    onCommit={(v) => {
-                      props.onCell(r.id, c.property, v)
-                    }}
-                  />
+                  <OneLineChips.Provider value>
+                    <CellEditor
+                      property={c.property}
+                      row={r}
+                      onCommit={(v) => {
+                        props.onCell(r.id, c.property, v)
+                      }}
+                    />
+                  </OneLineChips.Provider>
                   {props.nest && !locked ? (
                     <button
                       type="button"
@@ -615,7 +625,9 @@ export function TableView(props: ViewBodyProps) {
                   ) : null}
                 </span>
               ) : (
-                <BodyCell props={props} column={c} row={r} />
+                <OneLineChips.Provider value>
+                  <BodyCell props={props} column={c} row={r} />
+                </OneLineChips.Provider>
               )}
             </td>
           )
@@ -725,6 +737,7 @@ export function TableView(props: ViewBodyProps) {
             </tr>
           </tbody>
         )}
+        {showCalc ? (
         <tfoot>
           <tr className="page-db__calc">
             <td className="page-db__gutter" />
@@ -761,7 +774,13 @@ export function TableView(props: ViewBodyProps) {
             <td className="page-db__fill" aria-hidden="true" />
           </tr>
         </tfoot>
+        ) : null}
       </table>
+      {!showCalc && calcProps.length > 0 ? (
+        <button type="button" className="page-db__calc-open" onClick={() => setCalcOpen(true)}>
+          Calculate
+        </button>
+      ) : null}
       {/* The menu floats over the row instead of holding a cell: at phone width that cell was a data
           column's whole width. */}
       {narrow && hovered && hoveredRow ? (

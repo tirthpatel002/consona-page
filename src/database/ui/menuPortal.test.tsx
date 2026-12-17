@@ -21,6 +21,7 @@ const PROPS = [
   { id: 'pick', name: 'Stage', type: 'select', config: { options: OPTIONS } },
   { id: 'tags', name: 'Tags', type: 'multi_select', config: { options: OPTIONS } },
   { id: 'when', name: 'Target', type: 'date', config: { includeTime: false } },
+  { id: 'who', name: 'People', type: 'person', config: { people: [{ id: 'p1', name: 'Tom Okafor' }, { id: 'p2', name: 'Priya Raman' }] } },
 ] as const
 
 /**
@@ -30,7 +31,7 @@ const PROPS = [
  * the grid contains it, and that it was placed (a rect and a visible box), never left at 0,0 hidden.
  */
 describe('menus render at the document level', () => {
-  const open = async (selector: string) => {
+  const open = async (selector: string, openFooter = false) => {
     const store = createMemoryDatabaseStore()
     const engine = createDatabaseEngine({ store })
     await engine.createDatabase({ id: 'd1', title: 'Plan' })
@@ -43,7 +44,11 @@ describe('menus render at the document level', () => {
           type: property.type,
           config: property.config,
         })),
-        { op: 'addRow', id: 'r1', values: { title: 'Warehouse cutover', pick: 'o1', tags: ['o1'], when: '2027-01-18' } },
+        {
+          op: 'addRow',
+          id: 'r1',
+          values: { title: 'Warehouse cutover', pick: 'o1', tags: ['o1'], when: '2027-01-18', who: ['p1'] },
+        },
       ],
     })
     const el = document.createElement('div')
@@ -52,6 +57,11 @@ describe('menus render at the document level', () => {
     act(() => root.render(<DatabaseView databaseId="d1" host={{ store, engine }} />))
     await settle()
     await settle()
+    if (openFooter) {
+      const reveal = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Calculate')
+      act(() => reveal?.click())
+      await settle()
+    }
     const trigger = document.querySelector<HTMLElement>(selector)
     expect(trigger, `no trigger for ${selector}`).not.toBeNull()
     act(() => trigger?.click())
@@ -94,8 +104,10 @@ describe('menus render at the document level', () => {
     act(() => root.unmount())
   })
 
-  it('a select menu opened in a cell', async () => {
-    const { panel, unmount } = await open('.page-db__sel')
+  it('a select menu opened inside the grid', async () => {
+    // The calculation row is inside the clipped, scrolling grid, so its Select is the case that matters here:
+    // a menu drawn where it opens would be cut off by the table's overflow.
+    const { panel, unmount } = await open('.page-db__td .page-db__sel', true)
     expectAtDocumentLevel(panel)
     unmount()
   })

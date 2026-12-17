@@ -1,5 +1,5 @@
 import { CalendarDays, File as FileGlyph, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo } from 'lucide-react'
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Children, createContext, useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { propertyType } from '../properties'
 import { cellValue } from '../query'
 import { LOCAL_AUTHOR, type DateValue, type FileValue, type PersonValue, type Property, type SelectOption, type StoredRow } from '../types'
@@ -67,6 +67,50 @@ export function PersonChip({ person }: { readonly person: PersonValue }) {
   )
 }
 
+/** Set by a table row: chips share one line there, so a row never grows past its height for a cell's content. */
+export const OneLineChips = createContext(false)
+
+/**
+ * A run of chips. In a table cell it keeps one line: the chips that do not fit are replaced by a "+N" chip, so
+ * the row stays the height of a row and the reader can still see there is more. The full list stays in the cell
+ * editor and in the peek. Outside a table the chips wrap as before, so a card can show every tag.
+ */
+export function ChipLine({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+  const clamp = useContext(OneLineChips)
+  const items = Children.toArray(children)
+  const probe = useRef<HTMLSpanElement>(null)
+  const [shown, setShown] = useState(items.length)
+  useLayoutEffect(() => {
+    if (!clamp) return
+    const el = probe.current
+    if (!el) return
+    const kids = [...el.children] as HTMLElement[]
+    if (kids.length === 0) return
+    const line = kids[0].offsetTop
+    const fits = kids.filter((k) => k.offsetTop === line).length
+    // One slot goes to the "+N" chip, so the last chip that fits makes room for it.
+    const next = fits >= kids.length ? kids.length : Math.max(0, fits - 1)
+    setShown((prev) => (prev === next ? prev : next))
+  }, [clamp, items.length])
+  if (!clamp) return <span className={className ? `page-db__chips ${className}` : 'page-db__chips'}>{children}</span>
+  const hidden = items.length - shown
+  return (
+    <span className={className ? `page-db__chips ${className}` : 'page-db__chips'}>
+      {items.slice(0, shown)}
+      {hidden > 0 ? (
+        <span className="page-db__chip page-db__chip--default page-db__chip-more" title={`${String(hidden)} more`}>
+          +{hidden}
+        </span>
+      ) : null}
+      {/* The full run, laid out off-screen at the cell's own width: what fits is measured here, so the count
+          does not depend on how many chips are drawn. */}
+      <span ref={probe} className="page-db__chip-probe" aria-hidden="true">
+        {items}
+      </span>
+    </span>
+  )
+}
+
 export function CellDisplay({ property, row }: { readonly property: Property; readonly row: StoredRow }) {
   const value = cellValue(property, row)
   switch (property.type) {
@@ -78,12 +122,12 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     case 'multi_select': {
       const ids = (value as readonly string[] | undefined) ?? []
       return (
-        <span className="page-db__chips">
+        <ChipLine>
           {ids.map((id) => {
             const option = property.config.options.find((o) => o.id === id)
             return option ? <Chip key={id} option={option} /> : null
           })}
-        </span>
+        </ChipLine>
       )
     }
     case 'date': {
@@ -100,11 +144,11 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
       const files = (value as readonly FileValue[] | undefined) ?? []
       if (!files.length) return null
       return (
-        <span className="page-db__chips">
+        <ChipLine>
           {files.map((f, i) => (
             <FileChip key={`${f.name}-${String(i)}`} file={f} />
           ))}
-        </span>
+        </ChipLine>
       )
     }
     case 'person':
@@ -117,11 +161,11 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
           : [{ id: 'local-author', name: LOCAL_AUTHOR }]
       if (people.length === 0) return null
       return (
-        <span className="page-db__chips">
+        <ChipLine>
           {people.map((person) => (
             <PersonChip key={person.id} person={person} />
           ))}
-        </span>
+        </ChipLine>
       )
     }
     case 'checkbox':
@@ -193,7 +237,7 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption, 
     const people = property.config.people
     const picked = (value as readonly PersonValue[] | undefined) ?? []
     return (
-      <span className="page-db__chips">
+      <ChipLine>
         {picked.map((person) => (
           <span key={person.id} className="page-db__chip page-db__chip--default page-db__person">
             <span className="page-db__avatar" aria-hidden="true">
@@ -231,7 +275,7 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption, 
               : {})}
           />
         )}
-      </span>
+      </ChipLine>
     )
   }
   if (property.type === 'place')
@@ -489,7 +533,7 @@ function MultiSelectEditor({
 }) {
   const options = optionsOf(property)
   return (
-    <span className="page-db__chips">
+    <ChipLine>
       {value.map((id) => {
         const option = options.find((o) => o.id === id)
         if (!option) return null
@@ -523,7 +567,7 @@ function MultiSelectEditor({
             : {})}
         />
       )}
-    </span>
+    </ChipLine>
   )
 }
 
@@ -626,7 +670,7 @@ function FilesEditor({
 }) {
   const input = useRef<HTMLInputElement | null>(null)
   return (
-    <span className="page-db__chips">
+    <ChipLine>
       {value.map((f, i) => {
         const media = fileKind(f) !== 'file'
         return (
@@ -702,7 +746,7 @@ function FilesEditor({
           />
         </span>
       )}
-    </span>
+    </ChipLine>
   )
 }
 
@@ -730,7 +774,7 @@ export function RelationCell({
   const limitOne = property.type === 'relation' && property.config.limitOne
   const free = options.filter((o) => !ids.includes(o.id))
   return (
-    <span className="page-db__chips page-db__relation">
+    <ChipLine className="page-db__relation">
       {ids.map((id) => (
         <span key={id} className="page-db__chip page-db__chip--default">
           <span className="page-db__chip-text">{titles.get(id) || 'Untitled'}</span>
@@ -766,7 +810,7 @@ export function RelationCell({
           ))}
         </Select>
       )}
-    </span>
+    </ChipLine>
   )
 }
 

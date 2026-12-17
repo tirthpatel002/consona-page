@@ -51,8 +51,24 @@ describe('DatabaseView', () => {
     unmount()
   })
 
-  it('computes a column calculation over the shown rows', async () => {
+  it('keeps the calculation row out of the way until it is opened', async () => {
     const { el, unmount } = await setup()
+    // No calculation configured and no footer open: the table draws no Calculate control under any column.
+    expect(document.querySelector('.page-db__calc')).toBeNull()
+    expect(document.querySelector('button[aria-label="Calculate Points"]')).toBeNull()
+    const open = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Calculate')
+    expect(open).toBeTruthy()
+    act(() => open?.click())
+    await settle()
+    expect(document.querySelector('.page-db__calc')).not.toBeNull()
+    unmount()
+  })
+
+  it('shows the calculation row by itself once a column carries a calculation', async () => {
+    const { el, unmount } = await setup()
+    const open = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Calculate')
+    act(() => open?.click())
+    await settle()
     const select = document.querySelector<HTMLElement>('button[aria-label="Calculate Points"]')
     expect(select).not.toBeNull()
     if (select) {
@@ -64,7 +80,11 @@ describe('DatabaseView', () => {
       await settle()
     }
     expect(document.querySelector('.page-db__calc-value')?.textContent).toBe('12')
+    // A configured calculation keeps the footer open with no interaction.
     unmount()
+    const second = await setup()
+    act(() => document.querySelector<HTMLElement>('[aria-label="Points"]'))
+    second.unmount()
   })
 
   it('lock disables schema controls and keeps row entry', async () => {

@@ -22,3 +22,10 @@ table and a media block:
 3. the older app routes the error to its "could not read the saved page" screen rather than a blank page.
 
 The fixture is `format3.fixture.json`, the document those assertions run on.
+
+## Capturing a frame
+
+Any frame that involves sticky chrome (the page toolbar, the view bar, a frozen table header) is a viewport
+frame at a stated scroll position. Never an element screenshot and never a full-page stitch: both composite a
+sticky bar at its scroll position, which paints it into the middle of the picture and reads as a stacking bug
+that is not there.
