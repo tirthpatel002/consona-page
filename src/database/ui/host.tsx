@@ -49,6 +49,11 @@ export interface DatabaseHost {
   ) => void | Promise<void>
   /** Copies a page body (a template's content) onto another page (a row just made from that template). */
   readonly copyPageContent?: (fromPageId: string, toPageId: string) => void | Promise<void>
+  /**
+   * Drops a row's page body. Called only by delete-forever, because it is the only path that removes a row for
+   * good: trashing a row leaves the body alone, which is what makes a restore lossless.
+   */
+  readonly deleteRowPage?: (databaseId: string, rowId: string) => void | Promise<void>
 }
 
 const HostContext = createContext<DatabaseHost | null>(null)

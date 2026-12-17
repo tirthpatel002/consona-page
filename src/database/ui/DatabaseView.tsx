@@ -765,7 +765,11 @@ function Loaded({
                         !window.confirm('Delete this row for good? Its values and its page are removed, and this cannot be undone.')
                       )
                         return
-                      edit([{ op: 'deleteRowForever', id: row.id }])
+                      void handle.edit([{ op: 'deleteRowForever', id: row.id }]).then((result) => {
+                        // The row is gone from storage; its page goes with it, which is the one place this
+                        // differs from the page registry: a page in the trash keeps its body until it is purged.
+                        if (result.ok) void host.deleteRowPage?.(databaseId, row.id)
+                      })
                     }}
                   >
                     Delete forever
