@@ -81,11 +81,10 @@ export function PersonAvatar({ person }: { readonly person: PersonValue }) {
   const url = person.avatarUrl?.trim() ?? ''
   return (
     <span className="page-db__avatar" aria-hidden="true">
-      {url && !broken ? (
-        <img className="page-db__avatar-img" src={url} alt="" loading="lazy" onError={() => setBroken(true)} />
-      ) : (
-        person.name.trim().slice(0, 1).toUpperCase()
-      )}
+      {/* The letter is always there, under the face: a slow image, a broken one and no image all read the same,
+          and none of them leaves an empty circle. */}
+      <span className="page-db__avatar-initial">{person.name.trim().slice(0, 1).toUpperCase()}</span>
+      {url && !broken ? <img className="page-db__avatar-img" src={url} alt="" onError={() => setBroken(true)} /> : null}
     </span>
   )
 }

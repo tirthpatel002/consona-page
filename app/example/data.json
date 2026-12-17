@@ -46,6 +46,11 @@
        "id": "pp_sam_whitfield",
        "name": "Sam Whitfield",
        "avatarUrl": "https://picsum.photos/seed/pp_sam_whitfield/64/64"
+      },
+      {
+       "id": "pp_alexandria",
+       "name": "Alexandria Montgomery-Fairchild",
+       "avatarUrl": "https://picsum.photos/seed/pp_alexandria/64/64"
       }
      ]
     }
@@ -1288,9 +1293,9 @@
     "title": "Billing migration",
     "owner": [
      {
-      "id": "pp_priya_raman",
-      "name": "Priya Raman",
-      "avatarUrl": "https://picsum.photos/seed/pp_priya_raman/64/64"
+      "id": "pp_alexandria",
+      "name": "Alexandria Montgomery-Fairchild",
+      "avatarUrl": "https://picsum.photos/seed/pp_alexandria/64/64"
      }
     ],
     "stage": "st_discovery",
