@@ -304,12 +304,11 @@
 
 /* table */
 .page-db__scroll {
-  /* The table scrolls inside its own block, both ways, with the header riding along: a scrollbar at the
-     bottom of a table that is taller than the window is a scrollbar nobody can reach. */
+  /* The table scrolls inside its own block, both ways, with the header riding along. No height cap: capping
+     it gave the table a vertical scroll of its own, which cut the last group's header out of the page. */
   overflow: auto;
   border-top: var(--page-border-width) solid var(--page-border);
   max-width: 100%;
-  max-height: 70vh;
 }
 .page-db__table {
   border-collapse: separate;
