@@ -416,6 +416,7 @@
 }
 .page-db__title-cell {
   display: flex;
+  min-width: 0;
   align-items: center;
   /* The icon sits a small gap after the checkbox, not a column's worth of space away from it. */
   gap: 0.375rem;
@@ -3295,14 +3296,37 @@
     min-width: 150px !important;
     max-width: 150px !important;
   }
-  /* The row menu keeps its cell here: a cell reduced to zero width cannot paint the menu, and a menu that
-     silently disappears at phone width is worse than the 32px the cell costs. */
+  /* The menu floats over the row at this width, so the cell it used to hold keeps nothing and costs nothing. */
   .page-db__end {
-    width: 1.75rem;
-    min-width: 1.75rem;
-    padding: 0 2px;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
   }
   .page-db__fill {
     width: 0;
   }
+}
+
+/* A title that does not fit ends in an ellipsis: cut mid-word it reads as broken text, not as a short cell. */
+.page-db__title-cell .page-db__input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* The row menu on a phone: fixed over the row the pointer is on, so no cell is reserved for it. */
+.page-db__row-float {
+  position: fixed;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  background: var(--page-bg);
+  border-radius: var(--page-r-atom);
+}
+.page-db__row-float .page-db__row-menu-btn {
+  opacity: 1;
+  height: 20px;
+  width: 20px;
+  padding: 0;
 }

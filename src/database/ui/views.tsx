@@ -386,6 +386,25 @@ function RowActions({
   )
 }
 
+/** True while the database frame is phone-narrow, the width at which a reserved menu cell is too expensive. */
+function useNarrowFrame(): boolean {
+  // A test runner without matchMedia is a wide frame: the narrow layout is a width the browser reports.
+  const query = () =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 600px)')
+      : null
+  const [narrow, setNarrow] = useState(() => query()?.matches ?? false)
+  useEffect(() => {
+    const media = query()
+    if (!media) return
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
+
 /** The checkbox gutter's width, kept in step with --db-gutter in database.css. */
 const GUTTER_WIDTH = 32
 
@@ -401,6 +420,11 @@ function stickyLeft(columns: readonly ColumnState[], view: View, index: number):
 
 export function TableView(props: ViewBodyProps) {
   const { view, columns, groups, rows, locked, schema, now } = props
+  // At phone width a reserved cell for the row menu costs a data column its whole width, so the menu
+  // floats over the row the pointer is on instead. Wide frames keep the cell, where there is room.
+  const narrow = useNarrowFrame()
+  const [hovered, setHovered] = useState<{ id: string; top: number; right: number } | null>(null)
+  const hoveredRow = hovered ? (rows.find((r) => r.id === hovered.id) ?? null) : null
   const shown = columns.filter((c) => c.visible)
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   const calcProps = shown.filter((c) => calculationsFor(c.property.type).length > 1)
@@ -432,15 +456,65 @@ export function TableView(props: ViewBodyProps) {
       window.removeEventListener('resize', update)
     }
   }, [windowed])
+  const titleColumn = shown.find((col) => col.property.type === 'title') ?? shown[0]
+  /** The row's menu in one place: the trailing cell on a wide frame, floating over the row on a phone. */
+  const rowMenu = (row: StoredRow) => (
+    <RowActions
+      label={String(row.values[titleColumn?.property.id ?? ''] ?? '') || 'Untitled'}
+      icon={row.icon}
+      locked={locked}
+      onOpen={() => {
+        props.onOpen(row.id)
+      }}
+      onIcon={
+        props.onEdit
+          ? (icon) => {
+              props.onEdit?.([{ op: 'setRowIcon', id: row.id, icon }])
+            }
+          : undefined
+      }
+      onDuplicate={
+        props.onEdit
+          ? () => {
+              props.onEdit?.([
+                {
+                  op: 'addRow',
+                  values: {
+                    ...row.values,
+                    ...(titleColumn?.property.type === 'title'
+                      ? {
+                          [titleColumn.property.id]: `${String(row.values[titleColumn.property.id] ?? 'Untitled')} copy`,
+                        }
+                      : {}),
+                  },
+                },
+              ])
+            }
+          : undefined
+      }
+      onDelete={() => {
+        props.onDelete(row.id)
+      }}
+      />
+  )
+
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
-    // The row's menu lives at the row's right edge, where the title column's id is no longer in scope.
-    const titleColumn = shown.find((col) => col.property.type === 'title') ?? shown[0]
     return (
       <tr
         key={r.id}
         className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
         data-row={r.id}
+        onPointerEnter={(event) => {
+          if (!narrow) return
+          const box = event.currentTarget.getBoundingClientRect()
+          const frame = event.currentTarget.closest('.page-db__scroll')?.getBoundingClientRect()
+          // Fixed positioning measures from the window's right edge, not the frame's.
+          setHovered({ id: r.id, top: box.top + box.height / 2, right: window.innerWidth - (frame?.right ?? box.right) + 8 })
+        }}
+        onPointerLeave={() => {
+          if (narrow) setHovered(null)
+        }}
         onDragOver={(event) => {
           if (!manualOrder) return
           event.preventDefault()
@@ -546,44 +620,8 @@ export function TableView(props: ViewBodyProps) {
             </td>
           )
         })}
-        <td className="page-db__end">
-                  <RowActions
-            label={String(r.values[titleColumn?.property.id ?? ''] ?? '') || 'Untitled'}
-            icon={r.icon}
-            locked={locked}
-            onOpen={() => {
-              props.onOpen(r.id)
-            }}
-            onIcon={
-              props.onEdit
-                ? (icon) => {
-                    props.onEdit?.([{ op: 'setRowIcon', id: r.id, icon }])
-                  }
-                : undefined
-            }
-            onDuplicate={
-              props.onEdit
-                ? () => {
-                    props.onEdit?.([
-                      {
-                        op: 'addRow',
-                        values: {
-                          ...r.values,
-                          ...(titleColumn?.property.type === 'title'
-                            ? {
-                                [titleColumn.property.id]: `${String(r.values[titleColumn.property.id] ?? 'Untitled')} copy`,
-                              }
-                            : {}),
-                        },
-                      },
-                    ])
-                  }
-                : undefined
-            }
-            onDelete={() => {
-              props.onDelete(r.id)
-            }}
-          />
+        <td className={narrow ? 'page-db__end is-floating' : 'page-db__end'}>
+          {narrow ? null : rowMenu(r)}
         </td>
         <td className="page-db__fill" aria-hidden="true" />
       </tr>
@@ -724,6 +762,13 @@ export function TableView(props: ViewBodyProps) {
           </tr>
         </tfoot>
       </table>
+      {/* The menu floats over the row instead of holding a cell: at phone width that cell was a data
+          column's whole width. */}
+      {narrow && hovered && hoveredRow ? (
+        <div className="page-db__row-float" style={{ top: hovered.top, right: hovered.right }}>
+          {rowMenu(hoveredRow)}
+        </div>
+      ) : null}
     </div>
   )
 }
