@@ -17,7 +17,6 @@ import {
   loadBannerRecord,
   saveBannerRecord,
   textColorForBrightness,
-  truncateTitle,
   type BannerFill,
   type BannerPoint,
 } from './bannerModel'
@@ -324,13 +323,9 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
       <div className="app-banner__content">
         <div className="app-banner__identity">
           {icon && <img className="app-banner__icon" src={icon} alt="" />}
-          {showBanner ? (
-            <h1 style={ink ? { color: ink } : undefined}>
-              {emoji && <span className="app-banner__emoji">{emoji}</span>}
-              {truncateTitle(title)}
-            </h1>
-          ) : (
-            // Collapsed chrome carries where you are, not the page's name again: the heading below is the one title.
+          {
+            // The banner carries where you are, never the page's name again: the heading below is the one title.
+            // With a cover open the old copy also cut the name at twenty characters and put a second h1 on the page.
             <nav className="app-banner__crumbs" aria-label="Breadcrumb">
               <span className="app-banner__crumb">Pages</span>
               <span className="app-banner__crumb-sep" aria-hidden="true">
@@ -341,7 +336,7 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
                 {title}
               </span>
             </nav>
-          )}
+          }
         </div>
         <div className="app-banner__actions">
           <button

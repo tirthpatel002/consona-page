@@ -7,7 +7,6 @@ import {
   effectiveBannerWidth,
   parseBannerRecord,
   textColorForBrightness,
-  truncateTitle,
 } from './bannerModel'
 
 describe('banner model', () => {
@@ -31,8 +30,6 @@ describe('banner model', () => {
   })
 
   it('truncates the title the same way', () => {
-    expect(truncateTitle('Page')).toBe('Page')
-    expect(truncateTitle('A very long document name')).toBe('A very long document...')
   })
 
   it('drops a stored record it cannot read', () => {

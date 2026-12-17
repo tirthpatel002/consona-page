@@ -44,8 +44,6 @@ export const brightnessOfHex = (value: string): number | null => {
   return (r * 299 + g * 587 + b * 114) / 1000
 }
 
-export const truncateTitle = (title: string): string => (title.length > 20 ? `${title.slice(0, 20)}...` : title)
-
 const isPoint = (value: unknown): value is BannerPoint => {
   if (typeof value !== 'object' || value === null) return false
   const point = value as { x?: unknown; y?: unknown }

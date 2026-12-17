@@ -36,3 +36,12 @@ describe('the banner focus ring', () => {
     expect(rule).toContain('outline-offset: -3px')
   })
 })
+
+describe('the page title', () => {
+  it('is rendered once, by the heading in the document, never by the banner', () => {
+    // The banner used to render the same title as an h1 over the cover, cut at twenty characters, so the page
+    // carried two headings and the shorter one read as a clip.
+    expect(source).not.toContain('<h1')
+    expect(source).not.toContain('truncateTitle')
+  })
+})
