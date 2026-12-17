@@ -896,9 +896,32 @@
 @media (max-width: 600px) {
   /* The title and the owner are what a phone row can carry. The title keeps the wider share, and the two
      columns keep a gap so a name does not run into the title. */
+  /* A phone row is the record's name, with its owner under it. Side by side they competed: the title
+     truncated to twelve characters while the owner kept its own column. */
   .page-db__list-row {
-    grid-template-columns: auto minmax(9rem, 1.8fr) minmax(5.5rem, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
     column-gap: 0.5rem;
+    row-gap: 0;
+    padding-bottom: 4px;
+  }
+  .page-db__list-row > input {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .page-db__list-title {
+    grid-area: 1 / 2 / 2 / 3;
+    min-width: 0;
+  }
+  .page-db__list-prop:first-of-type {
+    grid-area: 2 / 2 / 3 / 3;
+    padding-left: 0;
+    font-size: 0.75rem;
+  }
+  .page-db__list-row > :nth-last-child(2) {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+  .page-db__list-row > :last-child {
+    grid-area: 1 / 4 / 3 / 5;
   }
   .page-db__list-prop:nth-of-type(n + 2) {
     display: none;
@@ -3414,11 +3437,14 @@
 @media (max-width: 600px) {
   /* Narrow columns too: a 200px column wider than the visible strip means its text starts under the frozen
      column, so the end of the scroll lands on an empty cell. 140px keeps a column's text in view. */
+  /* One whole column beside the frozen title, and no strip of the next one: 100vw less the page gutters,
+     the frozen title and the add-column cell is exactly one column, so the block edge lands on a column
+     boundary instead of slicing the one after it. */
   .page-db__td,
   .page-db__th {
-    width: 140px !important;
-    min-width: 140px !important;
-    max-width: 140px !important;
+    width: calc(100vw - 32px - 150px - 2rem) !important;
+    min-width: calc(100vw - 32px - 150px - 2rem) !important;
+    max-width: calc(100vw - 32px - 150px - 2rem) !important;
   }
   .page-db__td.is-frozen,
   .page-db__th.is-frozen {
@@ -3427,11 +3453,21 @@
     max-width: 150px !important;
   }
   /* The menu floats over the row at this width, so the cell it used to hold keeps nothing and costs nothing. */
-  .page-db__end {
+  td.page-db__end {
     width: 0;
     min-width: 0;
     padding: 0;
     border: 0;
+  }
+  /* The add-column control is content, not a rail: it sits after the last column inside the scroll, so it
+     never floats over a half-scrolled column and never clips that column's header down to a stub. */
+  th.page-db__end {
+    position: static;
+    width: 2rem;
+    min-width: 2rem;
+    padding: 0 4px;
+    text-align: right;
+    background: var(--page-bg);
   }
   .page-db__fill {
     width: 0;

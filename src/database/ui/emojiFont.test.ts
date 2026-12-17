@@ -41,3 +41,23 @@ describe('cells truncate', () => {
     expect(css.slice(start, start + 600)).toContain('min-width: 0')
   })
 })
+
+describe('phone database layout', () => {
+  const css = read('database.css')
+
+  it('keeps the add-column control out of a floating rail', () => {
+    const start = css.indexOf('th.page-db__end {')
+    expect(start).toBeGreaterThan(-1)
+    expect(css.slice(start, start + 220)).toContain('position: static')
+  })
+
+  it('sizes a phone column so the block edge lands on a column boundary', () => {
+    expect(css).toContain('width: calc(100vw - 32px - 150px - 2rem) !important')
+  })
+
+  it('puts the owner under the title on a phone row', () => {
+    const start = css.indexOf('.page-db__list-prop:first-of-type {')
+    expect(start).toBeGreaterThan(-1)
+    expect(css.slice(start, start + 160)).toContain('grid-area: 2 / 2 / 3 / 3')
+  })
+})

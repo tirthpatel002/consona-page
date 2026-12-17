@@ -403,22 +403,22 @@
           {
             "property": "title",
             "visible": true,
-            "width": 200
+            "width": 240
           },
           {
             "property": "stage",
             "visible": true,
-            "width": 90
+            "width": 65
           },
           {
             "property": "tags",
             "visible": true,
-            "width": 130
+            "width": 95
           },
           {
             "property": "approved",
             "visible": true,
-            "width": 90
+            "width": 65
           },
           {
             "property": "when",
@@ -428,7 +428,7 @@
           {
             "property": "hours",
             "visible": true,
-            "width": 70
+            "width": 45
           },
           {
             "property": "spec",
