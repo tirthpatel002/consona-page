@@ -912,10 +912,18 @@
 .page-db__chips--single > .page-db__chip {
   min-width: 0;
   flex: 0 1 auto;
+  /* The chip's own overflow was cutting the last few pixels of the label, which is exactly where its ellipsis
+     paints. The label clips itself; the chip lets it. */
+  overflow: visible;
 }
 .page-db__chips--single > .page-db__chip > .page-db__chip-text {
+  /* The label takes exactly the room the chip has left after the face and the remove control. Its text is cut
+     by ChipLabel, which measures that room and ends the string in an ellipsis: inside a table cell the
+     browser's own text-overflow clips the name at the box edge without ever painting the dots. */
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* The label is what ellipsizes; the chip keeps its box and the remove control keeps its slot. */

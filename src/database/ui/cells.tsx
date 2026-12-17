@@ -89,12 +89,65 @@ export function PersonAvatar({ person }: { readonly person: PersonValue }) {
   )
 }
 
+/**
+ * A chip label that ends in an ellipsis when it does not fit its box.
+ *
+ * The browser's own text-overflow was measured here and does not paint the dots inside a table cell: the
+ * element clips at its edge and the glyph never appears, so a long name read as a name that had been cut by
+ * hand. This label measures the room it actually has and cuts the string itself, so the rendered text ends in
+ * the ellipsis character at any width, which is what a reader sees and what the matrix checks.
+ */
+export function ChipLabel({ text }: { readonly text: string }) {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const [shown, setShown] = useState(text)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const chip = el?.parentElement
+    const cell = el?.closest('.page-db__td')
+    if (!el || !chip || !cell) return
+    const fit = () => {
+      // The room is the label's own box with the full name in it, less a few pixels: the box is capped by the
+      // chip, not by the text, so it does not move when the name is cut, and the margin keeps the ellipsis
+      // inside the box rather than on its edge.
+      el.textContent = text
+      const avail = el.clientWidth - 8
+      if (avail < 8) return
+      if (el.scrollWidth <= avail) {
+        setShown(text)
+        return
+      }
+      const fits = (candidate: string) => {
+        el.textContent = candidate
+        return el.scrollWidth <= avail
+      }
+      let lo = 0
+      let hi = text.length
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2)
+        if (fits(`${text.slice(0, mid).trimEnd()}\u2026`)) lo = mid
+        else hi = mid - 1
+      }
+      setShown(`${text.slice(0, lo).trimEnd()}\u2026`)
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(cell)
+    return () => ro.disconnect()
+  }, [text])
+  return (
+    <span ref={ref} className="page-db__chip-text">
+      {shown}
+    </span>
+  )
+}
+
 /** A person reads as a face and a name, the same shape the reference product uses. */
 export function PersonChip({ person }: { readonly person: PersonValue }) {
   return (
     <span className="page-db__chip page-db__chip--default page-db__person">
       <PersonAvatar person={person} />
-      <span className="page-db__chip-text">{person.name}</span>
+      <ChipLabel text={person.name} />
     </span>
   )
 }
@@ -285,7 +338,7 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption, 
         {picked.map((person) => (
           <span key={person.id} className="page-db__chip page-db__chip--default page-db__person">
             <PersonAvatar person={person} />
-            <span className="page-db__chip-text">{person.name}</span>
+            <ChipLabel text={person.name} />
             {disabled ? null : (
               <button
                 type="button"
