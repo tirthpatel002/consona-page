@@ -38,8 +38,18 @@ const columns = (...cols: object[][]) => ({
 })
 const database = (databaseId: string) => ({ type: 'embedBlock', attrs: { blockType: 'database', props: { databaseId } } })
 
+
+const embed = (blockType: string, props: object) => ({ type: 'embedBlock', attrs: { blockType, props } })
+const card = (tone: 'plain' | 'muted' | 'accent', ...blocks: object[]) => ({ type: 'card', attrs: { tone }, content: blocks })
+const video = (src: string, caption: string) => ({ type: 'media', attrs: { kind: 'video', src, align: 'center' }, content: [t(caption)] })
+const audio = (src: string, caption: string) => ({ type: 'media', attrs: { kind: 'audio', src, align: 'center' }, content: [t(caption)] })
+const file = (src: string, name: string) => ({ type: 'media', attrs: { kind: 'file', src, name } })
+
 export const DATABASE_ID = 'db_q1_programme'
 export const EXAMPLE_PAGE_TITLE = 'Q1 2027 programme plan'
+/** A child page the example references with a page block, so the page tree has a second node to show. */
+export const CHILD_PAGE_ID = 'page-cutover-runbook'
+export const CHILD_PAGE_TITLE = 'Cutover runbook'
 
 export const examplePageDoc: JSONContent = {
   type: 'doc',
@@ -116,6 +126,42 @@ export const examplePageDoc: JSONContent = {
       'What we will not do this quarter',
       'We will not start a third stream. We will not add a dashboard for a team that has not asked for one in writing. We will not move the checkpoint date to make a status look better.',
     ),
+    h(2, 'Everything else the editor carries'),
+    p(t('One of each remaining block, in the place a reader would expect to find it, so the whole surface can be looked at on a single page rather than hunted for.')),
+    embed('breadcrumb', { items: [{ label: 'Docs' }, { label: 'Plans' }, { label: 'Q1 2027 programme plan' }] }),
+    embed('toc', {}),
+    card(
+      'accent',
+      h(3, 'A card holds ordinary blocks'),
+      p(t('Text, lists, a code block, media: anything that goes in a page goes in here, on a surface that separates it from the prose around it.')),
+      ul('One idea per card.', 'Never nest a card in a card.'),
+    ),
+    embed('tabs', {
+      tabs: [
+        { id: 'tab-ship', title: 'What we ship', body: 'Search rebuild, mobile release train, and the warehouse cutover if the vendor window holds.' },
+        { id: 'tab-hold', title: 'What we hold', body: 'Billing migration and every new dashboard request. Both are dated, neither is dropped.' },
+        { id: 'tab-watch', title: 'What we watch', body: 'On-call load during the cutover weekend, and search relevance once the new index is live.' },
+      ],
+    }),
+    embed('equation', { latex: '\\text{slip} = \\frac{\\text{actual} - \\text{planned}}{\\text{planned}} \\times 100' }),
+    embed('mermaid', { source: 'flowchart LR\n  A[Plan] --> B[Vendor window]\n  B --> C[Cutover]\n  C --> D[Re-plan]' }),
+    embed('templateButton', {
+      label: 'Add a risk',
+      content: [
+        h(3, 'New risk'),
+        p(t('Owner: ')),
+        p(t('What we do about it: ')),
+      ],
+    }),
+    embed('embed', { url: 'https://player.vimeo.com/video/76979871' }),
+    embed('page', { pageId: CHILD_PAGE_ID }),
+    embed('synced', { syncId: 'sync-cutover-freeze' }),
+    p(t('The same synced block again: edit one, and both change, because there is one body behind them.')),
+    embed('synced', { syncId: 'sync-cutover-freeze' }),
+    h(3, 'Video, audio and a file'),
+    video('/example/cutover-clip.mp4', 'The walkthrough of the cutover dashboard, recorded on the day the freeze started.'),
+    audio('/example/vendor-call.mp3', 'The vendor call, trimmed to the part where the window is agreed.'),
+    file('/example/cutover-runbook.pdf', 'cutover-runbook.pdf'),
     h(2, 'Projects'),
     p(t('Every project in the quarter is in the database below. It carries the owner, the stage, the target date and the budget, and the views on it are the ones we actually use: a grouped table for the Monday review, a board for the standup, a calendar for the cutover dates, and a list for the things that are late.')),
     database(DATABASE_ID),

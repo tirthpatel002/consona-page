@@ -3,7 +3,8 @@ import type { DatabaseSchema, RowWrite } from '../../src/database'
 import { demoDatabaseHost } from '../databaseHost'
 import { demoDocumentId, demoPages, demoRegistry } from '../demoSession'
 import data from './data.json'
-import { EXAMPLE_PAGE_TITLE, examplePageDoc } from './content'
+import { childPageDoc } from './child'
+import { CHILD_PAGE_ID, CHILD_PAGE_TITLE, EXAMPLE_PAGE_TITLE, examplePageDoc } from './content'
 
 /** The two databases the example page shows, with the ids its database blocks point at. */
 const PROGRAMME = 'db_q1_programme'
@@ -14,7 +15,7 @@ const HIRING = 'db_hiring'
  * app opens on, so a reader can click through every block and every view without building any of it.
  * A seed version in the marker means a changed example reaches a browser that already has the old one.
  */
-const SEED_VERSION = '1'
+const SEED_VERSION = '2'
 const markerKey = (pageId: string) => `page:example:${pageId}:v${SEED_VERSION}`
 
 const alreadySeeded = (pageId: string): boolean => {
@@ -39,6 +40,12 @@ export async function seedExamplePage(): Promise<void> {
   if (await demoRegistry.get(pageId)) await demoRegistry.rename(pageId, EXAMPLE_PAGE_TITLE)
   else await demoRegistry.create({ id: pageId, title: EXAMPLE_PAGE_TITLE })
   await demoPages.put(pageId, examplePageDoc as unknown as JsonObject)
+
+  // A child page, so the page block on the example has a real page to point at and the tree has depth.
+  if (!(await demoRegistry.get(CHILD_PAGE_ID))) {
+    await demoRegistry.create({ id: CHILD_PAGE_ID, title: CHILD_PAGE_TITLE, parentId: pageId })
+  }
+  if (!(await demoPages.get(CHILD_PAGE_ID))) await demoPages.put(CHILD_PAGE_ID, childPageDoc as unknown as JsonObject)
 
   try {
     localStorage.setItem(markerKey(pageId), 'yes')
