@@ -3140,7 +3140,10 @@
   transition: opacity 0.12s ease-out;
 }
 .page-db__chip:hover .page-db__chip-x,
-.page-db__chip:focus-within .page-db__chip-x {
+.page-db__chip:focus-within .page-db__chip-x,
+/* Keyboard route: the chip's only control is hidden until revealed, so it can never be the thing that receives
+   focus. The cell around it can, so a cell in edit mode shows the control and it becomes reachable by Tab. */
+.page-db__td:focus-within .page-db__chip-x {
   visibility: visible;
   opacity: 1;
 }
@@ -3185,7 +3188,8 @@
   transition: opacity 0.12s ease-out;
 }
 .page-db__file-slot:hover .page-db__file-x,
-.page-db__file-slot:focus-within .page-db__file-x {
+.page-db__file-slot:focus-within .page-db__file-x,
+.page-db__td:focus-within .page-db__file-x {
   visibility: visible;
   opacity: 1;
 }

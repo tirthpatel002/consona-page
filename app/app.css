@@ -228,7 +228,10 @@ body {
   box-shadow: 0 2px 10px oklch(0.25 0.01 260 / 0.12);
 }
 .pages-row:hover .pages-actions,
-.pages-row.is-menu-open .pages-actions {
+.pages-row.is-menu-open .pages-actions,
+/* Keyboard route: the row's actions are display:none until the row is hovered, which takes them out of the tab
+   order entirely. A row holding focus shows them, so Tab reaches "Add a page inside" and "More actions". */
+.pages-row:focus-within .pages-actions {
   display: inline-flex;
 }
 .pages-sidebar button {
