@@ -121,7 +121,7 @@ describe('a row icon from the table', () => {
     const items = [
       ...(menu?.querySelectorAll(':scope > [role="menuitem"], :scope > * > .page-db__icon-menu-btn') ?? []),
     ].map((node) => (node.textContent ?? '').trim())
-    expect(items).toEqual(expect.arrayContaining(['Icon', 'Open', 'Duplicate', 'Delete']))
+    expect(items).toEqual(expect.arrayContaining(['Icon', 'Open', 'Duplicate', 'Move to trash']))
     // The picker is its own popover box, so its contents never sit in the menu's box.
     expect(picker?.closest('.page-db__icon-pop')).not.toBeNull()
     unmount()

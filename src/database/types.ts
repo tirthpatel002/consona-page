@@ -384,6 +384,11 @@ export interface StoredRow {
   readonly rank?: number
   readonly createdAt: number
   readonly updatedAt: number
+  /**
+   * When the row was moved to the database's trash (ms since epoch), or absent/null while it is live. A trashed
+   * row keeps its values and its page body, so restoring it loses nothing; only delete-forever drops it.
+   */
+  readonly trashedAt?: number | null
 }
 
 export interface RowWrite {
@@ -395,6 +400,8 @@ export interface RowWrite {
   readonly rank?: number | null
   /** Optimistic concurrency, as for pages: a number, `null` (must not exist), or omitted (unconditional). */
   readonly expectedRevision?: number | null
+  /** Omit to keep the stored trash state, a timestamp to trash it, null to restore it. */
+  readonly trashedAt?: number | null
 }
 
 export interface DatabaseChange {

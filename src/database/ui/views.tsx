@@ -377,7 +377,7 @@ function RowActions({
                 onDelete()
               }}
             >
-              Delete
+              Move to trash
             </button>
           )}
         </Popover>

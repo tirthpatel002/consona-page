@@ -109,9 +109,9 @@ describe('board and gallery cards', () => {
     expect(button?.getAttribute('aria-haspopup')).toBe('menu')
     act(() => button?.click())
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent ?? '')
-    expect(items).toEqual(expect.arrayContaining(['Open', 'Duplicate', 'Delete']))
+    expect(items).toEqual(expect.arrayContaining(['Open', 'Duplicate', 'Move to trash']))
     act(() => {
-      const del = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((n) => n.textContent === 'Delete')
+      const del = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((n) => n.textContent === 'Move to trash')
       del?.click()
     })
     unmount()

@@ -148,6 +148,9 @@ export function nextRow(
           : {}),
     createdAt: current?.createdAt ?? now,
     updatedAt: now,
+    // A write states the row's trash state: omitted means live. Undo writes the row as it was, so a restored
+    // row is one whose write carries no trash time, not one that quietly keeps the old one.
+    trashedAt: write.trashedAt ?? null,
   }
 }
 

@@ -3535,3 +3535,27 @@
   width: 20px;
   padding: 0;
 }
+
+/* The database's own trash: reachable from its toolbar, with the count in the title and two distinct paths. */
+.page-db__trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(50vh, 320px);
+  overflow: auto;
+}
+.page-db__trash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.page-db__trash-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

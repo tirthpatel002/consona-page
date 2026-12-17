@@ -88,9 +88,12 @@ describe('two-way relations', () => {
     await engine.edit('items', { steps: [{ op: 'updateRow', id: 'i1', values: { buyer: ['c1'] } }] })
     expect((await store.getRow('cust', 'c1'))?.values['orders']).toEqual(['i2', 'i1'])
   })
-  it('clears the partner when a row is deleted and when the property is removed', async () => {
+  it('keeps the partner while a row is in the trash, clears it on delete forever, and clears it with the property', async () => {
     const { store, engine } = await shop()
+    // A trashed row is restorable, so its relations stay intact until the row is deleted for good.
     await engine.edit('cust', { steps: [{ op: 'deleteRow', id: 'c1' }] })
+    expect((await store.getRow('items', 'i1'))?.values['buyer']).toEqual(['c1'])
+    await engine.edit('cust', { steps: [{ op: 'deleteRowForever', id: 'c1' }] })
     expect((await store.getRow('items', 'i1'))?.values['buyer']).toBeUndefined()
     await engine.edit('cust', { steps: [{ op: 'removeProperty', id: 'orders' }] })
     expect((await store.getDatabase('items'))?.schema.properties.some((p) => p.id === 'buyer')).toBe(false)

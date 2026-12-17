@@ -228,9 +228,11 @@ describe('database engine: undo', () => {
     expect((await engine.undo(id)).ok).toBe(true)
     expect((await engine.row(id, 'a'))?.values.points).toBe(1)
     await engine.edit(id, { steps: [{ op: 'deleteRow', id: 'a' }] })
-    expect(await engine.row(id, 'a')).toBeNull()
+    // A delete is a move to the trash: the row keeps its values and undo brings it straight back.
+    expect((await engine.row(id, 'a'))?.trashedAt).toEqual(expect.any(Number))
     expect((await engine.undo(id)).ok).toBe(true)
-    expect((await engine.row(id, 'a'))?.values.title).toBe('keep')
+    // Undo of the trash write puts the row back among the live rows.
+    expect((await engine.row(id, 'a'))?.trashedAt ?? null).toBeNull()
     await engine.edit(id, { steps: [{ op: 'removeProperty', id: 'points' }] })
     expect((await engine.undo(id)).ok).toBe(true)
     expect((await engine.schema(id)).schema.properties.some((p) => p.id === 'points')).toBe(true)
@@ -371,5 +373,34 @@ describe('manual row order', () => {
     expect(await titles()).toBe('CAB')
     await engine.undo('d1')
     expect(await titles()).toBe('ABC')
+  })
+})
+
+describe('row trash', () => {
+  it('keeps a deleted row and its values, hides it from reads, restores it, and drops it only on delete forever', async () => {
+    const store = createMemoryDatabaseStore()
+    const engine = createDatabaseEngine({ store })
+    await engine.createDatabase({ id: 'd', title: 'D' })
+    await engine.edit('d', { steps: [{ op: 'addRow', id: 'a', values: { title: 'Keep me' } }] })
+    const del = await engine.edit('d', { steps: [{ op: 'deleteRow', id: 'a' }] })
+    expect(del.ok).toBe(true)
+    // Soft: the record is still in storage, carrying a trash time and its values.
+    const stored = await store.listRows('d')
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.trashedAt).toEqual(expect.any(Number))
+    expect(stored[0]?.values['title']).toBe('Keep me')
+    // Restore brings it back with its values.
+    await engine.edit('d', { steps: [{ op: 'restoreRow', id: 'a' }] })
+    const restored = await store.listRows('d')
+    expect(restored[0]?.trashedAt ?? null).toBeNull()
+    expect(restored[0]?.values['title']).toBe('Keep me')
+    // Delete forever is the only path that removes it, and it refuses a live row.
+    await engine.edit('d', { steps: [{ op: 'deleteRow', id: 'a' }] })
+    const forever = await engine.edit('d', { steps: [{ op: 'deleteRowForever', id: 'a' }] })
+    expect(forever.ok).toBe(true)
+    expect(await store.listRows('d')).toHaveLength(0)
+    await engine.edit('d', { steps: [{ op: 'addRow', id: 'b', values: { title: 'Live' } }] })
+    const refused = await engine.edit('d', { steps: [{ op: 'deleteRowForever', id: 'b' }] })
+    expect(refused.ok).toBe(false)
   })
 })

@@ -68,7 +68,12 @@ export type DatabaseStep =
       readonly templateId?: string
     }
   | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
+  /** Moves a row to the database's trash: its values and its page body stay, and it can be restored. */
   | { readonly op: 'deleteRow'; readonly id: string }
+  /** Brings a trashed row back. */
+  | { readonly op: 'restoreRow'; readonly id: string }
+  /** Drops a trashed row for good. This is the only path that removes a row from storage. */
+  | { readonly op: 'deleteRowForever'; readonly id: string }
   | { readonly op: 'setRowIcon'; readonly id: string; readonly icon: string | null }
   /** Manual order: put row `id` immediately before row `before`, or last when `before` is null. */
   | { readonly op: 'moveRow'; readonly id: string; readonly before: string | null }
@@ -321,7 +326,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         return stored ? { ...stored.values } : null
       }
       const liveIds = (): string[] =>
-        [...new Set([...rows.keys(), ...work.keys()])].filter((rid) => currentValues(rid) !== null)
+        [...new Set([...rows.keys(), ...work.keys()])].filter(
+          (rid) => currentValues(rid) !== null && !isTrashed(rid),
+        )
       const asRow = (rowId: string): StoredRow => {
         const stored = rows.get(rowId)
         const values = currentValues(rowId) ?? {}
@@ -354,6 +361,13 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         return hits
       }
       const touch = (rowId: string, next: Record<string, PropertyValue> | null) => work.set(rowId, next)
+      /** Trash state changes, applied at commit: a timestamp trashes, null restores, absence leaves it alone. */
+      const trash = new Map<string, number | null>()
+      /** A row is live unless it carries a trash time, whether stored or changed in this batch. */
+      const isTrashed = (rowId: string): boolean => {
+        if (trash.has(rowId)) return trash.get(rowId) !== null
+        return rows.get(rowId)?.trashedAt != null
+      }
       const setView = (viewId: string, change: (v: View) => View) => {
         const index = schema.views.findIndex((v) => v.id === viewId)
         if (index < 0) throw new Refusal('unknown_view', `No view "${viewId}".`, step)
@@ -528,10 +542,27 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             icons.set(s.id, s.icon)
             break
           }
-          case 'deleteRow':
+          case 'deleteRow': {
             if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (isTrashed(s.id)) break
+            // Soft: the values and the page body stay, so a restore loses nothing.
+            trash.set(s.id, clock())
+            noteEdit(s.id, Object.keys(currentValues(s.id) ?? {}))
+            break
+          }
+          case 'restoreRow': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (!isTrashed(s.id)) break
+            trash.set(s.id, null)
+            noteEdit(s.id, Object.keys(currentValues(s.id) ?? {}))
+            break
+          }
+          case 'deleteRowForever': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (!isTrashed(s.id)) throw new Refusal('not_trashed', 'Only a trashed row can be deleted for good.', index)
             touch(s.id, null)
             break
+          }
           case 'moveRow': {
             if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
             if (s.before !== null && currentValues(s.before) === null)
@@ -706,7 +737,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const writes: RowWrite[] = []
       const deletes: string[] = []
       const rowsBefore = new Map<string, StoredRow | null>()
-      for (const rid of new Set([...work.keys(), ...icons.keys()])) {
+      for (const rid of new Set([...work.keys(), ...icons.keys(), ...trash.keys()])) {
         // A row can change only its icon, so the values come from the stored row when work has none for it.
         const values = work.has(rid) ? (work.get(rid) ?? null) : currentValues(rid)
         const stored = rows.get(rid)
@@ -718,7 +749,8 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           continue
         }
         const iconChange = icons.has(rid) ? icons.get(rid) !== (stored?.icon ?? null) : false
-        if (stored && sameValues(stored.values, values) && !iconChange) continue
+        const trashChange = trash.has(rid) ? (trash.get(rid) ?? null) !== (stored?.trashedAt ?? null) : false
+        if (stored && sameValues(stored.values, values) && !iconChange && !trashChange) continue
         rowsBefore.set(rid, stored ?? null)
         writes.push({
           id: rid,
@@ -726,6 +758,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           expectedRevision: stored ? stored.revision : null,
           ...(ranks.has(rid) ? { rank: ranks.get(rid) } : {}),
           ...(icons.has(rid) ? { icon: icons.get(rid) ?? null } : {}),
+          ...(trash.has(rid) ? { trashedAt: trash.get(rid) ?? null } : {}),
         })
       }
       // Rows that only moved keep their values and take the new rank.
@@ -734,7 +767,13 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         const stored = rows.get(rid)
         if (!stored) continue
         rowsBefore.set(rid, stored)
-        writes.push({ id: rid, values: stored.values, expectedRevision: stored.revision, rank })
+        writes.push({
+          id: rid,
+          values: stored.values,
+          expectedRevision: stored.revision,
+          rank,
+          trashedAt: stored.trashedAt ?? null,
+        })
       }
       let revision = base.revision
       let afterSchema: StoredDatabase | null = null

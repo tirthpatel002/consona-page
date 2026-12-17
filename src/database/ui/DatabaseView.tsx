@@ -99,6 +99,8 @@ function Loaded({
   const { state } = handle
   const [viewId, setViewId] = useState<string | null>(initialViewId ?? null)
   const [panel, setPanel] = useState<PanelName | null>(null)
+  /** The database's own trash, open from its toolbar. Declared here so no early return can skip the hook. */
+  const [trashOpen, setTrashOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState<string | null>(null)
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false)
@@ -190,7 +192,8 @@ function Loaded({
     )
   }
 
-  const { db, rows: storedRows, computed } = state
+  const { db, rows: storedRows, trashedRows = [], computed } = state
+  const titlePropertyId = db.schema.properties.find((property) => property.type === 'title')?.id ?? ''
   const schema = db.schema
 
   const derived = computed.schema
@@ -308,6 +311,8 @@ function Loaded({
       else setPeek({ rowId: id, mode: view.openPagesIn })
     },
     onDelete: (id) => {
+      // The row keeps its values and its page body; the trash can restore it. The word "trash" is the promise.
+      if (typeof window !== 'undefined' && !window.confirm('Move this row to the trash? You can restore it from the database Trash.')) return
       edit([{ op: 'deleteRow', id }])
     },
     onCell: (rowId, property, value) => {
@@ -713,6 +718,63 @@ function Loaded({
             />
           </span>
         ) : null}
+        <Popover
+          open={trashOpen}
+          onOpenChange={setTrashOpen}
+          label="Trash"
+          align="end"
+          trigger={({ toggle }) => (
+            <button
+              type="button"
+              className="page-db__icon-btn"
+              aria-label={`Trash, ${String(trashedRows.length)} ${trashedRows.length === 1 ? 'row' : 'rows'}`}
+              title={`Trash (${String(trashedRows.length)})`}
+              aria-expanded={trashOpen}
+              onClick={toggle}
+            >
+              <Trash2 size={15} />
+              {trashedRows.length > 0 ? <span className="page-db__badge">{trashedRows.length}</span> : null}
+            </button>
+          )}
+        >
+          <p className="page-db__pop-title">{`Trash · ${String(trashedRows.length)} ${trashedRows.length === 1 ? 'row' : 'rows'}`}</p>
+          {trashedRows.length === 0 ? (
+            <p className="page-db__muted">The trash is empty. A row you move to the trash stays here until you delete it for good.</p>
+          ) : (
+            <ul className="page-db__trash-list">
+              {trashedRows.map((row) => (
+                <li key={row.id} className="page-db__trash-row">
+                  <span className="page-db__trash-title">
+                    {String(row.values[titlePropertyId] ?? '') || 'Untitled'}
+                  </span>
+                  <button
+                    type="button"
+                    className="page-db__btn"
+                    onClick={() => {
+                      edit([{ op: 'restoreRow', id: row.id }])
+                    }}
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    className="page-db__btn page-db__btn--danger"
+                    onClick={() => {
+                      if (
+                        typeof window !== 'undefined' &&
+                        !window.confirm('Delete this row for good? Its values and its page are removed, and this cannot be undone.')
+                      )
+                        return
+                      edit([{ op: 'deleteRowForever', id: row.id }])
+                    }}
+                  >
+                    Delete forever
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Popover>
         <button
           type="button"
           className={`page-db__icon-btn page-db__lock${locked ? ' is-active' : ''}`}

@@ -247,10 +247,15 @@ function Card({
                   className="page-db__card-menu-danger"
                   onClick={() => {
                     setMenuOpen(false)
+                    if (
+                      typeof window !== 'undefined' &&
+                      !window.confirm('Move this row to the trash? You can restore it from the database Trash.')
+                    )
+                      return
                     props.onEdit?.([{ op: 'deleteRow', id: row.id }])
                   }}
                 >
-                  Delete
+                  Move to trash
                 </button>
               )}
         </Popover>
