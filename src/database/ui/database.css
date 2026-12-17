@@ -2599,6 +2599,23 @@
   text-align: center;
   padding: 28px 12px;
 }
+/* In the table body the message sits in a row of its own, between the header and the New page row. That row
+   takes the height the message needs, not the one-line height a data row has. */
+.page-db__emptyrow .page-db__td {
+  height: auto;
+  padding: 24px 12px;
+  text-align: left;
+}
+/* The row spans the whole table, which is far wider than the block, so a centred message would sit off-screen
+   in the middle of a 3,700px row. It sticks to the table's visible left edge instead, where the rows start. */
+.page-db__emptyrow .page-db__empty {
+  position: sticky;
+  left: 0;
+  max-width: 26rem;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+}
 .page-db__empty-title {
   font-weight: 600;
   margin: 0 0 4px;

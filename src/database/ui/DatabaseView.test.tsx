@@ -12,6 +12,13 @@ import type { DatabaseHost } from './host'
 
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)))
 
+/** The view the example database opens on: the first one the schema declares. */
+async function page(host: DatabaseHost): Promise<string> {
+  const stored = (await host.store.getDatabase('d1')) as unknown as { schema?: { views?: { id: string }[] }; views?: { id: string }[] }
+  const views = stored.schema?.views ?? stored.views ?? []
+  return views[0]?.id ?? 'v1'
+}
+
 async function setup() {
   const store = createMemoryDatabaseStore()
   const engine = createDatabaseEngine({ store })
@@ -85,6 +92,27 @@ describe('DatabaseView', () => {
     const second = await setup()
     act(() => document.querySelector<HTMLElement>('[aria-label="Points"]'))
     second.unmount()
+  })
+
+  it('puts the empty message inside the table body, above the New page row', async () => {
+    const { el, host, unmount } = await setup()
+    // A filter nothing matches is the state that empties a table that still has rows. The filter is set
+    // through the panel's own update path by editing the view the app is showing.
+    const viewId = await page(host)
+    await host.engine.edit('d1', {
+      steps: [{ op: 'updateView', id: viewId, changes: { filter: { property: 'pts', op: 'equals', value: 999 } } }],
+    })
+    await settle()
+    const table = document.querySelector('.page-db__table')
+    const rows = [...(table?.querySelectorAll('thead, tbody') ?? [])]
+    const emptyAt = rows.findIndex((el) => el.classList.contains('page-db__emptyrow'))
+    const newAt = rows.findIndex((el) => el.classList.contains('page-db__newrow'))
+    // header, message, New page row: the message is the table's own state, not a note under it.
+    expect(emptyAt).toBeGreaterThan(0)
+    expect(emptyAt).toBeLessThan(newAt)
+    expect(table?.querySelector('.page-db__emptyrow .page-db__empty')).not.toBeNull()
+    expect(document.querySelector('.page-db__empty-title')?.textContent).toBe('No rows match these filters')
+    unmount()
   })
 
   it('lock disables schema controls and keeps row entry', async () => {

@@ -252,7 +252,27 @@ function Loaded({
   const filterCount = countConditions(filterTree)
   const peekRow = peek ? rows.find((r) => r.id === peek.rowId) : undefined
 
+  // The message belongs where the first row would be, inside the table's body, so the reader sees one table
+  // with a reason in it: header, message, New page row, count. Floating it under the table read as a note
+  // about an empty box rather than as the table's own state.
+  const emptyNode =
+    shownRows.length === 0 ? (
+      <div className="page-db__empty">
+        <p className="page-db__empty-title">
+          {rows.length === 0 ? 'Nothing here yet' : searching ? 'No rows match your search' : 'No rows match these filters'}
+        </p>
+        <p className="page-db__muted">
+          {rows.length === 0
+            ? 'No rows yet. Use New to add one, or start from a template.'
+            : searching
+              ? 'Try a shorter search, or clear it to see everything again.'
+              : 'Try removing a filter to see everything again.'}
+        </p>
+      </div>
+    ) : undefined
+
   const bodyProps: ViewBodyProps = {
+    empty: emptyNode,
     schema: derived,
     timeZone,
     onEdit: edit,
@@ -939,25 +959,7 @@ function Loaded({
           <Body {...bodyProps} />
         </DatabaseHostProvider>
       )}
-      {shownRows.length === 0 ? (
-        <div className="page-db__empty">
-          <p className="page-db__empty-title">
-            {rows.length === 0 ? 'Nothing here yet' : searching ? 'No rows match your search' : 'No rows match these filters'}
-          </p>
-          <p className="page-db__muted">
-            {rows.length === 0
-              ? 'No rows yet. Use New to add one, or start from a template.'
-              : searching
-                ? 'Try a shorter search, or clear it to see everything again.'
-                : 'Try removing a filter to see everything again.'}
-          </p>
-          {rows.length === 0 && !locked ? (
-            <button type="button" className="page-db__btn page-db__btn--primary" onClick={() => bodyProps.onAddRow()}>
-              + New page
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {shownRows.length === 0 && view.layout !== 'table' ? emptyNode : null}
       <p className="page-db__count" aria-live="polite">
         {shownRows.length === rows.length
           ? `${String(rows.length)} rows`

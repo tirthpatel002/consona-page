@@ -1,6 +1,6 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Popover } from '../../editor/core'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
 import { propertyType } from '../properties'
 import type { Calculation, DatabaseSchema, PersonValue, Property, SelectOption, StoredRow, View } from '../types'
@@ -28,6 +28,8 @@ export interface ViewBodyProps {
   readonly calculations: Readonly<Record<string, CalcResult>>
   readonly locked: boolean
   readonly now: number
+  /** What a table says in place of its rows: rendered where the first row would be, above the New page row. */
+  readonly empty?: ReactNode
   /** IANA zone the reader is in; relative dates and calendar days follow it. */
   readonly timeZone?: string
   readonly selected: ReadonlySet<string>
@@ -720,6 +722,15 @@ export function TableView(props: ViewBodyProps) {
             )}
           </tbody>
         ))}
+        {rows.length === 0 && props.empty ? (
+          <tbody className="page-db__emptyrow">
+            <tr>
+              <td className="page-db__td" colSpan={shown.length + 2}>
+                {props.empty}
+              </td>
+            </tr>
+          </tbody>
+        ) : null}
         {locked ? null : (
           <tbody className="page-db__newrow">
             <tr>
