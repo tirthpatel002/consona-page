@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpDown,
   ChevronDown,
@@ -150,6 +150,37 @@ function Loaded({
   // Relative date filters and the calendar's "today" follow the reader's own clock, not UTC.
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
 
+
+  // A strip of views that outgrows the block scrolls; the fade and the arrow say so, so the last view is
+  // reachable without guessing that the row can move.
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const [tabEdges, setTabEdges] = useState({ start: false, end: false })
+  const measureTabs = useCallback(() => {
+    const el = tabsRef.current
+    if (!el) return
+    const start = el.scrollLeft > 2
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+    setTabEdges((was) => (was.start === start && was.end === end ? was : { start, end }))
+  }, [])
+  // After every render: the strip only exists once the database has loaded, so a one-shot measure runs
+  // against the loading placeholder and never sees the overflow.
+  useEffect(() => {
+    measureTabs()
+  })
+  useEffect(() => {
+    const el = tabsRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measureTabs)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
+  }, [measureTabs])
+  const moveTabs = (direction: 1 | -1) => {
+    const el = tabsRef.current
+    if (!el) return
+    el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.7), behavior: 'smooth' })
+  }
   if (state.status === 'loading') return <div className="page-db page-db--loading">Loading…</div>
   if (state.status === 'missing') {
     return (
@@ -161,6 +192,7 @@ function Loaded({
 
   const { db, rows: storedRows, computed } = state
   const schema = db.schema
+
   const derived = computed.schema
   const rows = computed.rows
   const storedById = new Map(storedRows.map((r) => [r.id, r]))
@@ -460,7 +492,23 @@ function Loaded({
         />
       </div>
 
-      <div className="page-db__tabs" role="tablist" aria-label="Views">
+      <div className="page-db__tabs-row">
+        <button
+          type="button"
+          className="page-db__tabs-move"
+          aria-label="Earlier views"
+          hidden={!tabEdges.start}
+          onClick={() => moveTabs(-1)}
+        >
+          ‹
+        </button>
+        <div
+          className="page-db__tabs"
+          role="tablist"
+          aria-label="Views"
+          ref={tabsRef}
+          onScroll={measureTabs}
+        >
         {schema.views.map((v, i) =>
           renaming === v.id ? (
             <input
@@ -629,6 +677,17 @@ function Loaded({
             </ul>
           </Popover>
         )}
+        </div>
+        <span className="page-db__tabs-fade" aria-hidden="true" hidden={!tabEdges.end} />
+        <button
+          type="button"
+          className="page-db__tabs-move"
+          aria-label="More views"
+          hidden={!tabEdges.end}
+          onClick={() => moveTabs(1)}
+        >
+          ›
+        </button>
       </div>
 
       <div className="page-db__toolbar" role="toolbar" aria-label="Database tools">

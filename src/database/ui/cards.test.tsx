@@ -69,15 +69,23 @@ describe('board and gallery cards', () => {
     unmount()
   })
 
-  it('names every value it shows, so a number or a checkbox is not a bare control', async () => {
-    const { el, unmount } = await mountBoard()
+  it('shows values without labels by default, and names every value when the view turns labels on', async () => {
+    const { el, engine, unmount } = await mountBoard()
+    // Default: value only. A label above every value made the card read heavier than the reference's.
+    expect(document.querySelectorAll('.page-db__card-label').length).toBe(0)
     const fields = [...document.querySelectorAll('.page-db__card-field')]
     expect(fields.length).toBeGreaterThan(0)
-    for (const field of fields) {
+    for (const field of fields) expect(field.querySelector('.page-db__card-value')).not.toBeNull()
+    await act(async () => {
+      await engine.edit('d1', {
+        steps: [{ op: 'updateView', id: 'v_board', changes: { options: { cardLabels: true } } }],
+      })
+    })
+    await settle()
+    for (const field of document.querySelectorAll('.page-db__card-field')) {
       const label = field.querySelector('.page-db__card-label')?.textContent ?? ''
       expect(label).toBe(field.getAttribute('data-card-prop'))
       expect(label.length).toBeGreaterThan(0)
-      expect(field.querySelector('.page-db__card-value')).not.toBeNull()
     }
     unmount()
   })

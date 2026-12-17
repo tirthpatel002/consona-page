@@ -131,6 +131,43 @@
 .page-db__tabs::-webkit-scrollbar {
   display: none;
 }
+/* The strip scrolls; the arrow and the fade are how a reader finds the views past the block's edge. */
+.page-db__tabs-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+.page-db__tabs-row > .page-db__tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.page-db__tabs-move {
+  flex: 0 0 auto;
+  width: 1.5rem;
+  border: 0;
+  border-bottom: var(--page-border-width) solid var(--page-border);
+  background: none;
+  color: var(--page-muted-fg);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.page-db__tabs-move:hover {
+  background: var(--page-hover-fill);
+}
+.page-db__tabs-fade {
+  position: absolute;
+  top: 0;
+  right: 1.5rem;
+  bottom: var(--page-border-width);
+  width: 2.5rem;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--page-bg));
+}
+/* Cards in a row share the row's height: a short card does not leave the row ragged. */
+.page-db__gallery > .page-db__card {
+  height: 100%;
+}
 .page-db__tabs > * {
   flex: 0 0 auto;
 }

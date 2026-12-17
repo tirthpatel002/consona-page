@@ -1092,6 +1092,19 @@ export function SettingsPanel({
           })}
         </fieldset>
       ) : null}
+      {view.layout === 'board' || view.layout === 'gallery' ? (
+        <label className="page-db__check">
+          <input
+            type="checkbox"
+            checked={view.options['cardLabels'] === true}
+            disabled={locked}
+            onChange={(e) => {
+              set({ options: { ...view.options, cardLabels: e.currentTarget.checked } })
+            }}
+          />
+          <span>Property labels</span>
+        </label>
+      ) : null}
       {view.layout === 'gallery' ? (
         <>
           <label className="page-db__field">

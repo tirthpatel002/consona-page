@@ -120,6 +120,8 @@ function Card({
     }
   }, [])
 
+  // Off unless the view turns them on: a card reads as value first, the way the reference's default does.
+  const showLabels = props.view.options['cardLabels'] === true
   const [clipped, setClipped] = useState<readonly string[]>([])
 
   useLayoutEffect(() => {
@@ -262,7 +264,7 @@ function Card({
           >
             {previews.map((p) => (
               <span key={p.id} className="page-db__card-field" data-card-prop={p.name}>
-                <span className="page-db__card-label">{p.name}</span>
+                {showLabels ? <span className="page-db__card-label">{p.name}</span> : null}
                 <span className="page-db__card-value">{p.node}</span>
               </span>
             ))}
