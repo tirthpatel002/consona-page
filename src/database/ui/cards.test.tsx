@@ -49,7 +49,7 @@ async function mountBoard() {
 describe('board and gallery cards', () => {
   it('puts the row checkbox before the title in the card head', async () => {
     const { el, unmount } = await mountBoard()
-    const head = el.querySelector('.page-db__card-head')
+    const head = document.querySelector('.page-db__card-head')
     expect(head).not.toBeNull()
     const children = [...(head?.children ?? [])]
     const check = children[0] as HTMLInputElement | undefined
@@ -62,7 +62,7 @@ describe('board and gallery cards', () => {
 
   it('draws every property the schema gives it, in the view order, with no count baked in', async () => {
     const { el, unmount } = await mountBoard()
-    const props = el.querySelector('.page-db__card-props')
+    const props = document.querySelector('.page-db__card-props')
     const names = [...(props?.querySelectorAll('[data-card-prop]') ?? [])].map((n) => n.getAttribute('data-card-prop'))
     // Owner, Area, Note, Extra: every filled property that is not the title and not the group-by.
     expect(names).toEqual(['Owner', 'Area', 'Note', 'Extra'])
@@ -71,7 +71,7 @@ describe('board and gallery cards', () => {
 
   it('names every value it shows, so a number or a checkbox is not a bare control', async () => {
     const { el, unmount } = await mountBoard()
-    const fields = [...el.querySelectorAll('.page-db__card-field')]
+    const fields = [...document.querySelectorAll('.page-db__card-field')]
     expect(fields.length).toBeGreaterThan(0)
     for (const field of fields) {
       const label = field.querySelector('.page-db__card-label')?.textContent ?? ''
@@ -90,20 +90,20 @@ describe('board and gallery cards', () => {
       })
     })
     await settle()
-    const names = [...el.querySelectorAll('[data-card-prop]')].map((n) => n.getAttribute('data-card-prop'))
+    const names = [...document.querySelectorAll('[data-card-prop]')].map((n) => n.getAttribute('data-card-prop'))
     expect(names).toEqual(['Extra', 'Owner'])
     unmount()
   })
 
   it('opens a real actions menu from the head', async () => {
     const { el, unmount } = await mountBoard()
-    const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
+    const button = document.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
     expect(button?.getAttribute('aria-haspopup')).toBe('menu')
     act(() => button?.click())
-    const items = [...el.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent ?? '')
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent ?? '')
     expect(items).toEqual(expect.arrayContaining(['Open', 'Duplicate', 'Delete']))
     act(() => {
-      const del = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((n) => n.textContent === 'Delete')
+      const del = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((n) => n.textContent === 'Delete')
       del?.click()
     })
     unmount()
@@ -111,7 +111,7 @@ describe('board and gallery cards', () => {
 
   it('lays the properties out in a fixed grid, not a content flow', async () => {
     const { el, unmount } = await mountBoard()
-    const grid = el.querySelector<HTMLElement>('.page-db__card-props')
+    const grid = document.querySelector<HTMLElement>('.page-db__card-props')
     expect(grid?.style.getPropertyValue('--card-columns')).toBe('1')
     expect([...(grid?.children ?? [])].every((child) => child.className.includes('page-db__card-field'))).toBe(true)
     unmount()
@@ -120,34 +120,34 @@ describe('board and gallery cards', () => {
   it('keeps the count of hidden values outside the clamped area', async () => {
     const { el, unmount } = await mountBoard()
     // jsdom has no layout, so the count is forced by rendering a card that shows fewer values than it holds.
-    const props = el.querySelector('.page-db__card-props')
+    const props = document.querySelector('.page-db__card-props')
     expect(props).not.toBeNull()
-    const rest = el.querySelector('.page-db__card-rest')
+    const rest = document.querySelector('.page-db__card-rest')
     if (rest) expect(props?.contains(rest)).toBe(false)
     unmount()
   })
 
   it('sets a row icon from the card menu and shows it in the head', async () => {
     const { el, store, unmount } = await mountBoard()
-    const button = el.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
+    const button = document.querySelector<HTMLButtonElement>('.page-db__card-menu-btn')
     act(() => button?.click())
     // The picker lives in its own popover, opened from the menu's Icon line.
-    act(() => el.querySelector<HTMLButtonElement>('.page-db__icon-menu-btn')?.click())
+    act(() => document.querySelector<HTMLButtonElement>('.page-db__icon-menu-btn')?.click())
     await settle()
-    const pick = el.querySelector<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')
+    const pick = document.querySelector<HTMLButtonElement>('.page-db__icon-picker .page-db__icon-grid button')
     expect(pick).not.toBeNull()
     act(() => pick?.click())
     await settle()
     const stored = (await store.getRow('d1', 'r1'))?.icon
     expect(stored).toBeTruthy()
-    expect(el.querySelector('.page-db__row-icon')?.textContent).toBe(stored)
+    expect(document.querySelector('.page-db__row-icon')?.textContent).toBe(stored)
     unmount()
   })
 
   it('offers no select control inside the card', async () => {
     const { el, unmount } = await mountBoard()
-    expect(el.querySelector('.page-db__card select')).toBeNull()
-    expect(el.querySelector('.page-db__card-move')).toBeNull()
+    expect(document.querySelector('.page-db__card select')).toBeNull()
+    expect(document.querySelector('.page-db__card-move')).toBeNull()
     unmount()
   })
 })

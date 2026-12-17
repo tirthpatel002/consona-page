@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
+import { Popover } from '../../editor/core'
 import type { Property, StoredRow } from '../types'
 import { RowIconMenuItem, rowIconNode } from './rowIcon'
 import { CellDisplay } from './cells'
@@ -119,17 +120,6 @@ function Card({
     }
   }, [])
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const close = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null
-      if (!target?.closest('.page-db__card-menu-wrap')) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-    }
-  }, [menuOpen])
   const [clipped, setClipped] = useState<readonly string[]>([])
 
   useLayoutEffect(() => {
@@ -195,21 +185,25 @@ function Card({
         >
           {text || 'Untitled'}
         </button>
-        <span className="page-db__card-menu-wrap">
-          <button
-            type="button"
-            className="page-db__card-menu-btn"
-            aria-label={`Actions for ${text || 'Untitled'}`}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => {
-              setMenuOpen((was) => !was)
-            }}
-          >
-            <MoreHorizontal size={14} aria-hidden="true" />
-          </button>
-          {menuOpen ? (
-            <span className="page-db__card-menu" role="menu">
+        <Popover
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          label={`Actions for ${text || 'Untitled'}`}
+          className="page-db__card-menu"
+          role="menu"
+          trigger={({ toggle }) => (
+            <button
+              type="button"
+              className="page-db__card-menu-btn"
+              aria-label={`Actions for ${text || 'Untitled'}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={toggle}
+            >
+              <MoreHorizontal size={14} aria-hidden="true" />
+            </button>
+          )}
+        >
               {props.locked ? null : (
                 <RowIconMenuItem
                   icon={row.icon}
@@ -257,9 +251,7 @@ function Card({
                   Delete
                 </button>
               )}
-            </span>
-          ) : null}
-        </span>
+        </Popover>
       </div>
       {previews.length ? (
         <div className="page-db__card-body">

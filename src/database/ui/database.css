@@ -442,10 +442,9 @@
   color: var(--page-fg);
 }
 .page-db__row-menu {
-  right: 0;
-  left: auto;
+  /* Placement and z-order belong to .page-popover: a row menu that positions itself is a row menu the
+     table's scroll box can clip. */
   min-width: 14rem;
-  z-index: 60;
   max-height: min(24rem, 70vh);
   overflow-y: auto;
 }
@@ -992,10 +991,6 @@
   color: var(--page-fg);
 }
 .page-db__card-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 5;
   display: flex;
   flex-direction: column;
   min-width: 8rem;
@@ -2629,7 +2624,6 @@
 .page-db__datepop {
   width: 240px;
   padding: 10px;
-  z-index: 60;
 }
 /* A link cell reads as a link, with the editor one click behind a small control. */
 .page-db__linkcell {

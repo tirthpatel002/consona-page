@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useFloatingPlacement } from './placement'
 
@@ -17,7 +17,11 @@ export interface PopoverProps {
    * The trigger and the panel together: the popover anchors to the trigger's own box, so a caller never
    * measures it, and the trigger keeps the open state in one place. The caller owns `open`.
    */
-  readonly trigger?: (props: { readonly open: boolean; readonly toggle: () => void }) => ReactNode
+  readonly trigger?: (props: {
+    readonly open: boolean
+    /** Pass it straight to `onClick`: the press carries the trigger element the panel anchors to. */
+    readonly toggle: (event?: { readonly currentTarget?: EventTarget | null }) => void
+  }) => ReactNode
   readonly open?: boolean
   readonly onOpenChange?: (open: boolean) => void
   /** Panel alignment against the anchor: its left edge (default) or its right edge. */
@@ -53,17 +57,21 @@ export function Popover({
   role = 'dialog',
 }: PopoverProps) {
   const triggerRef = useRef<HTMLSpanElement>(null)
+  const anchorEl = useRef<Element | null>(null)
+  const [openedAt, setOpenedAt] = useState<DOMRect | null>(null)
   const close = () => {
     if (onClose) onClose()
     else onOpenChange?.(false)
   }
-  // A trigger's box is read live, so the panel tracks it; the wrapper itself has no box of its own.
+  // A trigger's box is read live, so the panel tracks it; the rect taken at the press places the first
+  // frame, before the trigger element is even reachable.
   // Memoized: placement compares getter anchors by identity, and a new one every render would loop.
   const getAnchor = useCallback(() => {
     if (typeof anchor === 'function') return anchor()
     if (anchor) return anchor
-    return triggerRef.current?.firstElementChild?.getBoundingClientRect() ?? null
-  }, [anchor])
+    const el = anchorEl.current
+    return el?.isConnected ? el.getBoundingClientRect() : openedAt
+  }, [anchor, openedAt])
   const { ref, placement } = useFloatingPlacement<HTMLDivElement>(getAnchor, { align })
   const shown = trigger ? open === true : true
 
@@ -113,8 +121,14 @@ export function Popover({
       <span ref={triggerRef} style={{ display: 'contents' }}>
         {trigger({
           open: open === true,
-          toggle: () => {
-            onOpenChange?.(!(open === true))
+          toggle: (event) => {
+            const next = !(open === true)
+            if (next) {
+              const el = (event?.currentTarget as Element | undefined) ?? triggerRef.current?.firstElementChild ?? null
+              anchorEl.current = el
+              setOpenedAt(el?.getBoundingClientRect() ?? null)
+            }
+            onOpenChange?.(next)
           },
         })}
       </span>

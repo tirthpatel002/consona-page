@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon, lucideStrokeForSize } from '../ui/Icon'
 import { isMenuNavKey, moveActiveIndex } from '../menu/menuNavigation'
 import { MenuFlyout } from '../ui/MenuFlyout'
@@ -148,7 +149,7 @@ export function BlockHandleMenu({ sections, getAnchor, onClose, ignore }: BlockH
     event.stopPropagation()
   }
 
-  return (
+  return createPortal(
     <div
       className="page-handle-menu"
       role="menu"
@@ -181,6 +182,7 @@ export function BlockHandleMenu({ sections, getAnchor, onClose, ignore }: BlockH
           ))}
         </div>
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }
