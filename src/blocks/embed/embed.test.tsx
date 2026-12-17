@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
-import { EmbedBlock } from './EmbedBlock'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EMBED_LOAD_TIMEOUT_MS, EmbedBlock } from './EmbedBlock'
 import { isEmbeddableUrl } from './model'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -82,5 +82,38 @@ describe('an embed block', () => {
     })
     expect(stored).toBe('')
     unmount()
+  })
+})
+
+describe('an embed that never loads', () => {
+  it('collapses its empty frame to the link and a line of text', () => {
+    vi.useFakeTimers()
+    const { el, unmount } = show('https://player.vimeo.com/video/76979871')
+    const frame = () => el.querySelector('.page-embed__frame')
+    expect(frame()?.hasAttribute('data-stalled')).toBe(false)
+    act(() => {
+      vi.advanceTimersByTime(EMBED_LOAD_TIMEOUT_MS + 10)
+    })
+    expect(frame()?.hasAttribute('data-stalled')).toBe(true)
+    expect(el.querySelector('.page-embed__error')?.textContent).toContain('did not load')
+    // The address is still there to click.
+    expect(el.querySelector('.page-embed__link')?.getAttribute('href')).toBe('https://player.vimeo.com/video/76979871')
+    unmount()
+    vi.useRealTimers()
+  })
+
+  it('keeps the frame when the page does load, even after the timeout has passed', () => {
+    vi.useFakeTimers()
+    const { el, unmount } = show('https://example.com/a')
+    act(() => {
+      el.querySelector('iframe')?.dispatchEvent(new Event('load'))
+    })
+    act(() => {
+      vi.advanceTimersByTime(EMBED_LOAD_TIMEOUT_MS + 10)
+    })
+    expect(el.querySelector('.page-embed__frame')?.hasAttribute('data-stalled')).toBe(false)
+    expect(el.querySelector('.page-embed__error')).toBeNull()
+    unmount()
+    vi.useRealTimers()
   })
 })

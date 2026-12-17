@@ -136,6 +136,10 @@
   opacity: 0.45;
   cursor: default;
 }
+/* A frame that never loaded is not shown as an empty rectangle: the link and a line of text stand in for it. */
+.page-embed__frame[data-stalled] {
+  display: none;
+}
 .page-embed__error {
   color: #d44c47;
   font-size: 12px;

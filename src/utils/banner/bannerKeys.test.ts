@@ -25,3 +25,14 @@ describe('repositioning a cover without a mouse', () => {
     expect(source).toContain('setZoom((current) => clampZoom(current + delta))')
   })
 })
+
+describe('the banner focus ring', () => {
+  it('is designed, not the UA outline', () => {
+    const css = readFileSync(new URL('./banner.css', import.meta.url), 'utf8')
+    const start = css.indexOf('.app-banner:focus-visible')
+    expect(start).toBeGreaterThan(-1)
+    const rule = css.slice(start, css.indexOf('}', start))
+    expect(rule).toContain('outline: 2px solid rgba(255, 255, 255, 0.95)')
+    expect(rule).toContain('outline-offset: -3px')
+  })
+})

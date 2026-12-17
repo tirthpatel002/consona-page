@@ -523,3 +523,12 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* The banner is focusable while its edit layer is open, so it needs a designed ring: the UA outline on a 1280-wide
+   element drew a black border down both edges and along the bottom of the cover. A light ring inside a dark one
+   reads on a dark cover and on a pale one, where a single-colour ring disappears. */
+.app-banner:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.95);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
