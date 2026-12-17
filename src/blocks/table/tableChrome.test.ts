@@ -58,3 +58,17 @@ describe('table chrome at rest', () => {
     expect(open).not.toContain('color: var(--page-selection)')
   })
 })
+
+describe('table edge fades', () => {
+  it('paints them above the cells and never as a click target', () => {
+    const fade = block('.native-table::after')
+    expect(fade).toContain('pointer-events: none')
+    expect(fade).toContain('opacity: 0')
+    expect(fade).toContain('z-index: 4')
+  })
+
+  it('shows each fade only from its own state class', () => {
+    expect(css).toContain('.native-table.is-more-right::after')
+    expect(css).toContain('.native-table.is-more-left::before')
+  })
+})

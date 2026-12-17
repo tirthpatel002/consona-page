@@ -296,6 +296,36 @@
 .native-table__scroll {
   position: relative;
 }
+/*
+ * Edge fades (NativeTableView + scrollFade.ts): shown only while the table runs past that edge, drawn above
+ * the cells and never a click target, so the column cut at the block's edge reads as "there is more".
+ */
+.native-table::before,
+.native-table::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.native-table::before {
+  left: 0;
+  background: linear-gradient(to right, var(--page-bg), transparent);
+  border-radius: var(--nt-radius) 0 0 var(--nt-radius);
+}
+.native-table::after {
+  right: 0;
+  background: linear-gradient(to left, var(--page-bg), transparent);
+  border-radius: 0 var(--nt-radius) var(--nt-radius) 0;
+}
+.native-table.is-more-left::before,
+.native-table.is-more-right::after {
+  opacity: 1;
+}
 .native-table__reorder {
   position: absolute;
   z-index: 3;
