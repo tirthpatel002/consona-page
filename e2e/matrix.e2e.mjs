@@ -87,12 +87,14 @@ try {
         width,
         verdict: ok
           ? 'ok'
-          : `FAIL page ${m.pageScroll}/${m.viewport} spills ${m.spillCount} alert ${m.alert} content ${m.content} inset ${inset} new ${newInset}`,
+          : `FAIL page ${m.pageScroll}/${m.viewport} spills ${m.spillCount} inset ${inset} new ${newInset} content ${m.content}`,
         sample: m.spills[0] ?? '',
+        inset,
+        newInset,
       })
     }
   }
-  for (const r of rows) console.log(`${r.verdict === 'ok' ? 'ok  ' : 'FAIL'} ${String(r.width).padStart(4)} ${r.view}${r.sample ? `  ${r.sample}` : ''}${r.verdict === 'ok' ? '' : `  ${r.verdict}`}`)
+  for (const r of rows) console.log(`${r.verdict === 'ok' ? 'ok  ' : 'FAIL'} ${String(r.width).padStart(4)} ${r.view} inset ${r.inset} new ${r.newInset}${r.verdict === 'ok' ? '' : `  ${r.verdict}`}`)
 } catch (e) {
   failed = true
   console.error(e)
