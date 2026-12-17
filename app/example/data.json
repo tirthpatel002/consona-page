@@ -326,7 +326,7 @@
         "sorts": [],
         "group": {
           "property": "stage",
-          "hideEmpty": true,
+          "hideEmpty": false,
           "order": [],
           "hidden": []
         },

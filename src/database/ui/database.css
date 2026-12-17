@@ -248,6 +248,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A filter or sort that is only yours yet: a dashed edge and the word "yours", so it never reads as the
+   view's own state that everyone else sees. */
+.page-db__view-chip.is-mine {
+  border-style: dashed;
+}
+.page-db__view-chip-tag {
+  flex: none;
+  padding: 0 4px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--page-accent, var(--page-muted-fg));
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
 .page-db__view-chip-x {
   flex: none;
   border: 0;
@@ -1184,6 +1200,28 @@
 }
 
 /* board and gallery */
+.page-db__board-wrap {
+  position: relative;
+  min-width: 0;
+}
+/* The cue that the board continues sideways: a soft fade on the side that has more. It sits over the block's
+   edge rather than taking a column's width, and it never catches a click. */
+.page-db__board-fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2.25rem;
+  pointer-events: none;
+  z-index: 1;
+}
+.page-db__board-fade[data-side='end'] {
+  right: 0;
+  background: linear-gradient(to right, transparent, var(--page-bg));
+}
+.page-db__board-fade[data-side='start'] {
+  left: 0;
+  background: linear-gradient(to left, transparent, var(--page-bg));
+}
 .page-db__board {
   /* A board is read column by column, so a scroll settles on a column's left edge rather than stopping with
      a card cut in half. A cut card is unreadable; a cut table row is still a row. This is our decision, not a

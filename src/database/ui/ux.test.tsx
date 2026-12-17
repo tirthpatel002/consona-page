@@ -49,6 +49,42 @@ describe('database UX', () => {
     unmount()
   })
 
+  it('shows a filter that is only yours as a chip marked yours, and its clear drops it without touching the view', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    act(() => byText(el, '+ Add filter')?.click())
+    await settle()
+    // Closing the panel leaves a filter that was never saved.
+    act(() => byText(el, 'Filter')?.click())
+    await settle()
+    const chip = q(el, '.page-db__view-chip.is-mine')
+    expect(chip).not.toBeNull()
+    expect(chip?.textContent).toContain('yours')
+    // The reader can see what it is and clear it, which puts the view back rather than editing it.
+    act(() => chip?.querySelector('button')?.click())
+    await settle()
+    expect(q(el, '.page-db__view-chip')).toBeNull()
+    const stored = await store.getDatabase('d1')
+    expect(stored?.schema.views[0]?.filter ?? null).toBeNull()
+    unmount()
+  })
+
+  it('shows a sort that is only yours the same way', async () => {
+    const { el, unmount } = await setup()
+    act(() => byText(el, 'Sort')?.click())
+    act(() => byText(el, '+ Add sort')?.click())
+    await settle()
+    act(() => byText(el, 'Sort')?.click())
+    await settle()
+    const chip = q(el, '.page-db__view-chip.is-mine')
+    expect(chip).not.toBeNull()
+    expect(chip?.textContent).toMatch(/ascending|descending/)
+    act(() => chip?.querySelector('button')?.click())
+    await settle()
+    expect(q(el, '.page-db__view-chip')).toBeNull()
+    unmount()
+  })
+
   it('the filter panel builds nested And/Or groups and saves them to the view', async () => {
     const { el, store, unmount } = await setup()
     act(() => byText(el, 'Filter')?.click())

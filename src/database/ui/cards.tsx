@@ -289,6 +289,26 @@ function Card({
 export function BoardView(props: ViewBodyProps) {
   const { view, schema, groups, locked } = props
   const [over, setOver] = useState<string | null>(null)
+  // The board scrolls sideways, and a column cut at the block's edge is not a cue that there is another one.
+  // A soft fade on the side with more board says so without stealing the last column's space.
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  const [more, setMore] = useState({ start: false, end: false })
+  useEffect(() => {
+    const el = boardRef.current
+    if (!el) return
+    const read = () => {
+      const max = el.scrollWidth - el.clientWidth
+      setMore({ start: el.scrollLeft > 4, end: max - el.scrollLeft > 4 })
+    }
+    read()
+    el.addEventListener('scroll', read, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read)
+    observer?.observe(el)
+    return () => {
+      el.removeEventListener('scroll', read)
+      observer?.disconnect()
+    }
+  }, [])
   const groupProp = view.group ? schema.properties.find((p) => p.id === view.group?.property) : undefined
   if (!groups || !groupProp) {
     return <p className="page-db__muted">Choose a property to group the board by (Group tab).</p>
@@ -299,7 +319,8 @@ export function BoardView(props: ViewBodyProps) {
     if (set && !locked) props.onCell(rowId, groupProp, set.value)
   }
   return (
-    <div className="page-db__board" role="list">
+    <div className="page-db__board-wrap">
+      <div className="page-db__board" role="list" ref={boardRef}>
       {groups.map((g) => (
         <section
           key={g.key}
@@ -344,6 +365,9 @@ export function BoardView(props: ViewBodyProps) {
           )}
         </section>
       ))}
+      </div>
+      <span className="page-db__board-fade" data-side="start" hidden={!more.start} aria-hidden="true" />
+      <span className="page-db__board-fade" data-side="end" hidden={!more.end} aria-hidden="true" />
     </div>
   )
 }

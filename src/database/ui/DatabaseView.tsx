@@ -91,10 +91,23 @@ function conditionSummary(node: FilterNode, schema: DatabaseSchema): string {
  * One applied filter or sort, readable without opening a menu, with its own way out. A count ("Filter 1")
  * told the reader something was applied but not what.
  */
-function ViewStateChip({ label, onClear }: { readonly label: string; readonly onClear: () => void }) {
+function ViewStateChip({
+  label,
+  onClear,
+  mine = false,
+}: {
+  readonly label: string
+  readonly onClear: () => void
+  /** True for a filter or sort that is only the reader's until they save it for everyone. */
+  readonly mine?: boolean
+}) {
   return (
-    <span className="page-db__view-chip">
+    <span
+      className={`page-db__view-chip${mine ? ' is-mine' : ''}`}
+      title={mine ? 'Only you see this until you save it for everyone' : undefined}
+    >
       <span className="page-db__view-chip-text">{label}</span>
+      {mine ? <span className="page-db__view-chip-tag">yours</span> : null}
       <button type="button" className="page-db__view-chip-x" aria-label={`Clear ${label}`} onClick={onClear}>
         ×
       </button>
@@ -286,6 +299,8 @@ function Loaded({
   const shownRows = nesting ? nesting.rows : result.rows
   const filterTree = filterDirty ? draftFilter : view.filter
   const filterCount = countConditions(filterTree)
+  /** The sorts actually applied: a personal set replaces the saved one until it is saved or reset. */
+  const sortsShown = draftSorts ?? view.sorts
   const peekRow = peek ? rows.find((r) => r.id === peek.rowId) : undefined
 
   // The message belongs where the first row would be, inside the table's body, so the reader sees one table
@@ -943,24 +958,37 @@ function Loaded({
           ) : null}
         </div>
       </div>
-      {view.filter || view.sorts.length > 0 ? (
+      {filterTree || sortsShown.length > 0 ? (
         <div className="page-db__chips-row">
-          {view.filter ? (
+          {filterTree ? (
             <ViewStateChip
-              label={conditionSummary(view.filter, schema)}
+              label={conditionSummary(filterTree, schema)}
+              mine={filterDirty}
               onClear={() => {
-                setDraftFilter(null)
+                if (filterDirty) {
+                  // A filter that was never saved is the reader's own: clearing it puts the view back, it does
+                  // not touch what everyone else sees.
+                  setDraftFilter(null)
+                  setFilterDirty(false)
+                  return
+                }
                 edit([{ op: 'updateView', id: view.id, changes: { filter: null } }])
               }}
             />
           ) : null}
-          {view.sorts.map((rule) => {
+          {sortsShown.map((rule) => {
             const name = schema.properties.find((p) => p.id === rule.property)?.name ?? 'Property'
             return (
               <ViewStateChip
                 key={rule.property}
                 label={`${name} ${rule.direction === 'asc' ? 'ascending' : 'descending'}`}
+                mine={draftSorts !== null}
                 onClear={() => {
+                  if (draftSorts !== null) {
+                    const next = draftSorts.filter((x) => x.property !== rule.property)
+                    setDraftSorts(next.length ? next : null)
+                    return
+                  }
                   edit([
                     {
                       op: 'updateView',
