@@ -624,9 +624,25 @@
   flex-wrap: nowrap;
   min-width: 0;
   max-width: 100%;
+  /* A range wider than its column ends in an ellipsis like every other value, rather than running under the
+     next column's edge. */
+  overflow: hidden;
 }
 .page-db__date input {
   width: auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A date is a button, not an input: it shares the column with the end date and the arrow, and each end ends in
+   an ellipsis when the range is wider than the cell. */
+.page-db__date .page-db__dateinput {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .page-db__date-arrow {
   flex: 0 0 auto;
@@ -2884,6 +2900,10 @@
   align-items: center;
   gap: 0.375rem;
   min-width: 0;
+  /* The cell caps at its column: without this an inline-flex row sized itself to the URL (226px in a 90px
+     column) and the cell clipped it mid-address instead of ending it in an ellipsis. */
+  max-width: 100%;
+  overflow: hidden;
 }
 /* A place is a field plus its search control on one line: a row that wraps to two lines makes every row
    in the table taller than a line of text. */
@@ -2914,6 +2934,8 @@
      once the pointer is on it (or it is focused), so a column of them does not turn into a wall of blue. */
   color: inherit;
   text-decoration: none;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
