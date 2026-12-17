@@ -110,7 +110,13 @@ export const OneLineChips = createContext(false)
  */
 export function ChipLine({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   const clamp = useContext(OneLineChips)
-  const items = Children.toArray(children)
+  // Only chips are counted and clamped. A cell also holds controls that are not values - the "+" that adds a
+  // person or a tag - and counting those turned one person into a "+2" chip with no face and no name.
+  const all = Children.toArray(children)
+  const isChip = (node: ReactNode) =>
+    Boolean(node && typeof node === 'object' && (node as { type?: unknown }).type === 'span')
+  const items = all.filter(isChip)
+  const tail = all.filter((node) => !isChip(node))
   // One chip is a value, not a list: a "+1" in its place would hide the only person the cell has, so it stays
   // and shrinks with an ellipsis instead.
   const single = items.length === 1
@@ -139,6 +145,7 @@ export function ChipLine({ children, className }: { readonly children: ReactNode
           +{hidden}
         </span>
       ) : null}
+      {tail}
       {/* The full run, laid out off-screen at the cell's own width: what fits is measured here, so the count
           does not depend on how many chips are drawn. */}
       <span ref={probe} className="page-db__chip-probe" aria-hidden="true">

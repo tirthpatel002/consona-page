@@ -855,17 +855,6 @@
 .page-db__person {
   height: var(--page-control-height);
 }
-/* A cell holding one chip shrinks it rather than swapping it for a count: the avatar stays and the name
-   truncates, which is the only reading a phone-width person column has. */
-.page-db__chips--single > .page-db__chip {
-  min-width: 0;
-  flex: 0 1 auto;
-}
-.page-db__chips--single > .page-db__chip > .page-db__chip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .page-db__avatar {
   display: inline-flex;
@@ -907,6 +896,17 @@
   vertical-align: middle;
   background: var(--chip, #e3e2e0);
   color: var(--chip-ink, #32302c);
+}
+/* A cell holding one chip shrinks it rather than swapping it for a count: the avatar stays and the name
+   truncates, which is the only reading a phone-width person column has. */
+.page-db__chips--single > .page-db__chip {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.page-db__chips--single > .page-db__chip > .page-db__chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The label is what ellipsizes; the chip keeps its box and the remove control keeps its slot. */
 .page-db__chip-text {
