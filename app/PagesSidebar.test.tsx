@@ -142,7 +142,12 @@ describe('page sidebar', () => {
     // title no longer reserves a right padding for buttons that float above it.
     expect(rule('.pages-row')).toContain('grid-template-columns: minmax(0, 1fr) auto')
     expect(open).not.toContain('3.25rem')
-    expect(rule('.pages-actions')).toContain('position: static')
+    const actions = rule('.pages-actions')
+    expect(actions).toContain('position: static')
+    // Flat on the row, like the reference: no pill, no border, no shadow around the two controls.
+    expect(actions).toContain('background: none')
+    expect(actions).toContain('box-shadow: none')
+    expect(actions).not.toContain('1px solid')
   })
 })
 

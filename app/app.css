@@ -221,11 +221,13 @@ body {
   align-items: center;
   gap: 0.05rem;
   flex-wrap: nowrap;
+  /* Flat on the row's own surface: no border, no shadow, no pill. The controls belong to the row, not on top
+     of it. */
   padding: 0.1rem;
-  background: var(--page-bg);
-  border: 1px solid var(--page-border, currentColor);
+  background: none;
+  border: 0;
   border-radius: var(--page-r-1);
-  box-shadow: 0 2px 10px oklch(0.25 0.01 260 / 0.12);
+  box-shadow: none;
   opacity: 0;
   pointer-events: none;
 }
