@@ -2703,9 +2703,15 @@
   flex: 1 1 auto;
 }
 .page-db__place .page-db__link-btn {
-  /* The lookup control sits on the text line, not above it: a taller button sets the row's height. */
+  /* The lookup control sits on the text line, not above it: a taller button sets the row's height. It also
+     stays out of sight until the cell is in reach, so a narrow column shows the place and not half a word. */
   height: 20px;
   padding: 0 0.25rem;
+  opacity: 0;
+}
+.page-db__td:hover .page-db__place .page-db__link-btn,
+.page-db__td:focus-within .page-db__place .page-db__link-btn {
+  opacity: 1;
 }
 .page-db__linkcell a {
   /* A URL or an address reads as the cell's own text, like every other value; it only looks like a link

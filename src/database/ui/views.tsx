@@ -386,10 +386,15 @@ function RowActions({
   )
 }
 
-/** Left offset of a frozen column, or undefined when the column scrolls. The checkbox gutter is 36px wide. */
+/** The checkbox gutter's width, kept in step with --db-gutter in database.css. */
+const GUTTER_WIDTH = 32
+
+/** Left offset of a frozen column, or undefined when the column scrolls. */
 function stickyLeft(columns: readonly ColumnState[], view: View, index: number): number | undefined {
   if (index >= view.frozenColumns) return undefined
-  let left = 36
+  // The gutter's own width, not a remembered number: a 4px shortfall leaves a slot where the columns
+  // scrolling underneath show through beside the frozen title.
+  let left = GUTTER_WIDTH
   for (let i = 0; i < index; i++) left += columns[i]?.width ?? 0
   return left
 }
