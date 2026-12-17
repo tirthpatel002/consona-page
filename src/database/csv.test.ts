@@ -53,4 +53,46 @@ describe('csv', () => {
     expect(lines[1]).toBe('One,"Nadia Rahman, Ivy Chen",Sara Okonjo')
     expect(lines[2]).toBe('Two,Marcus Bell,')
   })
+
+  it('writes a date range as two ISO columns and a file as its URL', () => {
+    const schema = newDatabaseSchema('T')
+    const title = schema.properties[0]
+    const date = makeProperty('Target date', 'date', { includeTime: false })
+    const cover = makeProperty('Cover', 'files', {})
+    const act = makeProperty('Approve', 'button', {})
+    const withProps = { ...schema, properties: [title, date, cover, act] }
+    const rows: StoredRow[] = [
+      {
+        id: 'r1',
+        values: {
+          [title.id]: 'One',
+          [date.id]: { start: '2027-01-18', end: '2027-01-28' },
+          [cover.id]: [{ name: 'cover.jpg', url: 'https://cdn.example.com/cover.jpg' }],
+          [act.id]: null,
+        },
+      },
+      {
+        id: 'r2',
+        values: { [title.id]: 'Two', [date.id]: { start: '2027-03-08' }, [cover.id]: [], [act.id]: null },
+      },
+    ] as unknown as StoredRow[]
+    const lines = exportCsv(withProps, rows).trim().split('\r\n')
+    expect(lines[0]).toBe('Name,Target date start,Target date end,Cover,Approve')
+    expect(lines[1]).toBe('One,2027-01-18,2027-01-28,https://cdn.example.com/cover.jpg,')
+    expect(lines[2]).toBe('Two,2027-03-08,,,')
+  })
+
+  it('round-trips a cell with a newline and a cell with a quote', () => {
+    const schema = newDatabaseSchema('T')
+    const title = schema.properties[0]
+    const notes = makeProperty('Notes', 'text', {})
+    const withProps = { ...schema, properties: [title, notes] }
+    const rows: StoredRow[] = [
+      { id: 'r1', values: { [title.id]: 'Line one\nline two', [notes.id]: 'He said "stop", twice' } },
+    ]
+    const text = exportCsv(withProps, rows)
+    expect(text).toBe('Name,Notes\r\n"Line one\nline two","He said ""stop"", twice"\r\n')
+    const back = parseCsv(text)
+    expect(back[1]).toEqual(['Line one\nline two', 'He said "stop", twice'])
+  })
 })
