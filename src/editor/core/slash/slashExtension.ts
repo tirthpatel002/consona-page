@@ -1,5 +1,6 @@
 import { removeSlashRange } from './operations'
 import { Extension } from '@tiptap/core'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import Suggestion from '@tiptap/suggestion'
 import { filterSlashItems } from './filterSlashItems'
@@ -18,6 +19,18 @@ const slashPluginKey = new PluginKey('slashMenu')
  * keeps them instead of closing the menu the moment one is typed.
  */
 export const slashTrigger = { char: '/', allowSpaces: true } as const
+
+/**
+ * Whether a "/" typed at `from` should open the menu: only at the start of a block or after whitespace, never
+ * inside a word. Typing "/" mid-word ("their /bulletreconciliation") is prose, and a menu that opens there also
+ * leaves the literal text behind. `from` is the position of the "/" itself.
+ */
+export function slashAllowedAt(doc: PMNode, from: number): boolean {
+  const $from = doc.resolve(from)
+  if ($from.parent.type.name === 'codeBlock') return false
+  const before = doc.textBetween($from.start(), from, '\n', '\n')
+  return before.length === 0 || /\s$/.test(before)
+}
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -121,7 +134,7 @@ export function createSlashExtension(options: SlashExtensionOptions) {
           pluginKey: slashPluginKey,
           char: slashTrigger.char,
           allowSpaces: slashTrigger.allowSpaces,
-          allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name !== 'codeBlock',
+          allow: ({ state, range }) => slashAllowedAt(state.doc, range.from),
           items: ({ query }) => filterSlashItems(items, query),
           command: ({ editor, range, props: item }) => {
             removeSlashRange.run(editor, range.from, range.to, false)

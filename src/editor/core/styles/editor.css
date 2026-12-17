@@ -244,6 +244,16 @@
   box-shadow: none;
 }
 
+/*
+ * Containers: a block whose content is other blocks. The children slot is indented one nesting step past the
+ * container's own chrome (`--page-container-indent`, set by the container), so nesting reads as nesting in the
+ * layout and not only in the tree. A container whose children sit in its own content column (a callout) leaves
+ * the indent at 0.
+ */
+.page-container__children {
+  padding-left: var(--page-container-indent, 0);
+}
+
 /* Embedded blocks */
 .page-block {
   position: relative;

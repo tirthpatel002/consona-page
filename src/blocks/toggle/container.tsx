@@ -52,7 +52,7 @@ export const toggleContainer = defineContainerBlock<ToggleContainerProps>({
             <span className="page-toggle-embed__title">{props.title || 'Toggle'}</span>
           )}
         </div>
-        <div className="page-toggle-embed__children">{children}</div>
+        {children}
       </div>
     )
   },
