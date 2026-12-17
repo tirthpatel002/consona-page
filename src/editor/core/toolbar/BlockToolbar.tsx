@@ -1,7 +1,8 @@
 import type { Editor, EditorEvents } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useFloatingPlacement } from '../ui/placement'
 import { allActions, type BlockToolbarAction, type BlockToolbarDefinition } from './blockToolbarDefinition'
 import { MenuButton } from './MenuButton'
 import { Icon } from '../ui/Icon'
@@ -63,6 +64,13 @@ export function BlockToolbar({
     equalityFn: sameSnapshot,
   })
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null)
+  // At the document level, anchored to the block, never inside it: a block whose frame clips its overflow
+  // (an image, a table, a column) clipped its own toolbar.
+  const anchorEl = useRef<HTMLElement | null>(null)
+  const { ref: barRef, placement } = useFloatingPlacement<HTMLDivElement>(
+    () => anchorEl.current?.getBoundingClientRect() ?? null,
+    { prefer: 'top', align: 'end', gap: 6, minHeight: 36 },
+  )
   const run = useCallback((action: BlockToolbarAction) => action.run(editor), [editor])
 
   useEffect(() => {
@@ -86,12 +94,20 @@ export function BlockToolbar({
   const blockDom = editor.view.nodeDOM(snapshot.pos)
   const slot = blockDom instanceof HTMLElement ? definition.slot(blockDom) : null
   if (!slot) return null
+  anchorEl.current = blockDom instanceof HTMLElement ? blockDom : null
 
   return createPortal(
     <div
+      ref={barRef}
       className="page-block-toolbar"
       role="toolbar"
       aria-label={definition.label}
+      style={{
+        position: 'fixed',
+        left: placement?.left ?? 0,
+        top: placement?.top ?? 0,
+        visibility: placement ? 'visible' : 'hidden',
+      }}
       onMouseDown={(e) => e.preventDefault()}
     >
       {definition.groups.map((group, index) => {
@@ -142,6 +158,6 @@ export function BlockToolbar({
         )
       })}
     </div>,
-    slot,
+    document.body,
   )
 }
