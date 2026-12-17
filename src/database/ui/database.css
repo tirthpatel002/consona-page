@@ -1001,7 +1001,7 @@
   line-height: var(--page-peek-title-line);
   font-weight: 700;
 }
-.page-db__peek-title :is(input, .page-db__input, [contenteditable]) {
+.page-db__peek-title > * {
   font-size: var(--page-peek-title-size);
   line-height: var(--page-peek-title-line);
   font-weight: 700;

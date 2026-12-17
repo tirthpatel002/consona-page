@@ -6,16 +6,12 @@
   min-height: 0;
 }
 
-/* Banner + toolbar read as one chrome stack: shared inset, one bottom rule on the toolbar. */
+/* Banner + toolbar read as one chrome stack: shared inset, one bottom rule on the toolbar. The toolbar's own
+   height, padding and gap come from the density tokens in editor.css; only the banner-specific bits live here. */
 .app-frame .page-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   margin: 0;
-  padding: 6px 16px;
   border-top: 0;
   border-bottom: 1px solid var(--page-border);
-  background: color-mix(in oklab, var(--page-bg) 92%, transparent);
 }
 
 .app-banner {
