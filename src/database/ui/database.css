@@ -3191,6 +3191,11 @@
   .page-db__toolbar {
     flex-wrap: wrap;
     row-gap: 0.25rem;
+    /* The bar grows to the rows it wrapped into. With the fixed 26px height it kept from the density pass,
+       the second row (New) hung below the bar's box and landed on the table's header row. */
+    height: auto;
+    min-height: var(--page-toolbar-height);
+    padding-bottom: 0.125rem;
   }
   .page-db__toolbar .page-db__new {
     margin-left: auto;
@@ -3200,6 +3205,8 @@
   .page-db__dash-body .page-db__toolbar {
     flex-wrap: wrap;
     overflow-x: visible;
+    height: auto;
+    min-height: var(--page-toolbar-height);
   }
   .page-db__board {
     scroll-snap-type: x mandatory;
@@ -3671,7 +3678,10 @@
   height: var(--page-control-height);
 }
 .page-db__toolbar {
-  height: var(--page-toolbar-height);
+  /* A minimum, not a height: the bar is one row tall when everything fits, and it has to be free to grow
+     when a narrow frame wraps New onto a second row. With a fixed height the second row hung outside the
+     bar's box and landed on the table's header. */
+  min-height: var(--page-toolbar-height);
   align-items: center;
 }
 .page-db__toolbar .page-db__btn,
