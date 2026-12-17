@@ -806,6 +806,9 @@ export function TableView(props: ViewBodyProps) {
 export function ListView(props: ViewBodyProps) {
   const { view, columns, groups, rows, schema, now } = props
   const title = columns.find((c) => c.property.type === 'title')
+  // The view's own order is the reading order: people, then the status chips, tags, the date and the numbers,
+  // then the description, then the identifiers, as the reference's list carries them. The block wraps to fit
+  // whatever the row holds, so no value needs a column of its own.
   const extras = columns.filter((c) => c.visible && c.property.type !== 'title')
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   return (
@@ -826,18 +829,7 @@ export function ListView(props: ViewBodyProps) {
                 role="listitem"
                 className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
                 data-row={r.id}
-                style={
-                  {
-                    ...style,
-                    '--list-props': extras.length,
-                    // The list follows the widths the view gives its columns, so a title column stays a title
-                    // column and a date keeps its room. Equal shares squeezed both to fragments.
-                    '--list-cols': [
-                      `minmax(7rem, ${String(title?.width ?? 260)}fr)`,
-                      ...extras.map((c) => `minmax(4rem, ${String(c.width)}fr)`),
-                    ].join(' '),
-                  } as CSSProperties
-                }
+                style={style}
               >
                 <input
                   type="checkbox"

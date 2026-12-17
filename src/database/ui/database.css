@@ -1006,16 +1006,15 @@
 }
 .page-db__list-row {
   display: grid;
-  /* Every property shares what is left after the title, so the row ends at the block edge and each cell
-     ellipsises. Sized at a 5rem minimum the seven properties outgrew the block and the last chip was
-     sliced by the container instead of ellipsised. */
-  grid-template-columns:
-    auto var(--list-cols, minmax(7rem, 1.6fr) repeat(var(--list-props, 0), minmax(4rem, 1fr))) auto auto;
+  /* The reference's shape: the record's name on the left, and its properties in a block on the right that
+     wraps over as many lines as the values need. Fixed property columns forced every value to fit one line,
+     which truncated a long value and made a narrow screen drop the column instead. */
+  grid-template-columns: auto minmax(9rem, 16rem) minmax(0, 1fr) auto auto;
   min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: start;
+  gap: 0.25rem 0.75rem;
   min-height: var(--db-row-h);
-  padding: 0 0.25rem;
+  padding: 0.375rem 0.25rem;
   border-bottom: var(--page-border-width) solid var(--page-border);
   width: 100%;
 }
@@ -1027,8 +1026,13 @@
   min-width: 8rem;
 }
 .page-db__list-props {
-  /* The wrapper is only a group: its children are the row's grid cells, so each value lines up in a column. */
-  display: contents;
+  /* The row's property block: it wraps, so a value that needs room takes a line of its own instead of being
+     truncated to keep a column. */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.625rem;
+  min-width: 0;
   color: var(--page-muted-fg);
   font-size: 0.8125rem;
 }
@@ -1036,9 +1040,8 @@
   padding: 0 0.25rem;
   border-radius: var(--page-r-atom);
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   min-width: 0;
+  max-width: 100%;
 }
 /* Phone: the title and two properties are what fits across 358px. The rest stay in the row's own panel
    rather than running off the block edge. */
@@ -1085,14 +1088,12 @@
     grid-area: 1 / 4 / 3 / 5;
   }
 }
-/* One line per cell: a second row of chips made the row twice as tall as its neighbours. */
+/* The block wraps, so a run of chips wraps inside it: the row grows to the height its values need instead of
+   truncating one to keep every row the same height. */
 .page-db__list-prop > * {
-  flex-wrap: nowrap;
-  overflow: hidden;
-  max-height: 1.75rem;
-  /* A value wider than its column ends in an ellipsis rather than being sliced at the block edge. */
+  flex-wrap: wrap;
+  min-width: 0;
   max-width: 100%;
-  text-overflow: ellipsis;
 }
 
 /* peek */

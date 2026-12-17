@@ -709,12 +709,12 @@
           },
           {
             "property": "budget",
-            "visible": false,
+            "visible": true,
             "width": 200
           },
           {
             "property": "brief",
-            "visible": false,
+            "visible": true,
             "width": 200
           },
           {
@@ -724,7 +724,7 @@
           },
           {
             "property": "ref",
-            "visible": false,
+            "visible": true,
             "width": 200
           },
           {
@@ -734,7 +734,7 @@
           },
           {
             "property": "spec",
-            "visible": false,
+            "visible": true,
             "width": 200
           },
           {

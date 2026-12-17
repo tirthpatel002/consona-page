@@ -33,10 +33,17 @@ try {
         return box.width > 1 && box.height > 1
       })
       const values = shown.map((p) => (p.textContent || '').trim())
+      const lines = new Set(shown.map((p) => Math.round(p.getBoundingClientRect().top))).size
+      const clipped = shown.filter((p) => {
+        const inner = p.firstElementChild
+        return inner && inner.scrollWidth > p.clientWidth + 1
+      }).length
       return {
         inDom: props.length,
         shown: shown.length,
         values,
+        lines,
+        clipped,
         rowRight: Math.round(row?.getBoundingClientRect().right ?? 0),
         blockRight: Math.round(document.querySelector('.page-db__list')?.getBoundingClientRect().right ?? 0),
       }
@@ -51,6 +58,15 @@ try {
     `phone row shows ${counts[390].shown} properties, desktop shows ${counts[1280].shown}`,
   )
   assert.deepEqual(counts[390].values, counts[1280].values, 'phone row carries different values from the desktop row')
+  // The block wraps rather than squeezing values into fixed columns, and no value is cut to fit.
+  assert.ok(counts[1280].lines > 1, `the block should wrap on a desktop row, it used ${counts[1280].lines} line`)
+  assert.ok(
+    counts[390].lines >= counts[1280].lines,
+    `the narrow block used ${counts[390].lines} lines, the wide one ${counts[1280].lines}`,
+  )
+  for (const width of [1280, 390]) {
+    assert.equal(counts[width].clipped, 0, `${counts[width].clipped} values are cut off at ${width}`)
+  }
   for (const width of [1280, 390]) {
     assert.ok(
       counts[width].rowRight <= counts[width].blockRight + 1,
