@@ -339,7 +339,9 @@
 
 .page-handle-menu {
   position: fixed;
-  z-index: var(--page-z-toolbar);
+  /* A menu is a popover, not a toolbar: on the toolbar rung it sat behind the bubble toolbar that can open
+     at the same time, and the last row of the menu was painted under it. */
+  z-index: var(--page-z-popover);
   min-width: 200px;
   overflow-y: auto;
   padding: 4px;
