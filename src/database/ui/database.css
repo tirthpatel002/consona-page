@@ -194,6 +194,12 @@
 .page-db__tab--add {
   font-size: 0.8125rem;
   opacity: 0.7;
+  /* One control, one line: at the end of a scrolled strip the label broke into "Add" over "view". */
+  flex: none;
+  white-space: nowrap;
+}
+.page-db__tab-add-text {
+  white-space: nowrap;
 }
 .page-db__tab-actions {
   margin-left: auto;

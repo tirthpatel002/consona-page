@@ -240,7 +240,7 @@ function Loaded({
   // one that scrolled out of sight. Runs on mount and on every view change, so it sits with the other strip
   // hooks rather than below the early returns.
   const viewCount = state.status === 'ready' ? state.db.schema.views.length : 0
-  useEffect(() => {
+  const revealActiveTab = useCallback(() => {
     const el = tabsRef.current
     if (!el) return
     const active = el.querySelector<HTMLElement>('.page-db__tab-wrap.is-active')
@@ -250,7 +250,18 @@ function Loaded({
     if (tab.left >= strip.left && tab.right <= strip.right) return
     el.scrollLeft += tab.left - strip.left - 4
     measureTabs()
-  }, [viewId, viewCount, measureTabs])
+  }, [measureTabs])
+  useEffect(() => {
+    revealActiveTab()
+  }, [viewId, viewCount, revealActiveTab])
+  // A window that narrows after the view was opened moves the tab out of the strip again, so the reveal runs on
+  // resize as well as on mount and on a view change.
+  useEffect(() => {
+    window.addEventListener('resize', revealActiveTab)
+    return () => {
+      window.removeEventListener('resize', revealActiveTab)
+    }
+  }, [revealActiveTab])
   const moveTabs = (direction: 1 | -1) => {
     const el = tabsRef.current
     if (!el) return

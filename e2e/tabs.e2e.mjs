@@ -47,7 +47,33 @@ try {
     assert.equal(m.label, name, `the open view is "${m.label}", expected "${name}"`)
     assert.ok(m.tabLeft >= m.stripLeft - 1, `open tab starts at ${m.tabLeft}, left of the strip ${m.stripLeft}`)
     assert.ok(m.tabRight <= m.stripRight + 1, `open tab ends at ${m.tabRight}, past the strip ${m.stripRight}`)
+    // The add control is one line, never "Add" over "view", wherever the strip is scrolled to.
+    const add = await page.evaluate(() => {
+      const text = document.querySelector('.page-db__tab-add-text')
+      return { label: (text?.textContent || '').trim(), lines: text ? text.getClientRects().length : 0 }
+    })
+    assert.equal(add.lines, 1, `"${add.label}" wrapped onto ${add.lines} lines`)
   }
+
+  // A window that narrows after the view was opened moves that tab out of the strip again.
+  await page.setViewport({ width: 390, height: 844 })
+  await wait(800)
+  const narrow = await page.evaluate(() => {
+    const strip = document.querySelector('.page-db__tabs')
+    const active = document.querySelector('.page-db__tab-wrap.is-active')
+    const s = strip?.getBoundingClientRect()
+    const a = active?.getBoundingClientRect()
+    return {
+      label: (active?.textContent || '').trim(),
+      tabLeft: Math.round(a?.left ?? 0),
+      tabRight: Math.round(a?.right ?? 0),
+      stripLeft: Math.round(s?.left ?? 0),
+      stripRight: Math.round(s?.right ?? 0),
+    }
+  })
+  console.log(`narrowed: ${narrow.label}: tab ${narrow.tabLeft}-${narrow.tabRight} in strip ${narrow.stripLeft}-${narrow.stripRight}`)
+  assert.ok(narrow.tabLeft >= narrow.stripLeft - 1, `after narrowing the open tab starts at ${narrow.tabLeft}, left of the strip ${narrow.stripLeft}`)
+  assert.ok(narrow.tabRight <= narrow.stripRight + 1, `after narrowing the open tab ends at ${narrow.tabRight}, past the strip ${narrow.stripRight}`)
 } catch (e) {
   failed = true
   console.error(e)
