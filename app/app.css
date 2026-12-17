@@ -338,3 +338,26 @@ body {
     padding: 0 1rem;
   }
 }
+
+/*
+ * While a row is open in the side peek, the page gives it the room: the toolbar, the banner and the page body all
+ * end where the peek begins, so nothing is left underneath a fixed panel. The toolbar and the banner are the
+ * frame's own children, which is why they need the rule as well as the page body.
+ */
+.app-frame:has(.page-db__peek--side) {
+  --peek-room: min(var(--page-peek-width), 45vw);
+}
+/* At phone width a peek is a sheet, not a side panel: there is no room to give it, so it covers the page. */
+@media (max-width: 899px) {
+  .app-frame:has(.page-db__peek--side) {
+    --peek-room: 0px;
+  }
+}
+.app-frame:has(.page-db__peek--side) :is(.page-toolbar, .app-banner) {
+  /* The strip itself has to end where the peek begins: padding would only move its contents, leaving its
+     background under the panel. */
+  margin-right: var(--peek-room);
+}
+.app-frame:has(.page-db__peek--side) .page-shell {
+  padding-right: var(--peek-room);
+}

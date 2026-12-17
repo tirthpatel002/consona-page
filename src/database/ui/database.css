@@ -355,7 +355,11 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  width: max-content;
+  /* The columns share the block's width instead of asking for more than it has: a table that is as wide as its
+     columns need gets clipped at the block edge, which cuts the last header and puts the add-column control on
+     top of it. Widths stay relative, so a column dragged wider takes room from its neighbours rather than
+     pushing the table past the edge. */
+  width: 100%;
   min-width: 100%;
 }
 .page-db__th {
@@ -958,7 +962,8 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(var(--page-peek-width), 92vw);
+  /* Never more than 45% of the window, so the page it sits beside keeps a readable column at any width. */
+  width: min(var(--page-peek-width), 45vw);
   z-index: var(--page-z-popover);
   border-width: 0 0 0 var(--page-border-width);
   border-radius: 12px 0 0 12px;
@@ -2327,12 +2332,17 @@
 }
 .page-db__end {
   /* The row's own menu rides at the right edge of the frame, so it is reachable without scrolling to the
-     end of a wide table, and it is the last thing in the row rather than the last thing after the title. */
+     end of a wide table, and it is the last thing in the row rather than the last thing after the title.
+     It is a rail, not a floating button: its own background and a left hairline make it read as the edge of
+     the table, so the last column ending behind it looks deliberate rather than cut in half. */
   width: 2rem;
+  min-width: 2rem;
   text-align: right;
   position: sticky;
   right: 0;
+  z-index: var(--page-z-sticky);
   background: var(--page-bg);
+  border-left: var(--page-border-width) solid var(--page-row-divider);
   padding: 0 4px;
   /* Both controls share one line: wrapped onto two they made every row 40px tall. */
   white-space: nowrap;
@@ -3599,4 +3609,11 @@
   font-size: var(--page-peek-title-size);
   line-height: var(--page-peek-title-line);
   font-weight: 700;
+}
+
+/* At phone width a side peek is a sheet over the page, not a column beside it. */
+@media (max-width: 899px) {
+  .page-db__peek--side {
+    width: min(var(--page-peek-width), 92vw);
+  }
 }
