@@ -300,7 +300,9 @@ export function App() {
     return () => {
       cancelled = true
     }
-  }, [currentId, version])
+    // `ready` matters: on a first run the example page is seeded after this effect first fires, so the
+    // record does not exist yet and the banner fell back to a generic title for the whole session.
+  }, [currentId, version, ready])
 
   const openPage = useCallback((id: string) => {
     try {
