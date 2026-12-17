@@ -43,3 +43,12 @@ describe('phone tap targets', () => {
     expect(rule).toContain('background-clip: content-box')
   })
 })
+
+describe('date panel grid', () => {
+  it('lets its seven columns shrink below min-content, so the weekday row cannot overflow the panel', () => {
+    const start = db.indexOf('.page-db__datepop-grid {')
+    expect(start).toBeGreaterThan(-1)
+    const rule = db.slice(start, db.indexOf('}', start))
+    expect(rule).toContain('repeat(7, minmax(0, 1fr))')
+  })
+})

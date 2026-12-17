@@ -2920,7 +2920,9 @@
 }
 .page-db__datepop-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* minmax(0, 1fr), not 1fr: a 1fr track keeps an automatic min-content floor, so seven day cells pushed the
+     grid wider than the 240px panel and the weekday row was cut off at the panel's inner edge. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
 .page-db__datepop-wd {
