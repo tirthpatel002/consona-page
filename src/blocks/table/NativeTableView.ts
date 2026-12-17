@@ -2,6 +2,7 @@ import { updateColumns } from '@tiptap/extension-table'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { NodeView, ViewMutationRecord } from '@tiptap/pm/view'
 
+import { attachCellSpellcheck } from './cellSpellcheck'
 import { REORDER_LAYER_ATTR } from './reorderDrag'
 import { scrollFadeState } from './scrollFade'
 
@@ -39,6 +40,7 @@ export class NativeTableView implements NodeView {
   private readonly colgroup: HTMLTableColElement
   private readonly scroll: HTMLElement
   private readonly resizeObserver: ResizeObserver | null
+  private readonly detachSpellcheck: () => void
 
   constructor(
     private node: PMNode,
@@ -71,6 +73,8 @@ export class NativeTableView implements NodeView {
     this.resizeObserver?.observe(scroll)
     this.resizeObserver?.observe(this.table)
     this.syncFade()
+    // A cell is a record, not prose: no squiggles at rest, spellcheck only in the cell being edited.
+    this.detachSpellcheck = attachCellSpellcheck(this.dom)
   }
 
   private readonly syncFade = (): void => {
@@ -82,6 +86,7 @@ export class NativeTableView implements NodeView {
   destroy(): void {
     this.scroll.removeEventListener('scroll', this.syncFade)
     this.resizeObserver?.disconnect()
+    this.detachSpellcheck()
   }
 
   update(node: PMNode): boolean {

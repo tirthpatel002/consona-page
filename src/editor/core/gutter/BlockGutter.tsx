@@ -3,7 +3,7 @@ import type { TurnIntoDefinition } from '../block/turnInto'
 import { openSlashMenuBelow } from '../slash/operations'
 import { updateBlockProps } from '../operations/operations'
 import type { Editor } from '@tiptap/core'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { BlockAction, BlockModule } from '../block/types'
 import { nestedConfig } from './blockEntries'
 import { gutterAnchorAt, type GutterAnchor } from './blockGeometry'
@@ -160,7 +160,11 @@ export function BlockGutter({
 
   return (
     <>
-      <div className="page-gutter" style={{ top: anchor.y, left: anchor.x }} contentEditable={false}>
+      <div
+        className="page-gutter"
+        style={{ top: anchor.y, '--page-gutter-x': `${anchor.x}px` } as CSSProperties}
+        contentEditable={false}
+      >
         <button
           type="button"
           className="page-gutter__plus"
