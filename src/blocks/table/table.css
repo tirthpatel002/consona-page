@@ -212,7 +212,7 @@
 }
 .page-block-toolbar button.is-active {
   background: var(--page-selection-surface);
-  color: var(--page-selection);
+  color: var(--page-fg);
   box-shadow: none;
 }
 .page-block-toolbar button.is-danger {
@@ -242,7 +242,7 @@
 .page-block-menu > button.is-open {
   background: var(--page-selection-surface);
   box-shadow: none;
-  color: var(--page-selection);
+  color: var(--page-fg);
 }
 .page-block-menu__popup {
   position: fixed;
@@ -331,8 +331,9 @@
   height: 28px;
   transform: translateY(-50%);
 }
-.native-table:hover .native-table__reorder,
-.native-table:focus-within .native-table__reorder,
+/* One handle at a time: the column's own header cell or the row's own cell, so a table at rest has none. */
+.native-table th:hover .native-table__reorder--column,
+.native-table td:hover .native-table__reorder--row,
 .native-table__reorder:focus-visible {
   opacity: 1;
 }
@@ -349,10 +350,7 @@
   cursor: grabbing;
 }
 @media (hover: none) {
-  /* touch: always visible and a bit thicker */
-  .native-table__reorder {
-    opacity: 1;
-  }
+  /* Touch keeps the bigger hit area: a tap puts the cell in its hover state, which reveals its own handle. */
   .native-table__reorder--column {
     height: 5px;
     width: 36px;
