@@ -32,3 +32,14 @@ describe('hover-only controls have a keyboard route', () => {
     expect(rule).toContain('display: inline-flex')
   })
 })
+
+describe('phone tap targets', () => {
+  it('a calendar item keeps a tappable hit area around its dot', () => {
+    const start = db.indexOf('  .page-db__cal-item {')
+    expect(start).toBeGreaterThan(-1)
+    const rule = db.slice(start, db.indexOf('}', start))
+    expect(rule).toContain('width: 1.5rem')
+    expect(rule).toContain('height: 1.5rem')
+    expect(rule).toContain('background-clip: content-box')
+  })
+})
