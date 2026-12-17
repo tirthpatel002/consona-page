@@ -984,7 +984,7 @@ export function SettingsPanel({
   return (
     <div className="page-db__conditions">
       {exportRows ? (
-        <button type="button" className="page-db__btn" onClick={download}>
+        <button type="button" className="page-db__export" onClick={download}>
           Export as CSV
         </button>
       ) : null}

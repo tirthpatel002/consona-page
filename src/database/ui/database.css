@@ -311,6 +311,20 @@
   padding: 0.5rem 0.625rem;
   background: var(--page-overlay);
 }
+/* Export is the first row of the menu, not a field: no border, no fill, text on the left like every other row. */
+.page-db__export {
+  border: 0;
+  background: transparent;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--page-r-2);
+  color: var(--page-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.page-db__export:hover {
+  background: var(--page-hover-fill);
+}
 .page-db__conditions,
 .page-db__props {
   display: flex;
