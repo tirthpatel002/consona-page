@@ -15,6 +15,9 @@ export interface PageRecord {
   /** When the page was moved to trash (ms since epoch), or null. Only the page that was trashed has it. */
   readonly trashedAt: number | null
   readonly createdAt: number
+  /** When this page last changed (ms since epoch). Older records carry their createdAt, so a page never edited
+   *  reads as created rather than as recently edited. */
+  readonly updatedAt: number
 }
 
 /** Where page records are kept. Writes must be atomic per call. */
@@ -93,7 +96,14 @@ const defaultId = (): string => 'p' + crypto.randomUUID().replace(/-/g, '').slic
 export function createPageRegistry(options: RegistryOptions): PageRegistry {
   const { storage, pages, blobs, settings, now = Date.now, newId = defaultId } = options
 
-  const load = async () => new Map((await storage.list()).map((record) => [record.id, record]))
+  /**
+   * Records written before updatedAt existed read it as their createdAt. That is the migration: no record is
+   * rewritten on load, and a record whose updatedAt equals its createdAt is simply one that has not been edited.
+   */
+  const withUpdatedAt = (record: PageRecord): PageRecord =>
+    typeof record.updatedAt === 'number' ? record : { ...record, updatedAt: record.createdAt }
+  const load = async () =>
+    new Map((await storage.list()).map((record) => [record.id, withUpdatedAt(record)]))
   const need = (all: Map<string, PageRecord>, id: string): PageRecord => {
     const found = all.get(id)
     if (!found) throw new RegistryError('unknown_page', `No page "${id}".`)
@@ -195,6 +205,7 @@ export function createPageRegistry(options: RegistryOptions): PageRegistry {
         order: 0,
         trashedAt: null,
         createdAt: now(),
+        updatedAt: now(),
       }
       const placed = place(siblings(all, parentId), record, createOptions.index)
       const changed = placed.filter((r) => r.id === id || all.get(r.id)?.order !== r.order)
@@ -210,7 +221,7 @@ export function createPageRegistry(options: RegistryOptions): PageRegistry {
         throw new RegistryError('invalid_title', 'Titles are text of at most 500 characters.')
       const all = await load()
       const record = need(all, id)
-      return commit([record], [{ ...record, title }])
+      return commit([record], [{ ...record, title, updatedAt: now() }])
     },
 
     async move(id, parentId, index) {
@@ -223,7 +234,7 @@ export function createPageRegistry(options: RegistryOptions): PageRegistry {
         if (trashedAbove(all, parent)) throw new RegistryError('parent_trashed', 'The target page is in the trash.')
       }
       const target = siblings(all, parentId, id)
-      const placed = place(target, { ...record, parentId }, index)
+      const placed = place(target, { ...record, parentId, updatedAt: now() }, index)
       const changed = placed.filter(
         (r) => r.id === id || all.get(r.id)?.order !== r.order || all.get(r.id)?.parentId !== r.parentId,
       )
@@ -238,7 +249,7 @@ export function createPageRegistry(options: RegistryOptions): PageRegistry {
       const all = await load()
       const record = need(all, id)
       if (record.trashedAt !== null) return { undo: () => Promise.resolve() }
-      return commit([record], [{ ...record, trashedAt: now() }])
+      return commit([record], [{ ...record, trashedAt: now(), updatedAt: now() }])
     },
 
     async restore(id) {
@@ -247,7 +258,7 @@ export function createPageRegistry(options: RegistryOptions): PageRegistry {
       if (record.trashedAt === null) throw new RegistryError('not_trashed', 'This page is not in the trash.')
       const parent = record.parentId === null ? undefined : all.get(record.parentId)
       const parentId = parent && !trashedAbove(all, parent) ? record.parentId : null
-      const placed = place(siblings(all, parentId, id), { ...record, parentId, trashedAt: null }, undefined)
+      const placed = place(siblings(all, parentId, id), { ...record, parentId, trashedAt: null, updatedAt: now() }, undefined)
       const changed = placed.filter((r) => r.id === id || all.get(r.id)?.order !== r.order)
       return commit(
         changed.map((r) => need(all, r.id)),

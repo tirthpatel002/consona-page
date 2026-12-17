@@ -90,11 +90,12 @@ export async function searchPages(
   const needle = fold(query.trim())
   if (needle.length === 0) return { results: [], truncated: false }
   const results: PageSearchResult[] = []
+  /** Last change per page, for the ranking. */
+  const updated = new Map<string, number>()
   let visited = 0
   let truncated = false
   const walk = async (parentId: string | null, path: readonly string[]): Promise<void> => {
     for (const record of await sources.registry.children(parentId)) {
-      if (results.length >= limit) return
       if (visited >= maxPages) {
         truncated = true
         return
@@ -118,10 +119,26 @@ export async function searchPages(
       }
       if (titleMatch || hits.length > 0) {
         results.push({ pageId: record.id, title: record.title, path, titleMatch, hits })
+        updated.set(record.id, record.updatedAt ?? record.createdAt)
       }
       await walk(record.id, [...path, record.title])
     }
   }
   await walk(null, [])
-  return { results, truncated }
+  // Rank: where the needle sits in the title, then how many blocks of the body carry it, then how recently the page
+  // changed. A record never edited carries its createdAt as updatedAt, so the third clause simply does nothing until
+  // there are real edits, which is the honest order rather than a recency signal invented from createdAt.
+  const titleAt = (result: PageSearchResult): number => {
+    const at = fold(result.title).indexOf(needle)
+    return at >= 0 ? at : Number.POSITIVE_INFINITY
+  }
+  const updatedAt = (id: string): number => updated.get(id) ?? 0
+  results.sort(
+    (a, b) =>
+      titleAt(a) - titleAt(b) ||
+      b.hits.length - a.hits.length ||
+      updatedAt(b.pageId) - updatedAt(a.pageId) ||
+      a.title.localeCompare(b.title),
+  )
+  return { results: results.slice(0, limit), truncated }
 }

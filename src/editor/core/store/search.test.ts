@@ -102,3 +102,27 @@ describe('excerpts', () => {
     expect(r.results[0]?.hits[0]?.excerpt).toContain('needle')
   })
 })
+
+describe('ranking', () => {
+  it('puts a title match above a body match, then more body hits, then the more recent edit', async () => {
+    const { pages, registry } = await setup()
+    // A: the needle only in the body, one block. B: in the body, three blocks. C: in the title.
+    const a = await registry.create({ title: 'A note' })
+    await pages.put(a.id, doc(para('rollout plan', 'a1')))
+    const b = await registry.create({ title: 'B note' })
+    await pages.put(b.id, doc(para('rollout', 'b1'), para('rollout', 'b2'), para('rollout', 'b3')))
+    const c = await registry.create({ title: 'Rollout decisions' })
+    const order = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
+    expect(order).toEqual(['Rollout decisions', 'B note', 'A note'])
+
+    // Two body matches with the same hit count are ordered by the more recent change.
+    const d = await registry.create({ title: 'D note' })
+    await pages.put(d.id, doc(para('rollout', 'd1')))
+    const before = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
+    expect(before.indexOf('A note')).toBeLessThan(before.indexOf('D note'))
+    await new Promise((r) => setTimeout(r, 5))
+    await registry.rename(d.id, 'D note edited')
+    const after = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
+    expect(after.indexOf('D note edited')).toBeLessThan(after.indexOf('A note'))
+  })
+})
