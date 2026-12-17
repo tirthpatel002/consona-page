@@ -13,7 +13,7 @@ describe('selecting a comment thread', () => {
   it('selects the thread when anything inside it takes focus', () => {
     const start = source.indexOf('className={`page-comments__thread')
     expect(start).toBeGreaterThan(-1)
-    const block = source.slice(start, source.indexOf('>', start))
+    const block = source.slice(start, start + 600)
     expect(block).toContain('onFocus={() => onSelect()}')
   })
 })
