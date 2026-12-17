@@ -3328,7 +3328,9 @@
     scroll-snap-type: x mandatory;
   }
   .page-db__column {
-    flex: 0 0 100%;
+    /* One column and a sliver of the next, not one column exactly: a column that ends flush with the block
+       edge leaves a phone reader no sign that there is another one to the right. */
+    flex: 0 0 calc(100% - 2.5rem);
     scroll-snap-align: start;
   }
 }

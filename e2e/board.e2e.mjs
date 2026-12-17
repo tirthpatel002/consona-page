@@ -35,12 +35,14 @@ try {
       const board = document.querySelector('.page-db__board')
       const block = document.querySelector('.page-db')
       const col = document.querySelector('.page-db__column')
+      const cols = [...document.querySelectorAll('.page-db__column')]
       const fadeEnd = document.querySelector('.page-db__board-fade[data-side="end"]')
       const fadeStart = document.querySelector('.page-db__board-fade[data-side="start"]')
       return {
         blockRight: block.getBoundingClientRect().right,
         boardRight: board.getBoundingClientRect().right,
         colLeft: col.getBoundingClientRect().left,
+        nextColLeft: cols[1]?.getBoundingClientRect().left ?? Number.NaN,
         scrollWidth: board.scrollWidth,
         clientWidth: board.clientWidth,
         scrollLeft: board.scrollLeft,
@@ -57,6 +59,10 @@ try {
     assert.ok(m.scrollWidth > m.clientWidth, `no sideways board to scroll at ${width}`)
     assert.equal(m.endHidden, false, `no cue for more board at ${width}`)
     assert.equal(m.startHidden, true, `start cue shown at the beginning at ${width}`)
+    // A sliver of the next column is inside the block, so the reader sees a column being cut rather than a
+    // column that ends flush with the edge.
+    const sliver = m.blockRight - m.nextColLeft
+    assert.ok(sliver >= 16, `next column starts ${sliver}px inside the block at ${width}, too little to read as a cut`)
 
     // Scroll to the far end: the cue swaps sides, and the last column is fully inside the block.
     const after = await page.evaluate(() => {
