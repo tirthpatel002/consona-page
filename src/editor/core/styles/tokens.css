@@ -70,4 +70,124 @@
   --page-danger: oklch(0.56 0.14 25);
   --page-danger-subtle: oklch(0.96 0.025 25);
   --page-danger-subtle-fg: oklch(0.44 0.11 25);
+
+  /* Tag and conditional-colour palette: one set of tints the database reads for chips, selects and row tints. */
+  --page-chip-default: #e3e2e0;
+  --page-chip-default-fg: #32302c;
+  --page-chip-gray: #e3e2e0;
+  --page-chip-gray-fg: #32302c;
+  --page-tint-gray: oklch(0.96 0.004 260);
+  --page-chip-brown: #eee0da;
+  --page-chip-brown-fg: #442a1e;
+  --page-tint-brown: oklch(0.95 0.018 55);
+  --page-chip-orange: #fadec9;
+  --page-chip-orange-fg: #49290e;
+  --page-tint-orange: oklch(0.96 0.03 65);
+  --page-chip-yellow: #fdecc8;
+  --page-chip-yellow-fg: #402c1b;
+  --page-tint-yellow: oklch(0.97 0.045 95);
+  --page-chip-green: #dbeddb;
+  --page-chip-green-fg: #1c3829;
+  --page-tint-green: oklch(0.96 0.03 150);
+  --page-chip-blue: #d3e5ef;
+  --page-chip-blue-fg: #183347;
+  --page-tint-blue: oklch(0.96 0.025 245);
+  --page-chip-purple: #e8deee;
+  --page-chip-purple-fg: #412454;
+  --page-tint-purple: oklch(0.96 0.025 305);
+  --page-chip-pink: #f5e0e9;
+  --page-chip-pink-fg: #4c2337;
+  --page-tint-pink: oklch(0.96 0.025 355);
+  --page-chip-red: #ffe2dd;
+  --page-chip-red-fg: #5d1715;
+  --page-tint-red: oklch(0.96 0.03 25);
+
+  /* Checkbox surfaces: the box, its border, the checked fill and the tick drawn on it. */
+  --page-checkbox-bg: oklch(100% 0 0);
+  --page-checkbox-border: oklch(0.72 0.008 85);
+  --page-checkbox-on: oklch(0.58 0.15 250);
+  --page-checkbox-tick: oklch(100% 0 0);
+
+  /* Code and shadow surfaces: the code block's own background and the elevation shadow menus cast. */
+  --page-code-bg: oklch(0.965 0.004 85);
+  --page-shadow: 0 8px 24px oklch(0.2 0.01 85 / 0.16);
+}
+
+/*
+ * Dark theme. Same tokens, dark values, applied by the root's data-theme (see theme/appearance.ts). Nothing here
+ * is a filter or an inversion: a surface that reads a token gets the dark value of that token, and a surface that
+ * reads no token is a defect this block cannot fix. Contrast is measured for every text pair in the report.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page-selection: oklch(0.78 0.13 264);
+  --page-selection-surface: color-mix(in oklab, var(--page-selection) 16%, transparent);
+  --page-selection-ring: color-mix(in oklab, var(--page-selection) 22%, transparent);
+  --page-selection-fill: var(--page-selection-surface);
+  --page-highlight-fill: var(--page-selection-surface);
+  --page-hover-fill: color-mix(in oklab, currentColor 12%, transparent);
+  --page-hover-ring: color-mix(in oklab, currentColor 18%, transparent);
+  --page-focus-fill: color-mix(in oklab, var(--page-selection) 14%, transparent);
+  --page-focus-ring: color-mix(in oklab, var(--page-selection) 24%, transparent);
+
+  --page-bg: oklch(0.2 0.006 265);
+  --page-fg: oklch(0.94 0.004 265);
+  --page-border: oklch(0.34 0.008 265);
+  --page-muted: oklch(0.28 0.008 265);
+  --page-muted-fg: oklch(0.75 0.012 265);
+  --page-secondary: oklch(0.27 0.014 274);
+  --page-overlay: oklch(0.25 0.008 265);
+  --page-overlay-fg: oklch(0.95 0.004 265);
+
+  --page-info: var(--page-selection);
+  --page-info-subtle: color-mix(in oklab, var(--page-selection) 20%, var(--page-bg));
+  --page-info-subtle-fg: oklch(0.88 0.06 264);
+  --page-success: oklch(0.76 0.13 145);
+  --page-success-subtle: oklch(0.29 0.045 145);
+  --page-success-subtle-fg: oklch(0.88 0.09 145);
+  --page-warning: oklch(0.83 0.11 75);
+  --page-warning-subtle: oklch(0.31 0.04 75);
+  --page-warning-subtle-fg: oklch(0.92 0.08 75);
+  --page-danger: oklch(0.74 0.14 25);
+  --page-danger-subtle: oklch(0.31 0.05 25);
+  --page-danger-subtle-fg: oklch(0.9 0.08 25);
+
+  --page-code-bg: oklch(0.24 0.008 265);
+  --page-shadow: 0 8px 24px oklch(0.05 0.01 265 / 0.6);
+
+  --page-checkbox-bg: oklch(0.26 0.008 265);
+  --page-checkbox-border: oklch(0.46 0.01 265);
+  --page-checkbox-on: oklch(0.62 0.15 250);
+  --page-checkbox-tick: oklch(0.99 0 0);
+
+  --page-chip-default: oklch(0.33 0.03 260);
+  --page-chip-default-fg: oklch(0.92 0.045 260);
+  --page-chip-gray: oklch(0.33 0.03 260);
+  --page-chip-gray-fg: oklch(0.92 0.045 260);
+  --page-tint-gray: oklch(0.27 0.025 260);
+  --page-chip-brown: oklch(0.33 0.03 55);
+  --page-chip-brown-fg: oklch(0.92 0.045 55);
+  --page-tint-brown: oklch(0.27 0.025 55);
+  --page-chip-orange: oklch(0.33 0.03 65);
+  --page-chip-orange-fg: oklch(0.92 0.045 65);
+  --page-tint-orange: oklch(0.27 0.025 65);
+  --page-chip-yellow: oklch(0.33 0.03 95);
+  --page-chip-yellow-fg: oklch(0.92 0.045 95);
+  --page-tint-yellow: oklch(0.27 0.025 95);
+  --page-chip-green: oklch(0.33 0.03 150);
+  --page-chip-green-fg: oklch(0.92 0.045 150);
+  --page-tint-green: oklch(0.27 0.025 150);
+  --page-chip-blue: oklch(0.33 0.03 245);
+  --page-chip-blue-fg: oklch(0.92 0.045 245);
+  --page-tint-blue: oklch(0.27 0.025 245);
+  --page-chip-purple: oklch(0.33 0.03 305);
+  --page-chip-purple-fg: oklch(0.92 0.045 305);
+  --page-tint-purple: oklch(0.27 0.025 305);
+  --page-chip-pink: oklch(0.33 0.03 355);
+  --page-chip-pink-fg: oklch(0.92 0.045 355);
+  --page-tint-pink: oklch(0.27 0.025 355);
+  --page-chip-red: oklch(0.33 0.03 25);
+  --page-chip-red-fg: oklch(0.92 0.045 25);
+  --page-tint-red: oklch(0.27 0.025 25);
 }

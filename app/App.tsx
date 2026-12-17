@@ -18,6 +18,8 @@ import {
 } from './demoSession'
 import { PagesSidebar } from './PagesSidebar'
 import { StorageTools } from './StorageTools'
+import { AppearanceControl } from './AppearanceControl'
+import { startAppearance } from './appearance'
 import { collectPageReferenceIds } from './pageRefs'
 import { BacklinksSection } from './Backlinks'
 import { AiTools, type AiToolsHandle } from './AiTools'
@@ -263,6 +265,9 @@ function PageLoader({
 }
 
 /** The page list on the left and the open page on the right. Opening another page remounts the editor. */
+// The theme is applied before the first render, so a dark workspace never flashes light.
+startAppearance()
+
 export function App() {
   const [currentId, setCurrentId] = useState(rememberedId)
   const [version, setVersion] = useState(0)
@@ -347,6 +352,7 @@ export function App() {
           onCurrentTrashed={(parentId) => void openAfterTrash(parentId)}
           version={version}
         />
+        <AppearanceControl />
         <StorageTools currentId={currentId} />
       </div>
       <main className="app-main">

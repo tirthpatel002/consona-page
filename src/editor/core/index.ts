@@ -18,6 +18,19 @@ export type {
   DocHeading,
   ResolvedPropsAction,
 } from './block/types'
+export {
+  APPEARANCE_STORAGE_KEY,
+  applyTheme,
+  DEFAULT_APPEARANCE,
+  normalizeAppearance,
+  readAppearance,
+  resolveTheme,
+  setAppearance,
+  watchAppearance,
+  writeAppearance,
+  type AppearanceSetting,
+  type ResolvedTheme,
+} from './theme/appearance'
 export { defineBlock, formatIssues } from './block/defineBlock'
 export { defineContainerBlock, insertContainer } from './block/containerBlock'
 export type {

@@ -50,3 +50,32 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.appearance-control__row {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.125rem;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-1);
+}
+
+.appearance-control__btn {
+  border: 0;
+  border-radius: var(--page-r-2);
+  padding: 0.3rem 0.7rem;
+  background: none;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.appearance-control__btn.is-active {
+  background: var(--page-muted);
+  color: var(--page-fg);
+}
+
+.appearance-control__btn:focus-visible {
+  outline: var(--page-focus-width) solid var(--page-selection);
+  outline-offset: 2px;
+}

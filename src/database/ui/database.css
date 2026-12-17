@@ -649,7 +649,7 @@
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: #7d7a75;
+  color: var(--page-muted-fg);
   font-size: 14px;
   line-height: 20px;
   justify-content: center;
@@ -670,8 +670,8 @@
   outline-offset: 1px;
 }
 .page-db__sel--chip:hover {
-  background: #efefee;
-  color: #32302c;
+  background: var(--page-muted);
+  color: var(--page-fg);
 }
 .page-db__sel--chip .page-db__sel-chev {
   display: none;
@@ -767,71 +767,71 @@
 /* palette: tags and conditional color share one set of tints */
 .page-db__chip--default,
 .page-db__select--default {
-  --chip: #e3e2e0;
-  --chip-ink: #32302c;
+  --chip: var(--page-chip-default);
+  --chip-ink: var(--page-chip-default-fg);
 }
 .page-db__chip--gray,
 .page-db__select--gray,
 .page-db__tint--gray {
-  --chip: #e3e2e0;
-  --chip-ink: #32302c;
-  --tint: oklch(0.96 0.004 260);
+  --chip: var(--page-chip-gray);
+  --chip-ink: var(--page-chip-gray-fg);
+  --tint: var(--page-tint-gray);
 }
 .page-db__chip--brown,
 .page-db__select--brown,
 .page-db__tint--brown {
-  --chip: #eee0da;
-  --chip-ink: #442a1e;
-  --tint: oklch(0.95 0.018 55);
+  --chip: var(--page-chip-brown);
+  --chip-ink: var(--page-chip-brown-fg);
+  --tint: var(--page-tint-brown);
 }
 .page-db__chip--orange,
 .page-db__select--orange,
 .page-db__tint--orange {
-  --chip: #fadec9;
-  --chip-ink: #49290e;
-  --tint: oklch(0.96 0.03 65);
+  --chip: var(--page-chip-orange);
+  --chip-ink: var(--page-chip-orange-fg);
+  --tint: var(--page-tint-orange);
 }
 .page-db__chip--yellow,
 .page-db__select--yellow,
 .page-db__tint--yellow {
-  --chip: #fdecc8;
-  --chip-ink: #402c1b;
-  --tint: oklch(0.97 0.045 95);
+  --chip: var(--page-chip-yellow);
+  --chip-ink: var(--page-chip-yellow-fg);
+  --tint: var(--page-tint-yellow);
 }
 .page-db__chip--green,
 .page-db__select--green,
 .page-db__tint--green {
-  --chip: #dbeddb;
-  --chip-ink: #1c3829;
-  --tint: oklch(0.96 0.03 150);
+  --chip: var(--page-chip-green);
+  --chip-ink: var(--page-chip-green-fg);
+  --tint: var(--page-tint-green);
 }
 .page-db__chip--blue,
 .page-db__select--blue,
 .page-db__tint--blue {
-  --chip: #d3e5ef;
-  --chip-ink: #183347;
-  --tint: oklch(0.96 0.025 245);
+  --chip: var(--page-chip-blue);
+  --chip-ink: var(--page-chip-blue-fg);
+  --tint: var(--page-tint-blue);
 }
 .page-db__chip--purple,
 .page-db__select--purple,
 .page-db__tint--purple {
-  --chip: #e8deee;
-  --chip-ink: #412454;
-  --tint: oklch(0.96 0.025 305);
+  --chip: var(--page-chip-purple);
+  --chip-ink: var(--page-chip-purple-fg);
+  --tint: var(--page-tint-purple);
 }
 .page-db__chip--pink,
 .page-db__select--pink,
 .page-db__tint--pink {
-  --chip: #f5e0e9;
-  --chip-ink: #4c2337;
-  --tint: oklch(0.96 0.025 355);
+  --chip: var(--page-chip-pink);
+  --chip-ink: var(--page-chip-pink-fg);
+  --tint: var(--page-tint-pink);
 }
 .page-db__chip--red,
 .page-db__select--red,
 .page-db__tint--red {
-  --chip: #ffe2dd;
-  --chip-ink: #5d1715;
-  --tint: oklch(0.96 0.03 25);
+  --chip: var(--page-chip-red);
+  --chip-ink: var(--page-chip-red-fg);
+  --tint: var(--page-tint-red);
 }
 .page-db__select[class*='--'] {
   background: var(--chip, transparent);
@@ -1155,7 +1155,7 @@
   border: var(--page-border-width) solid var(--page-border);
   border-radius: 8px;
   background: var(--page-bg, #fff);
-  box-shadow: 0 8px 24px rgba(15, 15, 15, 0.16);
+  box-shadow: var(--page-shadow);
 }
 .page-db__card-menu button {
   border: 0;
@@ -2653,7 +2653,7 @@
   box-sizing: border-box;
   border: none;
   background: transparent;
-  color: #7d7a75;
+  color: var(--page-muted-fg);
   cursor: pointer;
   border-radius: 3px;
   width: 20px;
@@ -2671,8 +2671,8 @@
   pointer-events: auto;
 }
 .page-db__tag-add:hover {
-  background: #efefee;
-  color: #32302c;
+  background: var(--page-muted);
+  color: var(--page-fg);
 }
 .page-db__tagpop {
   min-width: 220px;
@@ -2994,15 +2994,15 @@
   margin: 0;
   flex: none;
   vertical-align: middle;
-  border: 1.5px solid rgba(55, 53, 47, 0.35);
+  border: 1.5px solid var(--page-checkbox-border);
   border-radius: 4px;
-  background: #fff;
+  background: var(--page-checkbox-bg);
   cursor: pointer;
   position: relative;
 }
 .page-db input[type='checkbox']:checked {
-  background: #2383e2;
-  border-color: #2383e2;
+  background: var(--page-checkbox-on);
+  border-color: var(--page-checkbox-on);
 }
 .page-db input[type='checkbox']:checked::after {
   content: '';
@@ -3011,13 +3011,13 @@
   top: 1px;
   width: 4px;
   height: 8px;
-  border: solid #fff;
+  border: solid var(--page-checkbox-tick);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
 .page-db input[type='checkbox']:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(35, 131, 226, 0.4);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--page-checkbox-on) 40%, transparent);
 }
 .page-db input[type='checkbox']:disabled {
   opacity: 0.5;
@@ -3172,7 +3172,7 @@
   border: var(--page-border-width) solid var(--page-border);
   border-radius: 8px;
   background: var(--page-bg, #fff);
-  box-shadow: 0 8px 24px rgba(15, 15, 15, 0.16);
+  box-shadow: var(--page-shadow);
 }
 /* Files: pictures and video fill the same square, so a cell with mixed media lines up. */
 /* A remove control is a hover affordance and never changes the size of what it sits in: hidden in the static view,

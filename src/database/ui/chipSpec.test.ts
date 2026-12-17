@@ -45,25 +45,24 @@ describe('the chip, to the spec', () => {
     }
   })
 
-  it('fills and inks every option colour the way the spec names them', () => {
-    const pairs: Record<string, [string, string]> = {
-      default: ['#e3e2e0', '#32302c'],
-      gray: ['#e3e2e0', '#32302c'],
-      blue: ['#d3e5ef', '#183347'],
-      green: ['#dbeddb', '#1c3829'],
-      yellow: ['#fdecc8', '#402c1b'],
-      purple: ['#e8deee', '#412454'],
-      red: ['#ffe2dd', '#5d1715'],
-      orange: ['#fadec9', '#49290e'],
-      brown: ['#eee0da', '#442a1e'],
-      pink: ['#f5e0e9', '#4c2337'],
-    }
-    for (const [name, [fill, ink]] of Object.entries(pairs)) {
+  it('fills and inks every option colour from its token, in both themes', () => {
+    // The palette lives in tokens so a theme can swap it; the chip rules only name the token.
+    const names = ['default', 'gray', 'blue', 'green', 'yellow', 'purple', 'red', 'orange', 'brown', 'pink']
+    const tokens = readFileSync(`${process.cwd()}/src/editor/core/styles/tokens.css`, 'utf8')
+    const darkStart = tokens.indexOf(":root[data-theme='dark']")
+    expect(darkStart, 'no dark token block').toBeGreaterThan(-1)
+    const light = tokens.slice(0, darkStart)
+    const dark = tokens.slice(darkStart)
+    for (const name of names) {
       const start = css.indexOf(`.page-db__chip--${name},`)
       expect(start, `no colour rule for ${name}`).toBeGreaterThan(-1)
       const body = css.slice(start, css.indexOf('}', start))
-      expect(body, `${name} fill`).toContain(`--chip: ${fill};`)
-      expect(body, `${name} ink`).toContain(`--chip-ink: ${ink};`)
+      expect(body, `${name} fill`).toContain(`--chip: var(--page-chip-${name});`)
+      expect(body, `${name} ink`).toContain(`--chip-ink: var(--page-chip-${name}-fg);`)
+      expect(light, `${name} light fill`).toContain(`--page-chip-${name}:`)
+      expect(light, `${name} light ink`).toContain(`--page-chip-${name}-fg:`)
+      expect(dark, `${name} dark fill`).toContain(`--page-chip-${name}:`)
+      expect(dark, `${name} dark ink`).toContain(`--page-chip-${name}-fg:`)
     }
   })
 
@@ -74,7 +73,7 @@ describe('the chip, to the spec', () => {
     expect(add['border-radius']).toBe('3px')
     expect(add.background).toBe('transparent')
     expect(add.border).toBe('0')
-    expect(add.color).toBe('#7d7a75')
+    expect(add.color).toBe('var(--page-muted-fg)')
     // Hidden by opacity, never by visibility: a hover-only control still has to be
     // reachable with the keyboard, and visibility:hidden removes it from the tab order.
     expect(add.opacity).toBe('0')
@@ -82,7 +81,7 @@ describe('the chip, to the spec', () => {
     expect(add.visibility).toBeUndefined()
     expect(css).toContain('.page-db__td:hover .page-db__sel--chip')
     expect(css).toContain('.page-db__td:focus-within .page-db__sel--chip')
-    expect(rule('.page-db__sel--chip:hover').background).toBe('#efefee')
+    expect(rule('.page-db__sel--chip:hover').background).toBe('var(--page-muted)')
     // The focus ring is its own rule, so it is read from the source rather than the group above.
     expect(css).toMatch(/\.page-db__sel--chip:focus-visible \{\s*outline: 2px solid/)
   })
