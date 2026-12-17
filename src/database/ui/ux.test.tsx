@@ -69,6 +69,21 @@ describe('database UX', () => {
     unmount()
   })
 
+  it('names the first condition of a multi-condition filter instead of counting it', async () => {
+    const { el, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    act(() => byText(el, '+ Add filter')?.click())
+    act(() => byText(el, '+ Add filter')?.click())
+    await settle()
+    act(() => byText(el, 'Filter')?.click())
+    await settle()
+    const chip = q(el, '.page-db__view-chip')
+    expect(chip?.textContent).toContain('Name')
+    expect(chip?.textContent).toContain('+ 1 more')
+    expect(chip?.textContent).not.toContain('2 filters')
+    unmount()
+  })
+
   it('shows a sort that is only yours the same way', async () => {
     const { el, unmount } = await setup()
     act(() => byText(el, 'Sort')?.click())

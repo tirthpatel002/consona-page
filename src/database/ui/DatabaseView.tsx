@@ -72,7 +72,9 @@ function conditionSummary(node: FilterNode, schema: DatabaseSchema): string {
   if ('and' in node || 'or' in node) {
     const kids = 'and' in node ? node.and : node.or
     if (kids.length === 1) return conditionSummary(kids[0] as FilterNode, schema)
-    return `${String(kids.length)} filters, ${'and' in node ? 'all' : 'any'}`
+    // Several conditions still name the first one: "2 filters, all" told the reader how many, not what.
+    const first = conditionSummary(kids[0] as FilterNode, schema)
+    return `${first} + ${String(kids.length - 1)} more`
   }
   const property = schema.properties.find((p) => p.id === node.property)
   const name = property?.name ?? 'Property'
