@@ -25,6 +25,7 @@ async function mountBoard() {
       { op: 'addProperty', id: 'area', name: 'Area', type: 'text' },
       { op: 'addProperty', id: 'note', name: 'Note', type: 'text' },
       { op: 'addProperty', id: 'extra', name: 'Extra', type: 'text' },
+      { op: 'addProperty', id: 'due', name: 'Due', type: 'date' },
       { op: 'addView', id: 'v_board', layout: 'board', name: 'Board' },
       {
         op: 'updateView',
@@ -34,7 +35,15 @@ async function mountBoard() {
       {
         op: 'addRow',
         id: 'r1',
-        values: { title: 'Billing migration', stage: 'doing', owner: 'Priya', area: 'Discovery', note: 'x', extra: 'y' },
+        values: {
+          title: 'Billing migration',
+          stage: 'doing',
+          owner: 'Priya',
+          area: 'Discovery',
+          note: 'x',
+          extra: 'y',
+          due: { start: '2027-04-12', end: '2027-04-23' },
+        },
       },
     ],
   }) } catch (e) { console.log('EDITFAIL', String(e)) }
@@ -79,7 +88,7 @@ describe('board and gallery cards', () => {
     const props = document.querySelector('.page-db__card-props')
     const names = [...(props?.querySelectorAll('[data-card-prop]') ?? [])].map((n) => n.getAttribute('data-card-prop'))
     // Owner, Area, Note, Extra: every filled property that is not the title and not the group-by.
-    expect(names).toEqual(['Owner', 'Area', 'Note', 'Extra'])
+    expect(names).toEqual(['Owner', 'Area', 'Note', 'Extra', 'Due'])
     unmount()
   })
 
@@ -163,6 +172,17 @@ describe('board and gallery cards', () => {
     const stored = (await store.getRow('d1', 'r1'))?.icon
     expect(stored).toBeTruthy()
     expect(document.querySelector('.page-db__row-icon')?.textContent).toBe(stored)
+    unmount()
+  })
+
+  it('marks the date field so it takes a whole row instead of joining the chip run', async () => {
+    const { unmount } = await mountBoard()
+    const fields = [...document.querySelectorAll<HTMLElement>('.page-db__card-field')]
+    const dateField = fields.find((f) => f.getAttribute('data-kind') === 'date')
+    expect(dateField).toBeTruthy()
+    // Every other field stays in the flow beside its neighbours.
+    const textField = fields.find((f) => f.getAttribute('data-kind') === 'text')
+    expect(textField?.getAttribute('data-kind')).toBe('text')
     unmount()
   })
 

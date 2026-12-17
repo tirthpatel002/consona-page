@@ -35,6 +35,9 @@ export function coverOf(row: StoredRow, propertyId: string | undefined): string 
 export const CARD_FIELDS = 4
 
 /** The properties a card previews: the view's chosen list and order, or every visible property in column order. */
+/** Field types that take the card's whole row: a date is not one more chip in the run. */
+const WHOLE_ROW_KINDS = new Set(['date', 'created_time', 'last_edited_time'])
+
 function cardProperties(props: ViewBodyProps): readonly ViewBodyProps['columns'][number][] {
   const chosen = props.view.options['cardProperties']
   if (Array.isArray(chosen)) {
@@ -69,7 +72,7 @@ function Card({
 
   // Every property the card holds, each drawn by its own type renderer. Which of them fit is a layout question,
   // answered after the card is measured, so a narrow card shows fewer chips and a wide one shows more.
-  const previews: { id: string; name: string; node: React.ReactNode }[] = []
+  const previews: { id: string; name: string; kind: string; node: React.ReactNode }[] = []
   for (const c of cardProperties(props)) {
     if (c.property.type === 'title') continue
     if (coverProperty !== undefined && c.property.id === coverProperty) continue
@@ -81,6 +84,7 @@ function Card({
       previews.push({
         id: c.property.id,
         name: c.property.name,
+        kind: c.property.type,
         node: <span className="page-db__muted">{ids.map((id) => props.titles?.get(id) ?? '').join(', ')}</span>,
       })
       continue
@@ -90,6 +94,7 @@ function Card({
     previews.push({
       id: c.property.id,
       name: c.property.name,
+      kind: c.property.type,
       // A card has no room for both ends of a date range written out: the widest date field it draws is a
       // 15rem board column, and the full form needs about 230px inside the chip. The compact form is what fits.
       node: <CellDisplay property={c.property} row={row} />,
@@ -101,8 +106,11 @@ function Card({
   const propsRef = useRef<HTMLDivElement | null>(null)
   const cardRef = useRef<HTMLElement | null>(null)
   const [fieldColumns, setFieldColumns] = useState(1)
-  // The dial counts values, so a two-column card shows the same four values in half the height.
-  const rows = Math.max(1, Math.ceil(fields / fieldColumns))
+  // The dial counts values, so a two-column card shows the same four values in half the height. A date takes a
+  // whole row of its own, so it costs a row rather than half of one: without this the date was the field the
+  // card had no row left for, and it fell out as "+1 more".
+  const wholeRow = previews.filter((p) => WHOLE_ROW_KINDS.has(p.kind)).length
+  const rows = Math.max(1, Math.ceil((fields - wholeRow) / fieldColumns) + wholeRow)
 
   // The property area is a fixed grid, not a content flow: one field per row, or two when the card is wide
   // enough. The count comes from the measured card, so every card of the same width in a view agrees.
@@ -270,7 +278,7 @@ function Card({
             style={{ '--card-rows': rows, '--card-columns': fieldColumns } as React.CSSProperties}
           >
             {previews.map((p) => (
-              <span key={p.id} className="page-db__card-field" data-card-prop={p.name}>
+              <span key={p.id} className="page-db__card-field" data-card-prop={p.name} data-kind={p.kind}>
                 {showLabels ? <span className="page-db__card-label">{p.name}</span> : null}
                 <span className="page-db__card-value">{p.node}</span>
               </span>

@@ -1398,6 +1398,13 @@
   min-width: 0;
   line-height: var(--card-row);
 }
+.page-db__card-field[data-kind='date'],
+.page-db__card-field[data-kind='created_time'],
+.page-db__card-field[data-kind='last_edited_time'] {
+  /* A date is not another chip in the run: it takes the whole row, so it never lands between two status chips
+     where it reads as one more tag. Same rule at both widths. */
+  grid-column: 1 / -1;
+}
 .page-db__card-props {
   display: grid;
   grid-template-columns: repeat(var(--card-columns, 1), minmax(0, 1fr));

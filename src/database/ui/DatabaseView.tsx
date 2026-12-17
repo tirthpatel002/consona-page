@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { VIEW_META } from './viewMeta'
+import { formatDateText } from './dateFormat'
 import type { DatabaseStep } from '../engine'
 import { QueryError, queryView } from '../query'
 import { OP_LABELS } from './model'
@@ -85,6 +86,11 @@ function conditionSummary(node: FilterNode, schema: DatabaseSchema): string {
   if (property && (property.type === 'select' || property.type === 'multi_select' || property.type === 'status')) {
     const option = property.config.options.find((o) => o.id === raw)
     if (option) value = option.name
+  }
+  // A date reads as a date here too: "Feb 1, 2027", not the stored "2027-02-01".
+  if (property && (property.type === 'date' || property.type === 'created_time' || property.type === 'last_edited_time')) {
+    const shown = formatDateText({ start: value })
+    if (shown) value = shown
   }
   return `${name} ${op} ${value}`
 }
