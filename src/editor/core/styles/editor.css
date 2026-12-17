@@ -16,11 +16,12 @@
   display: flex;
   /* One row, always. Controls that do not fit fold into the overflow button instead of wrapping. */
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: var(--page-control-gap);
   align-items: center;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 6px 16px;
+  min-height: var(--page-toolbar-height);
+  padding: 0 16px;
   border-bottom: 1px solid var(--page-border);
   background: color-mix(in oklab, var(--page-bg) 92%, transparent);
   backdrop-filter: blur(8px);
@@ -42,14 +43,14 @@
 .page-toolbar__spacer {
   flex: 1;
 }
-/* One button geometry for every toolbar control (B2): 28px tall, icon-centred, borderless until hovered. */
+/* One button geometry for every toolbar control (B2): 24px tall, icon-centred, borderless until hovered. */
 .page-toolbar button,
 .page-toolbar select {
   font: inherit;
   font-size: 13px;
-  height: 28px;
+  height: var(--page-control-height);
   padding: 0 7px;
-  border-radius: var(--page-r-2);
+  border-radius: 4px;
   cursor: pointer;
   color: inherit;
   border: 0;
@@ -59,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
+  min-width: var(--page-control-height);
   box-sizing: border-box;
 }
 .page-icon {
@@ -1402,4 +1403,16 @@ body.page-is-marqueeing {
   .page-gutter {
     left: 2px;
   }
+}
+
+/* Density pass: the toolbar is a 26px strip with 24px controls, 8px apart (see tokens.css). */
+.page-toolbar {
+  min-height: var(--page-toolbar-height);
+  padding: 0 16px;
+  gap: var(--page-control-gap);
+}
+.page-toolbar button,
+.page-toolbar select {
+  height: var(--page-control-height);
+  border-radius: 4px;
 }

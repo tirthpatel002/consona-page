@@ -19,14 +19,14 @@ function rule(selector: string): Record<string, string> {
 }
 
 describe('the chip, to the spec', () => {
-  it('is a 20px pill with 6px sides and a 3px radius', () => {
+  it('is one 20px pill recipe: 2/8 padding, 6px radius, 12/16 at 500', () => {
     const chip = rule('.page-db__chip')
     expect(chip.height).toBe('20px')
-    expect(chip.padding).toBe('0 6px')
-    expect(chip['border-radius']).toBe('3px')
-    expect(chip['font-size']).toBe('14px')
-    expect(chip['font-weight']).toBe('400')
-    expect(chip['line-height']).toBe('20px')
+    expect(chip.padding).toBe('2px 8px')
+    expect(chip['border-radius']).toBe('6px')
+    expect(chip['font-size']).toBe('12px')
+    expect(chip['font-weight']).toBe('500')
+    expect(chip['line-height']).toBe('16px')
     expect(chip.display).toBe('inline-flex')
     expect(chip['align-items']).toBe('center')
     expect(chip['white-space']).toBe('nowrap')
@@ -86,19 +86,18 @@ describe('the chip, to the spec', () => {
     expect(css).toMatch(/\.page-db__sel--chip:focus-visible \{\s*outline: 2px solid/)
   })
 
-  it('keeps one 32px rhythm for cells, header and group header', () => {
-    expect(css).toContain('--db-row-h: 32px;')
+  it('keeps one row rhythm, from the density tokens, for cells, header and group header', () => {
     const td = rule('.page-db__td')
-    expect(td.padding).toBe('6px 8px')
-    expect(td['min-height']).toBe('var(--db-row-h)')
-    expect(td.height).toBe('auto')
-    expect(rule('.page-db__th').height).toBe('32px')
-    expect(rule('.page-db__th').padding).toBe('6px 8px')
+    expect(td.padding).toBe('6px var(--page-cell-pad-x)')
+    // The row height is set on the cell, so a 24px control inside it cannot stretch the row.
+    expect(td.height).toBe('var(--page-row-height)')
+    expect(rule('.page-db__th').height).toBe('var(--page-header-row-height)')
+    expect(rule('.page-db__th').padding).toBe('0 var(--page-cell-pad-x)')
     // The group header rule is written for the row and its th together.
     const groupAt = css.indexOf('.page-db__group-head,')
     const group = css.slice(groupAt, css.indexOf('}', groupAt))
-    expect(group).toContain('height: 32px;')
-    expect(group).toContain('padding: 6px 8px;')
+    expect(group).toContain('height: var(--page-row-height);')
+    expect(group).toContain('padding: 0 var(--page-cell-pad-x);')
   })
 })
 

@@ -1,7 +1,7 @@
 /* Database block: plain CSS on the editor tokens (core styles/tokens.css). Quiet borders, small type, no shadows. */
 .page-db {
   --db-gutter: 32px;
-  --db-row-h: 32px;
+  --db-row-h: var(--page-row-height);
   font-size: 0.875rem;
   line-height: 1.4;
   color: var(--page-fg);
@@ -174,10 +174,12 @@
 .page-db__tab {
   border: 0;
   background: transparent;
-  padding: 0.25rem 0.5rem;
+  box-sizing: border-box;
+  height: var(--page-toolbar-height);
+  padding: 4px 10px;
   cursor: pointer;
   color: var(--page-muted-fg);
-  border-radius: var(--page-r-2) var(--page-r-2) 0 0;
+  border-radius: 4px;
 }
 .page-db__tab:hover {
   background: var(--page-hover-fill);
@@ -186,7 +188,8 @@
 .page-db__tab.is-active {
   color: var(--page-fg);
   font-weight: 600;
-  box-shadow: inset 0 -2px 0 0 var(--page-fg);
+  /* The underline is drawn inside the tab, so the active tab is exactly as tall as the others. */
+  box-shadow: inset 0 -2px 0 0 var(--page-accent, var(--page-selection));
 }
 .page-db__tab--add {
   font-size: 0.8125rem;
@@ -208,7 +211,8 @@
   align-items: center;
   /* One row, always: what does not fit folds into the tools menu rather than dropping to a new line. */
   flex-wrap: nowrap;
-  gap: 0.25rem;
+  min-height: var(--page-toolbar-height);
+  gap: var(--page-control-gap);
   min-width: 0;
 }
 .page-db__toolbar > * {
@@ -365,10 +369,10 @@
   font-weight: 500;
   font-size: 0.8125rem;
   color: var(--page-muted-fg);
-  height: 32px;
-  padding: 6px 8px;
-  border-bottom: var(--page-border-width) solid var(--page-border);
-  background: var(--page-bg);
+  height: var(--page-header-row-height);
+  padding: 0 var(--page-cell-pad-x);
+  border-bottom: var(--page-border-width) solid var(--page-row-divider);
+  background: var(--page-header-bg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -392,11 +396,10 @@
 }
 .page-db__td {
   box-sizing: border-box;
-  padding: 6px 8px;
+  padding: 6px var(--page-cell-pad-x);
   line-height: 20px;
-  min-height: var(--db-row-h);
-  height: auto;
-  border-bottom: var(--page-border-width) solid var(--page-border);
+  height: var(--page-row-height);
+  border-bottom: var(--page-border-width) solid var(--page-row-divider);
   vertical-align: middle;
   overflow: hidden;
   background: var(--page-bg);
@@ -531,8 +534,8 @@
   text-align: left;
   font-weight: 600;
   font-size: 0.8125rem;
-  height: 32px;
-  padding: 6px 8px;
+  height: var(--page-row-height);
+  padding: 0 var(--page-cell-pad-x);
 }
 /* The band spans the whole table, so scrolling sideways carried its label out of sight and left the rows
    under a blank strip. The label sticks to the left edge inside its cell and keeps a background. */
@@ -693,6 +696,10 @@
   white-space: nowrap;
 }
 /* A person chip leads with a face, so a name is recognisable before it is read. */
+.page-db__person {
+  height: var(--page-control-height);
+}
+
 .page-db__avatar {
   display: inline-flex;
   align-items: center;
@@ -714,11 +721,11 @@
   box-sizing: border-box;
   height: 20px;
   max-width: 100%;
-  padding: 0 6px;
-  border-radius: 3px;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 20px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -951,9 +958,10 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(32rem, 92vw);
+  width: min(var(--page-peek-width), 92vw);
   z-index: var(--page-z-popover);
   border-width: 0 0 0 var(--page-border-width);
+  border-radius: 12px 0 0 12px;
 }
 .page-db__peek--center {
   width: min(42rem, 92vw);
@@ -985,27 +993,34 @@
 }
 .page-db__peek-body {
   overflow: auto;
-  padding: 0.75rem 1rem 1.25rem;
+  padding: var(--page-peek-pad-top) var(--page-peek-pad-x) 1.25rem;
 }
 .page-db__peek-title {
   margin: 0 0 0.75rem;
-  font-size: 1.5rem;
-}
-.page-db__peek-title .page-db__input {
-  font-size: inherit;
+  font-size: var(--page-peek-title-size);
+  line-height: var(--page-peek-title-line);
   font-weight: 700;
+}
+.page-db__peek-title :is(input, .page-db__input, [contenteditable]) {
+  font-size: var(--page-peek-title-size);
+  line-height: var(--page-peek-title-line);
+  font-weight: 700;
+  letter-spacing: -0.5px;
 }
 .page-db__peek-props {
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding: 4px 8px;
+  border-radius: 8px;
 }
 .page-db__peek-prop {
   display: grid;
   grid-template-columns: 8rem 1fr;
   align-items: center;
   gap: 0.5rem;
+  min-height: var(--page-prop-row-height);
 }
 .page-db__peek-prop dt {
   color: var(--page-muted-fg);
@@ -2989,8 +3004,8 @@
 .page-db input[type='checkbox'] {
   appearance: none;
   -webkit-appearance: none;
-  width: 15px;
-  height: 15px;
+  width: var(--page-checkbox-size);
+  height: var(--page-checkbox-size);
   margin: 0;
   flex: none;
   vertical-align: middle;
@@ -3566,4 +3581,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Density pass: 24px controls in a cell, a 26px view bar, and the peek's title at its own size. */
+.page-db__chip.page-db__person {
+  height: var(--page-control-height);
+}
+.page-db__toolbar {
+  height: var(--page-toolbar-height);
+  align-items: center;
+}
+.page-db__toolbar .page-db__btn,
+.page-db__toolbar .page-db__input {
+  height: var(--page-control-height);
+}
+.page-db__peek-title .page-db__input {
+  font-size: var(--page-peek-title-size);
+  line-height: var(--page-peek-title-line);
+  font-weight: 700;
 }

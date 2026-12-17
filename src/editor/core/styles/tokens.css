@@ -64,6 +64,26 @@
   --page-body-size: 16px;
   --page-body-line: 26.4px;
 
+  /*
+   * Density, as tokens: one place for the numbers a reader feels (row heights, paddings, control sizes) so the
+   * database, the peek and the toolbars cannot drift apart.
+   */
+  --page-row-height: 37px;
+  --page-header-row-height: 39px;
+  --page-cell-pad-x: 12px;
+  --page-control-height: 24px;
+  --page-toolbar-height: 26px;
+  --page-control-gap: 8px;
+  --page-checkbox-size: 16px;
+  --page-peek-width: 720px;
+  --page-peek-pad-x: 48px;
+  --page-peek-pad-top: 32px;
+  --page-peek-title-size: 30px;
+  --page-peek-title-line: 36px;
+  --page-prop-row-height: 32px;
+  --page-row-divider: color-mix(in oklab, currentColor 9%, transparent);
+  --page-header-bg: color-mix(in oklab, currentColor 3.5%, transparent);
+
   --page-density-factor: 1;
   /* The page column: one measure and one padding, so the title and the body share a left edge by construction. */
   --page-column-width: 896px;
