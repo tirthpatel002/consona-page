@@ -140,3 +140,4 @@ describe('page sidebar', () => {
     expect(open).toContain('overflow: hidden')
   })
 })
+

@@ -38,6 +38,8 @@ export function PagesSidebar({ currentId, onOpen, onCurrentTrashed, version, onC
   const [renaming, setRenaming] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
+  /** Which search result the arrow keys are on. The caret stays in the field, as a combobox should. */
+  const [activeResult, setActiveResult] = useState(0)
   const [results, setResults] = useState<readonly PageSearchResult[] | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -376,10 +378,36 @@ export function PagesSidebar({ currentId, onOpen, onCurrentTrashed, version, onC
         className="pages-search"
         placeholder="Search pages"
         aria-label="Search pages"
+        role="combobox"
+        aria-expanded={results !== null && results.length > 0}
+        aria-controls="pages-results"
+        aria-autocomplete="list"
+        aria-activedescendant={
+          results && results.length > 0 ? `pages-result-${results[Math.min(activeResult, results.length - 1)].pageId}` : undefined
+        }
         value={query}
         onChange={(event) => {
           setResults(null)
+          setActiveResult(0)
           setQuery(event.target.value)
+        }}
+        onKeyDown={(event) => {
+          if (!results || results.length === 0) return
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setActiveResult((index) => Math.min(index + 1, results.length - 1))
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            setActiveResult((index) => Math.max(index - 1, 0))
+          } else if (event.key === 'Enter') {
+            event.preventDefault()
+            const chosen = results[Math.min(activeResult, results.length - 1)]
+            if (chosen) onOpen(chosen.pageId)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            setResults(null)
+            setQuery('')
+          }
         }}
       />
       {failed && (
@@ -392,11 +420,15 @@ export function PagesSidebar({ currentId, onOpen, onCurrentTrashed, version, onC
       )}
       {query.trim() !== '' ? (
         results ? (
-          <ul className="pages-results" aria-label="Search results">
+          <ul className="pages-results" id="pages-results" role="listbox" aria-label="Search results">
             {results.length === 0 && <li className="pages-empty">No pages match.</li>}
-            {results.map((result) => (
-              <li key={result.pageId}>
-                <button type="button" className="pages-open" onClick={() => onOpen(result.pageId)}>
+            {results.map((result, index) => (
+              <li key={result.pageId} id={`pages-result-${result.pageId}`} role="option" aria-selected={index === activeResult}>
+                <button
+                  type="button"
+                  className={`pages-open${index === activeResult ? ' is-active' : ''}`}
+                  onClick={() => onOpen(result.pageId)}
+                >
                   <strong>{result.title || 'Untitled'}</strong>
                   {result.path.length > 0 && <small> in {result.path.join(' / ')}</small>}
                   {result.hits[0] && <small className="pages-excerpt">{result.hits[0].excerpt}</small>}
