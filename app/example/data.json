@@ -393,7 +393,7 @@
       },
       {
         "id": "v_cells",
-        "name": "Cell gallery",
+        "name": "Cell types",
         "layout": "table",
         "filter": null,
         "sorts": [],

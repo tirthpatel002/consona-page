@@ -19,7 +19,8 @@ import {
 import { VIEW_META } from './viewMeta'
 import type { DatabaseStep } from '../engine'
 import { QueryError, queryView } from '../query'
-import type { FilterNode, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
+import { OP_LABELS } from './model'
+import type { DatabaseSchema, FilterNode, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
 import { useDatabase, useDatabaseHost, nestedDatabaseView, DatabaseHostProvider, type DatabaseHost } from './host'
 import { RowPeek } from './peek'
 import { CellEditor } from './cells'
@@ -65,6 +66,41 @@ export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
 const SEARCH_FROM = 3
 const newViewId = (): string => `v${Math.random().toString(36).slice(2, 10)}`
 const wallClock = (): number => Date.now()
+
+/** How an applied filter reads in the view bar: "Stage is Design", not a count of one. */
+function conditionSummary(node: FilterNode, schema: DatabaseSchema): string {
+  if ('and' in node || 'or' in node) {
+    const kids = 'and' in node ? node.and : node.or
+    if (kids.length === 1) return conditionSummary(kids[0] as FilterNode, schema)
+    return `${String(kids.length)} filters, ${'and' in node ? 'all' : 'any'}`
+  }
+  const property = schema.properties.find((p) => p.id === node.property)
+  const name = property?.name ?? 'Property'
+  const op = OP_LABELS[node.op] ?? node.op
+  const raw = node.value
+  if (raw === undefined || raw === null || raw === '') return `${name} ${op}`
+  let value = String(raw)
+  if (property && (property.type === 'select' || property.type === 'multi_select' || property.type === 'status')) {
+    const option = property.config.options.find((o) => o.id === raw)
+    if (option) value = option.name
+  }
+  return `${name} ${op} ${value}`
+}
+
+/**
+ * One applied filter or sort, readable without opening a menu, with its own way out. A count ("Filter 1")
+ * told the reader something was applied but not what.
+ */
+function ViewStateChip({ label, onClear }: { readonly label: string; readonly onClear: () => void }) {
+  return (
+    <span className="page-db__view-chip">
+      <span className="page-db__view-chip-text">{label}</span>
+      <button type="button" className="page-db__view-chip-x" aria-label={`Clear ${label}`} onClick={onClear}>
+        ×
+      </button>
+    </span>
+  )
+}
 
 export function DatabaseView({
   databaseId,
@@ -907,6 +943,37 @@ function Loaded({
           ) : null}
         </div>
       </div>
+      {view.filter || view.sorts.length > 0 ? (
+        <div className="page-db__chips-row">
+          {view.filter ? (
+            <ViewStateChip
+              label={conditionSummary(view.filter, schema)}
+              onClear={() => {
+                setDraftFilter(null)
+                edit([{ op: 'updateView', id: view.id, changes: { filter: null } }])
+              }}
+            />
+          ) : null}
+          {view.sorts.map((rule) => {
+            const name = schema.properties.find((p) => p.id === rule.property)?.name ?? 'Property'
+            return (
+              <ViewStateChip
+                key={rule.property}
+                label={`${name} ${rule.direction === 'asc' ? 'ascending' : 'descending'}`}
+                onClear={() => {
+                  edit([
+                    {
+                      op: 'updateView',
+                      id: view.id,
+                      changes: { sorts: view.sorts.filter((x) => x.property !== rule.property) },
+                    },
+                  ])
+                }}
+              />
+            )
+          })}
+        </div>
+      ) : null}
 
       {handle.error ? (
         <div className="page-db__notice" role="alert">

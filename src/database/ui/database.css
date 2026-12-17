@@ -218,6 +218,49 @@
 .page-db__toolbar > * {
   flex: 0 0 auto;
 }
+/* Applied filters and sorts get a row of their own under the tools: in the toolbar row they crowded the
+   search box and overlapped it. */
+.page-db__chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 4px;
+}
+.page-db__view-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  height: 20px;
+  padding: 0 2px 0 6px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 4px;
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+  font-size: 12px;
+  line-height: 18px;
+}
+.page-db__view-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-db__view-chip-x {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--page-muted-fg);
+  font: inherit;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.page-db__view-chip-x:hover {
+  color: var(--page-fg);
+}
 .page-db__toolbar-spacer {
   flex: 1 1 auto;
   min-width: 0;
@@ -347,6 +390,7 @@
 .page-db__scroll {
   /* The table scrolls inside its own block, both ways, with the header riding along. No height cap: capping
      it gave the table a vertical scroll of its own, which cut the last group's header out of the page. */
+  position: relative;
   overflow: auto;
   border-top: var(--page-border-width) solid var(--page-border);
   max-width: 100%;
@@ -559,8 +603,13 @@
 /* The footer's own door: a quiet control at the table's bottom edge, there on hover and on focus, that opens
    the calculation row. Without it the row would have no route at all. */
 .page-db__calc-open {
+  /* Pinned to the table's bottom edge, out of the flow: it is an affordance, not a row, so it never takes a
+     line between the New page row and the count and never moves either of them. */
+  position: absolute;
+  left: var(--page-cell-pad-x);
+  bottom: 2px;
   display: block;
-  margin: 2px 0 0 var(--page-cell-pad-x);
+  margin: 0;
   padding: 0 4px;
   height: 20px;
   border: 0;
@@ -2611,10 +2660,16 @@
 .page-db__emptyrow .page-db__empty {
   position: sticky;
   left: 0;
-  max-width: 26rem;
+  /* The cap has to be the block's own width, not a fixed 26rem: at phone width 26rem is wider than the
+     block, and the message was cut at the panel edge ("No rows match your sear"). */
+  max-width: min(26rem, calc(100vw - 5rem));
   margin: 0;
   padding: 0;
   text-align: center;
+}
+.page-db__emptyrow .page-db__empty-title,
+.page-db__emptyrow .page-db__empty .page-db__muted {
+  overflow-wrap: anywhere;
 }
 .page-db__empty-title {
   font-weight: 600;
