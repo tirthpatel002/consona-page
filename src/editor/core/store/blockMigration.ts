@@ -65,24 +65,74 @@ export function moveLegacyBodiesIntoContainers(doc: JsonObject): JsonObject {
   return migrateNode(doc) as JsonObject
 }
 
+/** Case- and whitespace-insensitive comparison of a block's text with the record's own page title. */
+const sameName = (block: unknown, title: string): boolean => {
+  if (!isJsonObject(block) || block.type !== 'heading') return false
+  const attrs = isJsonObject(block.attrs) ? block.attrs : {}
+  if (attrs.level !== 1 && attrs.level !== undefined && attrs.level !== null) return false
+  const text = Array.isArray(block.content)
+    ? block.content.map((child) => (isJsonObject(child) && typeof child.text === 'string' ? child.text : '')).join('')
+    : ''
+  return text.trim().toLowerCase() === title.trim().toLowerCase() && text.trim().length > 0
+}
+
+const isHeadingOne = (block: unknown): boolean => {
+  if (!isJsonObject(block) || block.type !== 'heading') return false
+  const attrs = isJsonObject(block.attrs) ? block.attrs : {}
+  return attrs.level === 1 || attrs.level === undefined || attrs.level === null
+}
+
+const titleText = (node: unknown): string =>
+  isJsonObject(node) && Array.isArray(node.content)
+    ? node.content.map((child) => (isJsonObject(child) && typeof child.text === 'string' ? child.text : '')).join('')
+    : ''
+
 /**
- * Gives a document the page-title role, and keeps it to one node at the top:
- * - no title: an empty one goes above the content, and the first block keeps its own type and text, so a
- *   heading-1 that led the page stays a heading-1 rather than being promoted into the title;
- * - the title is not first: it moves to the front, with its text;
- * - more than one: the first keeps the role, the rest become heading-1 blocks with their text intact.
- * Safe to run twice: a document that already has exactly one leading title is returned unchanged.
+ * Gives a document the page-title role, and keeps it to one node at the top. The record already knows the
+ * page's name, so a leading heading-1 that carries that name is the name, and its text moves into the title:
+ * the page keeps looking as it did, and the name is where the name belongs. A leading heading-1 that says
+ * something else is a heading, so it stays one with an empty title above it. Anything else gets an empty title.
+ *
+ * Also: a title that is not first moves to the front with its text, and extra titles become heading-1 blocks
+ * with their text. Safe to run twice: a document that already has exactly one leading title is returned
+ * unchanged, and a name that has been folded once is not folded again (the heading is gone).
  */
-export function normalizeDocTitles(doc: JsonObject): JsonObject {
+export function normalizeDocTitles(doc: JsonObject, pageName?: string): JsonObject {
   const content = Array.isArray(doc.content) ? doc.content : null
   if (!content) return doc
+  const name = typeof pageName === 'string' ? pageName.trim() : ''
   const titles: number[] = []
   content.forEach((node, index) => {
     if (isJsonObject(node) && node.type === 'pageTitle') titles.push(index)
   })
-  const leading = isJsonObject(content[0]) && content[0].type === 'pageTitle'
-  if (leading && titles.length === 1) return doc
-  if (titles.length === 0) return { ...doc, content: [{ type: 'pageTitle' }, ...content] }
+
+  // A title node that is empty, with the page's name sitting in the block right below it: fold the name in.
+  if (titles.length === 1 && content[0] !== undefined && isJsonObject(content[0]) && content[0].type === 'pageTitle') {
+    const title = content[0]
+    const next = content[1]
+    if (name.length > 0 && titleText(title).trim().length === 0 && sameName(next, name)) {
+      const heading = next as JsonObject
+      return {
+        ...doc,
+        content: [{ ...title, content: heading.content }, ...content.slice(2)],
+      }
+    }
+  }
+
+  if (titles.length === 0) {
+    const first = content[0]
+    if (name.length > 0 && sameName(first, name)) {
+      // The block IS the page's name: it becomes the title, with its own content, and stops being a heading.
+      const heading = first as JsonObject
+      return { ...doc, content: [{ type: 'pageTitle', ...(heading.content ? { content: heading.content } : {}) }, ...content.slice(1)] }
+    }
+    if (isHeadingOne(first) || name.length === 0) {
+      return { ...doc, content: [{ type: 'pageTitle' }, ...content] }
+    }
+    return { ...doc, content: [{ type: 'pageTitle' }, ...content] }
+  }
+
+  if (titles.length === 1 && titles[0] === 0) return doc
   const [first, ...rest] = titles
   const titleNode = content[first] as JsonObject
   const next = content.map((node, index) => {

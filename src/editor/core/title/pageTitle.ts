@@ -29,4 +29,4 @@ export const PageTitle = Node.create({
  * "exactly one title, first" is kept in the data layer (`normalizeDocTitles`), which runs on every load and is
  * where a leading heading-1 stays a heading-1 instead of being promoted.
  */
-export const PageDocument = Document.extend({ content: `(${PAGE_TITLE_NODE} | block)+` })
+export const PageDocument = Document.extend({ content: `${PAGE_TITLE_NODE}? block+` })

@@ -264,7 +264,7 @@ function PageLoader({
     )
   }
   // Every load goes through the title normalizer: one title, first, and a leading heading stays a heading.
-  const content = normalizeDocTitles(load.content as unknown as JsonObject) as unknown as JSONContent
+  const content = normalizeDocTitles(load.content as unknown as JsonObject, title) as unknown as JSONContent
   return <Page documentId={documentId} title={title} initialContent={content} previewVersion={previewVersion} />
 }
 

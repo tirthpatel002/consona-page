@@ -220,12 +220,20 @@
   background: color-mix(in oklab, currentColor 8%, transparent);
 }
 .ProseMirror p.is-empty::before,
-.ProseMirror p.is-editor-empty:first-child::before {
+.ProseMirror p.is-editor-empty:first-child::before,
+.ProseMirror [data-page-title].is-empty::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
   opacity: 0.4;
+}
+/* The title's placeholder is the field's label: muted, not a faded version of the body colour. */
+.ProseMirror [data-page-title].is-empty::before {
+  color: var(--page-muted-fg);
+  opacity: 1;
+  letter-spacing: normal;
+  font-weight: 600;
 }
 .ProseMirror ::selection {
   background: var(--page-selection-surface);

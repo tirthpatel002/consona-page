@@ -184,6 +184,9 @@ const blockId = (node: PMNode): string | null => (isBlockId(node.attrs.blockId) 
 function blocksOf(doc: PMNode): Map<string, BlockInfo> {
   const map = new Map<string, BlockInfo>()
   doc.descendants((node, pos) => {
+    // The page's title is a role, not a block: it is addressed by the page record, not by a block id, so it
+    // never appears in an outline, a block read or a step target.
+    if (node.type.name === 'pageTitle') return false
     const id = blockId(node)
     if (id !== null && !map.has(id)) map.set(id, { node, pos, depth: doc.resolve(pos).depth })
     return true
