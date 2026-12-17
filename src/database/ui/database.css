@@ -1712,7 +1712,7 @@
   border: 1px solid var(--page-border);
   border-radius: 6px;
   overflow: hidden;
-  background: #eef1f2;
+  background: var(--page-muted);
   isolation: isolate;
 }
 .page-db__tile {
@@ -1801,8 +1801,8 @@
   border-radius: 3px;
   font-size: 10px;
   line-height: 14px;
-  color: #4b5563;
-  background: rgba(255, 255, 255, 0.8);
+  color: var(--page-muted-fg);
+  background: color-mix(in oklab, var(--page-overlay) 80%, transparent);
 }
 .page-db__map-credit a {
   color: inherit;
@@ -1869,7 +1869,7 @@
   box-shadow: 0 0 0 var(--page-focus-width) var(--page-focus-ring);
 }
 .page-db__form-req {
-  color: #eb5757;
+  color: var(--page-danger);
   margin-left: 3px;
 }
 .page-db__form-multi {

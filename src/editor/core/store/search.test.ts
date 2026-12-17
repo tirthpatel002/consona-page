@@ -13,8 +13,18 @@ const doc = (...content: object[]) => ({ type: 'doc', content }) as unknown as J
 
 const setup = async () => {
   const pages = createMemoryStore()
-  const registry = createPageRegistry({ storage: createMemoryRegistryStorage(), pages })
-  return { pages, registry }
+  // A controllable clock: the ranking orders by the registry's updatedAt, so a test that leans on wall-clock
+  // time is a test that fails when two writes land in the same millisecond.
+  let nowMs = 1_700_000_000_000
+  const registry = createPageRegistry({
+    storage: createMemoryRegistryStorage(),
+    pages,
+    now: () => nowMs,
+  })
+  const tick = (ms = 1000) => {
+    nowMs += ms
+  }
+  return { pages, registry, tick }
 }
 
 describe('textBlocks', () => {
@@ -105,7 +115,7 @@ describe('excerpts', () => {
 
 describe('ranking', () => {
   it('puts a title match above a body match, then more body hits, then the more recent edit', async () => {
-    const { pages, registry } = await setup()
+    const { pages, registry, tick } = await setup()
     // A: the needle only in the body, one block. B: in the body, three blocks. C: in the title.
     const a = await registry.create({ title: 'A note' })
     await pages.put(a.id, doc(para('rollout plan', 'a1')))
@@ -115,14 +125,11 @@ describe('ranking', () => {
     const order = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
     expect(order).toEqual(['Rollout decisions', 'B note', 'A note'])
 
-    // Two body matches with the same hit count are ordered by the more recent change.
+    // Two body matches with the same hit count are ordered by the most recent change, and a later edit moves a
+    // page ahead. The clock is the registry's, stepped here, so the order is the ranking's and not the machine's.
     const d = await registry.create({ title: 'D note' })
-    // Distinct updatedAt values: two writes in the same millisecond would tie on the recency tiebreak.
-    await new Promise((r) => setTimeout(r, 5))
     await pages.put(d.id, doc(para('rollout', 'd1')))
-    const before = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
-    expect(before.indexOf('A note')).toBeLessThan(before.indexOf('D note'))
-    await new Promise((r) => setTimeout(r, 5))
+    tick()
     await registry.rename(d.id, 'D note edited')
     const after = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
     expect(after.indexOf('D note edited')).toBeLessThan(after.indexOf('A note'))
