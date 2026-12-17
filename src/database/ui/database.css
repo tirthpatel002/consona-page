@@ -1484,6 +1484,11 @@
 .page-db__cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Every week is the same height: rows that grew with their busiest day made the grid lines jump across the
+     month. What a cell cannot hold is counted. */
+  /* The weekday header keeps its own height; the week rows below are all equal. */
+  grid-template-rows: auto;
+  grid-auto-rows: 6.5rem;
   border-top: var(--page-border-width) solid var(--page-border);
   border-left: var(--page-border-width) solid var(--page-border);
 }
@@ -1503,6 +1508,9 @@
   flex-direction: column;
   gap: 0.125rem;
   min-width: 0;
+  overflow: hidden;
+  /* The pitch the day's capacity is worked out from: the record's own height plus the gap between records. */
+  --cal-pitch: 1.375rem;
 }
 .page-db__cal-day.is-outside {
   color: var(--page-muted-fg);
@@ -1529,6 +1537,12 @@
 .page-db__cal-add:focus-visible {
   opacity: 1;
 }
+.page-db__cal-more {
+  font-size: 0.6875rem;
+  color: var(--page-muted-fg);
+  padding: 0 0.25rem;
+  white-space: nowrap;
+}
 .page-db__cal-item {
   all: unset;
   box-sizing: border-box;
@@ -1546,11 +1560,22 @@
 @media (max-width: 600px) {
   /* A 6px dot with the text zeroed was not a phone affordance: the target has to be tappable. The dot stays
      the same size, painted on the content box, inside a 1.5rem hit area of its own. */
+  .page-db__cal-grid {
+    /* A phone week is taller than a desktop week: the dots are small, so the cell carries more of them. */
+    grid-template-rows: auto;
+    grid-auto-rows: 10rem;
+  }
+  .page-db__cal-day {
+    row-gap: 0.375rem;
+    --cal-pitch: 0.875rem;
+  }
   .page-db__cal-item {
-    width: 1.5rem;
-    height: 1.5rem;
+    /* A dot per record, packed: an 8px dot on a 14px pitch, so a normal day fits nine and a busy one counts
+       what is left rather than losing it. */
+    width: 0.5rem;
+    height: 0.5rem;
     flex: none;
-    padding: 0.55rem;
+    padding: 0;
     margin-left: 0;
     font-size: 0;
     line-height: 0;
@@ -1559,7 +1584,15 @@
     text-indent: -9999px;
     border-radius: 50%;
     background: var(--page-muted-fg);
-    background-clip: content-box;
+    /* Packed dots are small, so the tap area is a transparent ring around each one: the dot keeps the pitch,
+       the finger gets 1.5rem. */
+    position: relative;
+  }
+  .page-db__cal-item::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem;
+    border-radius: 50%;
   }
 }
 .page-db__cal-undated {

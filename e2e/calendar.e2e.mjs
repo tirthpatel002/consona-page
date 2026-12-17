@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { launch, startServer } from './helpers.mjs'
 
-const server = await startServer(6733)
+const server = await startServer(6911)
 const browser = await launch()
 const page = await browser.newPage()
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -43,12 +43,30 @@ try {
           textStarts: text.width > 0 && text.left >= box.left - 1 && text.left < box.right,
         }
       })
-      return { count: items.length, shape }
+      // A day that runs out of room counts what it cannot show, and nothing goes missing.
+      const days = [...document.querySelectorAll('.page-db__cal-day')].map((cell) => {
+        const shown = cell.querySelectorAll('.page-db__cal-item').length
+        const more = cell.querySelector('.page-db__cal-more')
+        const counted = more ? Number((more.textContent || '').replace('+', '')) : 0
+        return { day: cell.dataset['day'], total: Number(cell.dataset['count'] ?? '0'), shown, counted }
+      })
+      const weekTops = [...new Set(days.map((d) => d.day))].length
+      const rowHeights = [...document.querySelectorAll('.page-db__cal-day')].map((c) => Math.round(c.getBoundingClientRect().height))
+      return { count: items.length, shape, days, weekTops, rowHeights }
     })
     counts[width] = m
     console.log(
       `${width}: ${m.count} records, first ${m.shape[0]?.w}x${m.shape[0]?.h} radius ${m.shape[0]?.radius}, name starts inside ${m.shape[0]?.textStarts}`,
     )
+  }
+
+  for (const width of [1280, 390]) {
+    const m = counts[width]
+    for (const d of m.days) {
+      assert.equal(d.shown + d.counted, d.total, `${d.day} at ${width} shows ${d.shown} + ${d.counted} of ${d.total}`)
+    }
+    const heights = [...new Set(m.rowHeights)]
+    assert.equal(heights.length, 1, `week rows differ at ${width}: ${JSON.stringify(heights)}`)
   }
 
   // Every record is on the page at both widths.

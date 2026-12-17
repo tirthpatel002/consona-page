@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DateValue } from '../types'
 import { dayAnchor } from '../query'
 import { isoDay, monthDays, moveDate, openingMonth, rowsByDay, shiftMonth, weekDays } from './calendarModel'
@@ -53,6 +53,44 @@ export function CalendarView(props: ViewBodyProps) {
     )
   }, [openMonth, timeZone])
   const [over, setOver] = useState<string | null>(null)
+  const gridRef = useRef<HTMLDivElement | null>(null)
+  const [rooms, setRooms] = useState<Record<string, number>>({})
+  // A day shows as many records as its cell holds and counts the rest: a cell that ran out of room used to drop
+  // them with nothing said. The pitch comes from CSS, so the same arithmetic holds for a chip and for a dot.
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    if (!grid) return
+    const measure = () => {
+      const next: Record<string, number> = {}
+      for (const cell of grid.querySelectorAll<HTMLElement>('.page-db__cal-day')) {
+        const key = cell.dataset['day'] ?? ''
+        const cs = getComputedStyle(cell)
+        const pitch = Number.parseFloat(cs.getPropertyValue('--cal-pitch')) || 22
+        const num = cell.querySelector<HTMLElement>('.page-db__cal-num')
+        const numH = num?.getBoundingClientRect().height ?? 0
+        const gap = Number.parseFloat(cs.rowGap || '0') || 0
+        const avail = cell.clientHeight - numH - gap * 2
+        const total = Number(cell.dataset['count'] ?? '0')
+        // Before layout there is no height to work from: show every record rather than none.
+        if (!cell.clientHeight) {
+          next[key] = total
+          continue
+        }
+        let cap = Math.max(0, Math.floor(avail / pitch))
+        // The count takes a row of its own, so a day that has one shows one fewer record.
+        if (total > cap) cap = Math.max(0, Math.floor((avail - pitch) / pitch))
+        next[key] = cap
+      }
+      setRooms((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(grid)
+    return () => {
+      observer.disconnect()
+    }
+  })
   const title = props.columns.find((c) => c.property.type === 'title')?.property
 
   if (!dateProp) return <p className="page-db__muted">Add a date property to use the calendar.</p>
@@ -137,7 +175,7 @@ export function CalendarView(props: ViewBodyProps) {
           </Select>
         ) : null}
       </div>
-      <div className="page-db__cal-grid" role="grid" aria-label={label}>
+      <div className="page-db__cal-grid" role="grid" aria-label={label} ref={gridRef}>
         {ordered.map((d) => (
           <div key={d} className="page-db__cal-dow" role="columnheader">
             {d}
@@ -146,12 +184,14 @@ export function CalendarView(props: ViewBodyProps) {
         {days.map((day) => {
           const inMonth = mode === 'week' || Number(day.slice(5, 7)) - 1 === cursor.month
           const list = byDay.get(day) ?? []
+          const room = rooms[day] ?? list.length
           return (
             <div
               key={day}
               role="gridcell"
               data-day={day}
               className={`page-db__cal-day${inMonth ? '' : ' is-outside'}${day === today ? ' is-today' : ''}${over === day ? ' is-over' : ''}`}
+              data-count={list.length}
               onDragOver={(e) => {
                 if (locked) return
                 e.preventDefault()
@@ -178,23 +218,42 @@ export function CalendarView(props: ViewBodyProps) {
                   </button>
                 )}
               </div>
-              {list.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  className="page-db__cal-item"
-                  draggable={!locked}
-                  data-row={r.id}
-                  title={name(r.id)}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/plain', r.id)
-                    e.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onClick={() => props.onOpen(r.id)}
-                >
-                  {name(r.id)}
-                </button>
-              ))}
+              {(() => {
+                const shown = list.slice(0, room)
+                const rest = list.length - shown.length
+                return (
+                  <>
+                    {shown.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        className="page-db__cal-item"
+                        draggable={!locked}
+                        data-row={r.id}
+                        title={name(r.id)}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', r.id)
+                          e.dataTransfer.effectAllowed = 'move'
+                        }}
+                        onClick={() => props.onOpen(r.id)}
+                      >
+                        {name(r.id)}
+                      </button>
+                    ))}
+                    {rest > 0 ? (
+                      <span
+                        className="page-db__cal-more"
+                        title={list
+                          .slice(shown.length)
+                          .map((r) => name(r.id))
+                          .join(', ')}
+                      >
+                        {`+${String(rest)}`}
+                      </span>
+                    ) : null}
+                  </>
+                )
+              })()}
             </div>
           )
         })}

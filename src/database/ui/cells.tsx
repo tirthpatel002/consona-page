@@ -50,7 +50,10 @@ const linkSegments = (text: string): React.ReactNode[] => {
   return parts.map((part, i) => (
     <span key={`${String(i)}-${part}`} style={{ whiteSpace: 'nowrap' }}>
       {part}
-      {i < parts.length - 1 ? '/\u200B' : ''}
+      {/* The break sits on the separator, drawn as its own box so the address itself carries no hidden
+          characters. */}
+      {i < parts.length - 1 ? <wbr /> : null}
+      {i < parts.length - 1 ? '/' : ''}
     </span>
   ))
 }

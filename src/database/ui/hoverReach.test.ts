@@ -36,13 +36,17 @@ describe('hover-only controls have a keyboard route', () => {
 })
 
 describe('phone tap targets', () => {
-  it('a calendar item keeps a tappable hit area around its dot', () => {
+  it('a calendar item keeps a tappable hit area around its packed dot', () => {
     const start = db.indexOf('  .page-db__cal-item {')
     expect(start).toBeGreaterThan(-1)
     const rule = db.slice(start, db.indexOf('}', start))
-    expect(rule).toContain('width: 1.5rem')
-    expect(rule).toContain('height: 1.5rem')
-    expect(rule).toContain('background-clip: content-box')
+    // The dot itself is small so a day fits several of them...
+    expect(rule).toContain('width: 0.5rem')
+    expect(rule).toContain('height: 0.5rem')
+    // ...and a transparent ring around it keeps the target a finger can hit.
+    const ring = db.indexOf('.page-db__cal-item::after {')
+    expect(ring).toBeGreaterThan(start)
+    expect(db.slice(ring, db.indexOf('}', ring))).toContain('inset: -0.5rem')
   })
 })
 
