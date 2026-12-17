@@ -262,6 +262,17 @@
   background: transparent;
   box-shadow: none;
 }
+/*
+ * A long unbroken string (a URL, a hash, a pasted token) must wrap rather than widen the page: without this a
+ * 500-character word sets the block's min-content width and the document scrolls sideways at phone width.
+ * `anywhere` rather than `break-word` because it also lets the min-content width shrink.
+ */
+.tiptap :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th),
+.tiptap .page-callout__body,
+.tiptap .page-toggle-embed {
+  overflow-wrap: anywhere;
+}
+
 /* Block gutter: one "+" and one grip for every top-level block (gutter/BlockGutter.tsx).
    Positioned inside .page-document; its vertical centre is the hovered block's first line. */
 .page-document {
