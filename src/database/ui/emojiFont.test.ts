@@ -1,0 +1,43 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Icons must not come from the viewer's system fonts. A machine without an emoji font drew an empty box where
+ * a row icon goes, so the app ships the font and names it in the text stack.
+ */
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+
+describe('emoji font', () => {
+  it('ships the font file', () => {
+    expect(existsSync(new URL('../../../public/fonts/noto-emoji.woff2', import.meta.url))).toBe(true)
+  })
+
+  it('declares it and points at the shipped file', () => {
+    const css = read('../../../app/app.css')
+    expect(css).toContain("font-family: 'Page Emoji'")
+    expect(css).toContain('/fonts/noto-emoji.woff2')
+  })
+
+  it('names it in the sans stack, after the system faces', () => {
+    const tokens = read('../../editor/core/styles/tokens.css')
+    const line = tokens.split('\n').find((l) => l.includes('--page-font-sans:'))
+    expect(line).toBeDefined()
+    expect(line).toContain("'Page Emoji'")
+    expect(line!.indexOf("'Page Emoji'")).toBeGreaterThan(line!.indexOf('sans-serif'))
+  })
+})
+
+describe('cells truncate', () => {
+  it('a text value too wide for its column ends in an ellipsis', () => {
+    const css = read('database.css')
+    const start = css.indexOf('.page-db__input:not(:focus)')
+    expect(start).toBeGreaterThan(-1)
+    expect(css.slice(start, css.indexOf('.page-db__input:focus {'))).toContain('text-overflow: ellipsis')
+  })
+
+  it('a person name is what gives way, not the cell', () => {
+    const css = read('database.css')
+    const start = css.indexOf('.page-db__chip.page-db__person {')
+    expect(css.slice(start, start + 600)).toContain('min-width: 0')
+  })
+})

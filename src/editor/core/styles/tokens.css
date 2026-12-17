@@ -16,7 +16,9 @@
   --page-z-toast: 45; /* a toast, above every panel but under a dialog */
   --page-z-modal: 70; /* dialogs and the error stack, above every panel */
 
-  --page-font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* 'Page Emoji' is a font we ship (see app/app.css). Without it a row icon or a page icon is a tofu box
+     on any machine whose system fonts lack emoji, which is most Linux boxes and any bare container. */
+  --page-font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Page Emoji';
   --page-font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --page-radius: 0.625rem;
   /*

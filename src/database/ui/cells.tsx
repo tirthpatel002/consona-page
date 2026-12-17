@@ -62,7 +62,7 @@ export function PersonChip({ person }: { readonly person: PersonValue }) {
       <span className="page-db__avatar" aria-hidden="true">
         {person.name.trim().slice(0, 1).toUpperCase()}
       </span>
-      {person.name}
+      <span className="page-db__chip-text">{person.name}</span>
     </span>
   )
 }

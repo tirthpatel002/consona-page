@@ -796,7 +796,18 @@ export function ListView(props: ViewBodyProps) {
                 role="listitem"
                 className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
                 data-row={r.id}
-                style={{ ...style, '--list-props': extras.length } as CSSProperties}
+                style={
+                  {
+                    ...style,
+                    '--list-props': extras.length,
+                    // The list follows the widths the view gives its columns, so a title column stays a title
+                    // column and a date keeps its room. Equal shares squeezed both to fragments.
+                    '--list-cols': [
+                      `minmax(7rem, ${String(title?.width ?? 260)}fr)`,
+                      ...extras.map((c) => `minmax(4rem, ${String(c.width)}fr)`),
+                    ].join(' '),
+                  } as CSSProperties
+                }
               >
                 <input
                   type="checkbox"

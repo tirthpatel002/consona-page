@@ -404,6 +404,20 @@
 .page-db__td > * {
   vertical-align: middle;
 }
+/* Cell content never widens its column past the width the view gave it: a long file name or address used to
+   stretch the column (130 asked, 299 drawn), which pushed the last column past the block edge. */
+.page-db__td > a,
+.page-db__td .page-db__file-slot,
+.page-db__td .page-db__chips {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.page-db__td > a {
+  display: inline-block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .page-db__td.is-wrap {
   height: auto;
   white-space: normal;
@@ -567,6 +581,11 @@
   min-width: 0;
   border-radius: var(--page-r-atom);
 }
+.page-db__input:not(:focus) {
+  /* A value wider than its column ends in an ellipsis, like every other cell. A bare input cut the letters
+     off at the column border ("Tom Okafo" lost its r), which reads as a broken cell rather than a long one. */
+  text-overflow: ellipsis;
+}
 .page-db__input:focus {
   outline: none;
   background: var(--page-focus-fill);
@@ -661,6 +680,15 @@
   padding: 0;
   background: none;
   border: 0;
+  /* The name has to give way at the column edge: without this the cell clipped it mid-letter ("Tom Okafo"
+     lost its r) because a flex row's text child never shrinks below its content. */
+  min-width: 0;
+}
+.page-db__person .page-db__chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* A person chip leads with a face, so a name is recognisable before it is read. */
 .page-db__avatar {
@@ -827,9 +855,12 @@
 }
 .page-db__list-row {
   display: grid;
+  /* Every property shares what is left after the title, so the row ends at the block edge and each cell
+     ellipsises. Sized at a 5rem minimum the seven properties outgrew the block and the last chip was
+     sliced by the container instead of ellipsised. */
   grid-template-columns:
-    auto minmax(14rem, 2fr)
-    repeat(var(--list-props, 0), minmax(5rem, 1fr)) auto auto;
+    auto var(--list-cols, minmax(7rem, 1.6fr) repeat(var(--list-props, 0), minmax(4rem, 1fr))) auto auto;
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
   min-height: var(--db-row-h);
@@ -863,6 +894,9 @@
   flex-wrap: nowrap;
   overflow: hidden;
   max-height: 1.75rem;
+  /* A value wider than its column ends in an ellipsis rather than being sliced at the block edge. */
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 /* peek */

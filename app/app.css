@@ -1,4 +1,17 @@
 /* App-level base styles. Tokens (--page-*) are defined by the editor core (editor/core/styles/tokens.css). */
+
+/* Noto Emoji, shipped with the app. Icons and emoji must look the same for every reader, so they cannot come
+   from the viewer's system fonts: a machine without an emoji font drew an empty box where a row icon goes.
+   One file, one weight, and a unicode-range so a page with no emoji never downloads it. */
+@font-face {
+  font-family: 'Page Emoji';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/noto-emoji.woff2') format('woff2');
+  unicode-range: U+203C, U+2049, U+2122, U+2139, U+2190-21FF, U+2300-23FF, U+25A0-25FF, U+2600-27BF,
+    U+2934-2935, U+2B00-2BFF, U+3030, U+303D, U+3297, U+3299, U+FE0F, U+1F000-1FAFF;
+}
 *,
 ::before,
 ::after {
