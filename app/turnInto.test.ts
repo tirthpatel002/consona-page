@@ -29,12 +29,14 @@ const runOnFirstBlock = (id: string, content: string) => {
 }
 
 describe('turn into conversions (D2)', () => {
-  it('turns a paragraph into a toggle, preserving its text', () => {
-    const { editor, destroy } = runOnFirstBlock('block:toggle:turn-into', '<p>collapsible me</p>')
+  it('turns a paragraph into a toggle, keeping the paragraph as the section\'s first child', () => {
+    const { editor, destroy } = runOnFirstBlock('container:toggle:turn-into', '<p>collapsible me</p>')
     const first = editor.state.doc.firstChild
-    expect(first?.type.name).toBe('embedBlock')
-    expect(first?.attrs.blockType).toBe('toggle')
-    expect(first?.attrs.props).toMatchObject({ title: 'collapsible me' })
+    expect(first?.type.name).toBe('toggleBlock')
+    expect(first?.attrs.props).toMatchObject({ open: true, level: null, title: '' })
+    expect(first?.childCount).toBe(1)
+    expect(first?.child(0).type.name).toBe('paragraph')
+    expect(first?.child(0).textContent).toBe('collapsible me')
     destroy()
   })
 
@@ -62,11 +64,12 @@ describe('turn into conversions (D2)', () => {
     destroy()
   })
 
-  it('turns a paragraph into a callout, carrying text into the body prop', () => {
-    const { editor, destroy } = runOnFirstBlock('block:callout:turn-into', '<p>remember this</p>')
+  it('turns a paragraph into a callout, keeping the paragraph inside it', () => {
+    const { editor, destroy } = runOnFirstBlock('container:callout:turn-into', '<p>remember this</p>')
     const first = editor.state.doc.firstChild
-    expect(first?.attrs.blockType).toBe('callout')
-    expect(first?.attrs.props).toMatchObject({ body: 'remember this' })
+    expect(first?.type.name).toBe('calloutBlock')
+    expect(first?.attrs.props).toMatchObject({ variant: 'info', title: 'Note' })
+    expect(first?.child(0).textContent).toBe('remember this')
     destroy()
   })
 
@@ -112,8 +115,12 @@ describe('turn into content preservation (D2)', () => {
 
   it('embed conversions reject marked inline content instead of flattening it', () => {
     expect(offered('<p>plain <strong>bold</strong></p>', 'block:equation:turn-into')).toBe(false)
-    expect(offered('<p>a <a href="https://example.com">link</a></p>', 'block:callout:turn-into')).toBe(false)
     expect(offered('<p>plain text</p>', 'block:equation:turn-into')).toBe(true)
+  })
+
+  it('container conversions accept marked content, because the block itself moves inside', () => {
+    expect(offered('<p>a <a href="https://example.com">link</a></p>', 'container:callout:turn-into')).toBe(true)
+    expect(offered('<p>plain <strong>bold</strong></p>', 'container:toggle:turn-into')).toBe(true)
   })
 
   it('chain conversions keep marks on the converted block', () => {
@@ -126,8 +133,20 @@ describe('turn into content preservation (D2)', () => {
     destroy()
   })
 
-  it('refuses to flatten a linked paragraph into a toggle', () => {
-    expect(offered('<p>see <a href="https://example.com">docs</a></p>', 'block:toggle:turn-into')).toBe(false)
+  it('keeps a link intact when a paragraph becomes a toggle', () => {
+    const { editor, destroy } = runOnFirstBlock(
+      'container:toggle:turn-into',
+      '<p>see <a href="https://example.com">docs</a></p>',
+    )
+    const first = editor.state.doc.firstChild
+    expect(first?.type.name).toBe('toggleBlock')
+    let linked = false
+    first?.descendants((node) => {
+      if (node.marks.some((mark) => mark.type.name === 'link')) linked = true
+      return true
+    })
+    expect(linked).toBe(true)
+    destroy()
   })
 })
 

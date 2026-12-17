@@ -22,3 +22,22 @@ export const calloutActions: readonly BlockPropsAction<CalloutProps>[] = CALLOUT
   label: (props: CalloutProps) => `${props.variant === variant ? '✓ ' : ''}Style: ${variant}`,
   apply: (props: CalloutProps) => ({ ...props, variant }),
 }))
+
+/** Container callout: the note itself is real child blocks; only the variant and the title are props. */
+export const calloutContainerSchema = z.object({
+  variant: z._default(z.enum(CALLOUT_VARIANTS), 'info'),
+  title: z.optional(z.string()),
+})
+
+export type CalloutContainerProps = z.infer<typeof calloutContainerSchema>
+
+export const calloutContainerTemplate = (): CalloutContainerProps => ({ variant: 'info', title: 'Note' })
+
+export const calloutContainerActions: readonly BlockPropsAction<CalloutContainerProps>[] = CALLOUT_VARIANTS.map(
+  (variant) => ({
+    id: `callout:variant-${variant}`,
+    style: true,
+    label: (props: CalloutContainerProps) => `${props.variant === variant ? '✓ ' : ''}Style: ${variant}`,
+    apply: (props: CalloutContainerProps) => ({ ...props, variant }),
+  }),
+)

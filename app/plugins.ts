@@ -1,7 +1,9 @@
-import type { PagePlugin } from '../src/editor/core'
+import { containerPlugin, type PagePlugin } from '../src/editor/core'
 import {
   breadcrumbPlugin,
+  calloutContainer,
   calloutPlugin,
+  toggleContainer,
   cardPlugin,
   embedPlugin,
   databasePlugin,
@@ -55,6 +57,8 @@ export const pagePlugins: readonly PagePlugin[] = [
   commentsPlugin,
   createPersistencePlugin(demoSessionFor),
   breadcrumbPlugin,
+  containerPlugin(calloutContainer),
+  containerPlugin(toggleContainer),
   calloutPlugin,
   equationPlugin,
   mermaidPlugin,

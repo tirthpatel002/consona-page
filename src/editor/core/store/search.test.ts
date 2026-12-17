@@ -117,6 +117,8 @@ describe('ranking', () => {
 
     // Two body matches with the same hit count are ordered by the more recent change.
     const d = await registry.create({ title: 'D note' })
+    // Distinct updatedAt values: two writes in the same millisecond would tie on the recency tiebreak.
+    await new Promise((r) => setTimeout(r, 5))
     await pages.put(d.id, doc(para('rollout', 'd1')))
     const before = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
     expect(before.indexOf('A note')).toBeLessThan(before.indexOf('D note'))

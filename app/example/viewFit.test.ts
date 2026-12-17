@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
  * wider than the block runs past the edge and its last column is sliced, with no scrollbar to say so.
  */
 const data = JSON.parse(readFileSync(new URL('./data.json', import.meta.url), 'utf8')) as {
-  databaseSchema: { views: { id: string; name: string; layout: string; filter: unknown; columns: { property: string; width: number }[] }[] }
+  databaseSchema: { views: { id: string; name: string; layout: string; filter: unknown; columns: { property: string; width: number; visible?: boolean }[] }[] }
 }
 
 /** The block's inner width at the frame the page is reviewed at (sidebar open, 1280 wide), less the row-menu column. */

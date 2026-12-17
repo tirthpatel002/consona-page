@@ -19,6 +19,13 @@ export type {
   ResolvedPropsAction,
 } from './block/types'
 export { defineBlock, formatIssues } from './block/defineBlock'
+export { defineContainerBlock, insertContainer } from './block/containerBlock'
+export type {
+  ContainerBlock,
+  ContainerBlockDefinition,
+  ContainerParseResult,
+  ContainerRenderContext,
+} from './block/containerBlock'
 export {
   DEFAULT_BLOCK_PRESENTATION,
   NATIVE_SHELL_FEEDBACK,
@@ -31,6 +38,7 @@ export { BLOCK_NODE_NAME } from './block/blockNodeOptions'
 export { getBlockModule } from './block/getBlockModule'
 export type { OverlayDefinition, PagePlugin, PanelDefinition } from './plugin/types'
 export { blockPlugin } from './plugin/blockPlugin'
+export { containerPlugin } from './plugin/containerPlugin'
 export type { SlashItem } from './slash/types'
 export { filterSlashItems } from './slash/filterSlashItems'
 export type { ToolbarItem, ToolbarItemContext } from './toolbar/types'

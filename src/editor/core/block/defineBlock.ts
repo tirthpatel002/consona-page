@@ -31,6 +31,7 @@ export function defineBlock<P>(definition: BlockDefinition<P>): BlockModule {
     description: definition.description,
     icon: definition.icon,
     keywords: definition.keywords,
+    ...(definition.legacy === true ? { legacy: true } : {}),
     presentation: resolveBlockPresentation(definition.presentation),
     ops: {
       write: definition.ops?.write === true,

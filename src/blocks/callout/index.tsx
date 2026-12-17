@@ -1,4 +1,4 @@
-import { blockPlugin, defineBlock, turnIntoEmbed } from '../../editor/core'
+import { blockPlugin, defineBlock } from '../../editor/core'
 import { Callout } from './Callout'
 import { calloutActions, calloutSchema, calloutTemplate, type CalloutProps } from './model'
 import './callout.css'
@@ -12,6 +12,7 @@ export const calloutBlock = defineBlock<CalloutProps>({
   type: 'callout',
   title: 'Callout',
   description: 'Highlighted note',
+  legacy: true,
   presentation: { feedback: 'shell' },
   keywords: ['note', 'alert', 'info', 'warning', 'tip'],
   schema: calloutSchema,
@@ -39,4 +40,5 @@ export const calloutBlock = defineBlock<CalloutProps>({
   ),
 })
 
-export const calloutPlugin = blockPlugin(calloutBlock, { turnInto: [turnIntoEmbed(calloutBlock, 'body')] })
+/** Legacy shape: a callout whose body was one text prop. Only opens documents saved before containers. */
+export const calloutPlugin = blockPlugin(calloutBlock)
