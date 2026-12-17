@@ -29,7 +29,9 @@ describe('hover-only controls have a keyboard route', () => {
   it('the sidebar row actions are reachable once the row holds focus', () => {
     const rule = ruleFor(app, '.pages-row:hover .pages-actions')
     expect(rule).toContain('.pages-row:focus-within .pages-actions')
-    expect(rule).toContain('display: inline-flex')
+    // Revealed by opacity, never by display: the controls keep their place and their tab stop either way.
+    expect(rule).toContain('opacity: 1')
+    expect(rule).not.toContain('display: none')
   })
 })
 

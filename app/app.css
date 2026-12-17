@@ -172,10 +172,10 @@ body {
 }
 .pages-row {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.25rem;
-  justify-content: space-between;
 }
 /* One row height for every page, and a title that ends in an ellipsis rather than wrapping to a second line. */
 .pages-tree .pages-row {
@@ -188,7 +188,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.5rem;
-  padding: 0.1875rem 3.25rem 0.1875rem 0.25rem;
+  padding: 0.1875rem 0.25rem;
 }
 .pages-open {
   font: inherit;
@@ -198,7 +198,6 @@ body {
   background: none;
   border: 0;
   padding: 0.3rem 0.25rem;
-  padding-right: 3.25rem;
   color: inherit;
   cursor: pointer;
   overflow: hidden;
@@ -211,13 +210,14 @@ body {
   background: var(--page-selection-surface);
   border-radius: var(--page-r-2);
 }
+/* The row's controls keep a column of their own instead of floating over the title, so a long title ends in an
+   ellipsis at the title's own edge rather than under the buttons. The column is reserved at every width and the
+   controls only fade in, so revealing them never shifts the title by a pixel. */
 .pages-actions {
-  position: absolute;
-  right: 0.15rem;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 2;
-  display: none;
+  position: static;
+  transform: none;
+  z-index: auto;
+  display: inline-flex;
   align-items: center;
   gap: 0.05rem;
   flex-wrap: nowrap;
@@ -226,13 +226,16 @@ body {
   border: 1px solid var(--page-border, currentColor);
   border-radius: var(--page-r-1);
   box-shadow: 0 2px 10px oklch(0.25 0.01 260 / 0.12);
+  opacity: 0;
+  pointer-events: none;
 }
 .pages-row:hover .pages-actions,
 .pages-row.is-menu-open .pages-actions,
-/* Keyboard route: the row's actions are display:none until the row is hovered, which takes them out of the tab
-   order entirely. A row holding focus shows them, so Tab reaches "Add a page inside" and "More actions". */
+/* Keyboard route: the controls are always laid out and always in the tab order, so Tab reaches "Add a page
+   inside" and "More actions" without a pointer; a row holding focus shows them. */
 .pages-row:focus-within .pages-actions {
-  display: inline-flex;
+  opacity: 1;
+  pointer-events: auto;
 }
 .pages-sidebar button {
   font: inherit;

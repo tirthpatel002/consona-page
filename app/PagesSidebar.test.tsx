@@ -138,6 +138,11 @@ describe('page sidebar', () => {
     expect(open).toContain('white-space: nowrap')
     expect(open).toContain('text-overflow: ellipsis')
     expect(open).toContain('overflow: hidden')
+    // The ellipsis is only visible if nothing sits over it: the row's controls have their own column, and the
+    // title no longer reserves a right padding for buttons that float above it.
+    expect(rule('.pages-row')).toContain('grid-template-columns: minmax(0, 1fr) auto')
+    expect(open).not.toContain('3.25rem')
+    expect(rule('.pages-actions')).toContain('position: static')
   })
 })
 
