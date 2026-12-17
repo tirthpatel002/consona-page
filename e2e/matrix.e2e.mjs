@@ -94,6 +94,33 @@ try {
       })
     }
   }
+  // A long single name is cut with an ellipsis, not clipped by its box: the rendered text ends in the glyph at
+  // every width. Measured on the laid-out label, so a name that is clipped without dots fails here.
+  for (const width of [1280, 768, 390]) {
+    await page.setViewport({ width, height: width === 390 ? 844 : 900 })
+    await page.evaluate(() => {
+      const t = [...document.querySelectorAll('.page-db [role="tab"]')].find((x) => (x.textContent || '').trim() === 'All projects')
+      t?.click()
+    })
+    await wait(900)
+    const m = await page.evaluate(() => {
+      const label = [...document.querySelectorAll('.page-db__td[data-prop="Owner"] .page-db__person .page-db__chip-text')].find((el) =>
+        (el.textContent || '').startsWith('Alexandria'),
+      )
+      if (!label) return { found: false, text: '', clipped: false }
+      return { found: true, text: label.textContent || '', clipped: label.scrollWidth > label.clientWidth + 1 }
+    })
+    const ok = m.found && m.text.endsWith('\u2026') && !m.clipped
+    if (!ok) failed = true
+    rows.push({
+      view: 'long single name',
+      width,
+      verdict: ok ? 'ok' : `FAIL name ${m.found ? `"${m.text}"` : 'not found'}${m.clipped ? ' clipped' : ''}`,
+      sample: m.text,
+      inset: 0,
+      newInset: 0,
+    })
+  }
   for (const r of rows) console.log(`${r.verdict === 'ok' ? 'ok  ' : 'FAIL'} ${String(r.width).padStart(4)} ${r.view} inset ${r.inset} new ${r.newInset}${r.verdict === 'ok' ? '' : `  ${r.verdict}`}`)
 } catch (e) {
   failed = true

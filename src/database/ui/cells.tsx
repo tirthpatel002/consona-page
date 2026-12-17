@@ -127,7 +127,9 @@ export function ChipLabel({ text }: { readonly text: string }) {
         if (fits(`${text.slice(0, mid).trimEnd()}\u2026`)) lo = mid
         else hi = mid - 1
       }
-      setShown(`${text.slice(0, lo).trimEnd()}\u2026`)
+      const cut = `${text.slice(0, lo).trimEnd()}\u2026`
+      el.textContent = cut
+      setShown(cut)
     }
     fit()
     if (typeof ResizeObserver === 'undefined') return
