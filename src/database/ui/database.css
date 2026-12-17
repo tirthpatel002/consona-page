@@ -3065,6 +3065,22 @@
 
 /* One column per swipe on a phone: the next column starts off-screen instead of being sliced. */
 @media (max-width: 480px) {
+  /* The one-row rule cannot hold at phone width: six tool buttons, the tools menu and New need more than the
+     block has, so New hung 13px past the viewport and the page itself scrolled sideways. Wrap instead, with New
+     keeping the right edge of its own line. */
+  .page-db__toolbar {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+  .page-db__toolbar .page-db__new {
+    margin-left: auto;
+  }
+  /* A dashboard widget carries the same toolbar in a 320px card, where the dash-body rule scrolls it sideways and
+     left New 34px outside the card. It wraps there too. */
+  .page-db__dash-body .page-db__toolbar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
   .page-db__board {
     scroll-snap-type: x mandatory;
   }

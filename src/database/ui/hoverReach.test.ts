@@ -52,3 +52,13 @@ describe('date panel grid', () => {
     expect(rule).toContain('repeat(7, minmax(0, 1fr))')
   })
 })
+
+describe('database toolbar at phone width', () => {
+  it('wraps instead of pushing New past the viewport', () => {
+    const start = db.lastIndexOf('@media (max-width: 480px)')
+    expect(start).toBeGreaterThan(-1)
+    const block = db.slice(start, db.indexOf('\n}', start))
+    expect(block).toContain('.page-db__toolbar {')
+    expect(block).toContain('flex-wrap: wrap')
+  })
+})
