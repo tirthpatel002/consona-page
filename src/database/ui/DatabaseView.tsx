@@ -236,6 +236,21 @@ function Loaded({
       observer.disconnect()
     }
   }, [measureTabs])
+  // The open view has to be findable: the strip can be wider than the window, and the view you opened was the
+  // one that scrolled out of sight. Runs on mount and on every view change, so it sits with the other strip
+  // hooks rather than below the early returns.
+  const viewCount = state.status === 'ready' ? state.db.schema.views.length : 0
+  useEffect(() => {
+    const el = tabsRef.current
+    if (!el) return
+    const active = el.querySelector<HTMLElement>('.page-db__tab-wrap.is-active')
+    if (!active) return
+    const strip = el.getBoundingClientRect()
+    const tab = active.getBoundingClientRect()
+    if (tab.left >= strip.left && tab.right <= strip.right) return
+    el.scrollLeft += tab.left - strip.left - 4
+    measureTabs()
+  }, [viewId, viewCount, measureTabs])
   const moveTabs = (direction: 1 | -1) => {
     const el = tabsRef.current
     if (!el) return
