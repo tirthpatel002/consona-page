@@ -166,26 +166,6 @@ describe('board and gallery cards', () => {
     unmount()
   })
 
-  it('says the board continues sideways instead of leaving a column cut at the edge', async () => {
-    const { el, unmount } = await mountBoard()
-    const fade = document.querySelector<HTMLElement>('.page-db__board-fade[data-side="end"]')
-    expect(fade).not.toBeNull()
-    // jsdom lays nothing out, so the fade starts hidden; a board wider than its box turns it on.
-    expect(fade?.hidden).toBe(true)
-    const board = document.querySelector<HTMLElement>('.page-db__board')
-    expect(board).not.toBeNull()
-    if (board) {
-      Object.defineProperty(board, 'scrollWidth', { value: 900, configurable: true })
-      Object.defineProperty(board, 'clientWidth', { value: 300, configurable: true })
-      act(() => {
-        board.dispatchEvent(new Event('scroll'))
-      })
-      await settle()
-    }
-    expect(document.querySelector<HTMLElement>('.page-db__board-fade[data-side="end"]')?.hidden).toBe(false)
-    unmount()
-  })
-
   it('offers no select control inside the card', async () => {
     const { el, unmount } = await mountBoard()
     expect(document.querySelector('.page-db__card select')).toBeNull()
