@@ -98,6 +98,27 @@ describe('timeline controls', () => {
     unmount()
   })
 
+  it('moves one end of a bar with the arrow keys, not only by dragging', async () => {
+    const { el, store, unmount } = await setupTimeline()
+    const start = q(el, '.page-db__tl-handle--start')
+    expect(start?.getAttribute('role')).toBe('separator')
+    expect(start?.getAttribute('aria-valuetext')).toBe('2027-01-18')
+    act(() => {
+      start?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    await settle()
+    const due = async () => (await store.listRows('d1')).find((r) => r.id === 'a')?.values['due']
+    expect(await due()).toMatchObject({ start: '2027-01-19', end: '2027-01-29' })
+    const end = q(el, '.page-db__tl-handle--end')
+    expect(end?.getAttribute('aria-valuetext')).toBe('2027-01-29')
+    act(() => {
+      end?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    })
+    await settle()
+    expect(await due()).toMatchObject({ start: '2027-01-19', end: '2027-01-28' })
+    unmount()
+  })
+
   it('brings today back into view and names each bar date range on hover', async () => {
     const { el, unmount } = await setupTimeline()
     const scroller = q(el, '.page-db__tl-scroll')

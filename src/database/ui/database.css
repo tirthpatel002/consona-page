@@ -1580,6 +1580,20 @@
   align-self: stretch;
   cursor: ew-resize;
 }
+/* A bar too short to show its handles keeps them in the tab order and out of sight: opacity, not display or the
+   hidden attribute, so a keyboard can still reach the ends and see the one it is on. */
+.page-db__tl-handle[data-narrow] {
+  opacity: 0;
+}
+.page-db__tl-handle[data-narrow]:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--page-fg);
+  outline-offset: -2px;
+}
+.page-db__tl-handle:focus-visible {
+  outline: 2px solid var(--page-fg);
+  outline-offset: -2px;
+}
 
 .page-db__expand {
   width: 1.25rem;

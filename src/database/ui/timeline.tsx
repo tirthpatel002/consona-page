@@ -106,6 +106,20 @@ export function TimelineView(props: ViewBodyProps) {
     el.scrollLeft = todayScrollLeft(from, today, px, el.clientWidth)
   }
 
+  /** Arrow keys move one end by a day: the keyboard's version of dragging that handle. */
+  const nudge = (e: React.KeyboardEvent, id: string, edge: 'start' | 'end') => {
+    if (locked) return
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+    if (!step) return
+    e.preventDefault()
+    e.stopPropagation()
+    const bar = byId.get(id)
+    const row = rows.find((r) => r.id === id)
+    if (!bar || !row) return
+    const next = dragBar(bar, edge, step)
+    props.onCell(row.id, dateProp, withBounds(row.values[dateProp.id] as DateValue | undefined, next.start, next.end))
+  }
+
   const begin = (e: React.PointerEvent, id: string, edge: 'move' | 'start' | 'end') => {
     if (locked) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -311,13 +325,22 @@ export function TimelineView(props: ViewBodyProps) {
                   >
                     <span
                       className="page-db__tl-handle page-db__tl-handle--start"
-                      hidden={px * (live.end - live.start + 1) < 40}
+                      role="separator"
+                      aria-orientation="horizontal"
+                      aria-label={`${name(b.id)} start`}
+                      aria-valuenow={live.start}
+                      aria-valuetext={isoOfDay(live.start)}
+                      aria-valuemin={live.start}
+                      aria-valuemax={live.end}
+                      tabIndex={locked ? -1 : 0}
+                      data-narrow={px * (live.end - live.start + 1) < 40 || undefined}
                       onPointerDown={(e) => {
                         e.stopPropagation()
                         begin(e, b.id, 'start')
                       }}
                       onPointerMove={moveTo}
                       onPointerUp={finish}
+                      onKeyDown={(e) => nudge(e, b.id, 'start')}
                     />
                     {single ? (
                       <span className="page-db__tl-dot" aria-hidden="true" />
@@ -326,13 +349,22 @@ export function TimelineView(props: ViewBodyProps) {
                     ) : null}
                     <span
                       className="page-db__tl-handle page-db__tl-handle--end"
-                      hidden={px * (live.end - live.start + 1) < 40}
+                      role="separator"
+                      aria-orientation="horizontal"
+                      aria-label={`${name(b.id)} end`}
+                      aria-valuenow={live.end}
+                      aria-valuetext={isoOfDay(live.end)}
+                      aria-valuemin={live.start}
+                      aria-valuemax={live.end}
+                      tabIndex={locked ? -1 : 0}
+                      data-narrow={px * (live.end - live.start + 1) < 40 || undefined}
                       onPointerDown={(e) => {
                         e.stopPropagation()
                         begin(e, b.id, 'end')
                       }}
                       onPointerMove={moveTo}
                       onPointerUp={finish}
+                      onKeyDown={(e) => nudge(e, b.id, 'end')}
                     />
                   </div>
                   {plan.where === 'right' || plan.where === 'left' ? (
