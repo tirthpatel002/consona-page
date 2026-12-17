@@ -185,6 +185,7 @@ export function CalendarView(props: ViewBodyProps) {
                   className="page-db__cal-item"
                   draggable={!locked}
                   data-row={r.id}
+                  title={name(r.id)}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('text/plain', r.id)
                     e.dataTransfer.effectAllowed = 'move'

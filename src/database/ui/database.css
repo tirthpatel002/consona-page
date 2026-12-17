@@ -1466,12 +1466,15 @@
 .page-db__cal-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.5rem 0;
 }
 .page-db__cal-label {
   font-weight: 500;
   margin-left: 0.25rem;
+  /* "January 2027" broke over two lines when the head ran out of room instead of the head wrapping. */
+  white-space: nowrap;
 }
 .page-db__cal-modes {
   margin-left: auto;
@@ -1551,6 +1554,9 @@
     margin-left: 0;
     font-size: 0;
     line-height: 0;
+    /* The name is for assistive tech here: drawn it left one letter of "Warehouse" in the dot. Pushing it out
+       of the content box hides the glyphs without taking the name out of the button. */
+    text-indent: -9999px;
     border-radius: 50%;
     background: var(--page-muted-fg);
     background-clip: content-box;
