@@ -2142,7 +2142,7 @@
 .page-db__end {
   /* The row's own menu rides at the right edge of the frame, so it is reachable without scrolling to the
      end of a wide table, and it is the last thing in the row rather than the last thing after the title. */
-  width: 2.5rem;
+  width: 2rem;
   text-align: right;
   position: sticky;
   right: 0;
@@ -2155,11 +2155,18 @@
   display: inline-flex;
   vertical-align: middle;
 }
-.page-db__end .page-db__row-menu-btn,
-.page-db__end .page-db__row-x {
+.page-db__end .page-db__row-menu-btn {
   height: 20px;
   width: 20px;
   padding: 0;
+}
+/* A column that scrolls under the frozen title column has to show where the frozen column ends, or the
+   first characters of the cell beside it look cut off. A rule plus a short shadow reads as "the rest is
+   underneath" rather than as a clipped word. */
+.page-db__td.is-frozen,
+.page-db__th.is-frozen {
+  border-right: var(--page-border-width) solid var(--page-border);
+  box-shadow: 6px 0 6px -6px color-mix(in oklab, currentColor 22%, transparent);
 }
 /* The table stretches to the frame's width, and under table-layout: fixed that leftover width lands on
    the last column: the delete-row cell grew into a column-wide band with a rule across it and nothing in

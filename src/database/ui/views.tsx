@@ -579,16 +579,6 @@ export function TableView(props: ViewBodyProps) {
               props.onDelete(r.id)
             }}
           />
-          <button
-            type="button"
-            className="page-db__icon-btn page-db__row-x"
-            aria-label="Delete row"
-            onClick={() => {
-              props.onDelete(r.id)
-            }}
-          >
-            ×
-          </button>
         </td>
         <td className="page-db__fill" aria-hidden="true" />
       </tr>
