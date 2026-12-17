@@ -55,12 +55,23 @@ export const insertMedia = defineOperation(
           tr.insert(pos, node)
         } else if (pos === undefined) {
           const { $from } = state.selection
-          const block = $from.node(1)
-          const start = $from.before(1)
-          const replace = $from.depth === 1 && block.type.name === 'paragraph' && block.content.size === 0
-          if (replace) tr.replaceWith(start, start + block.nodeSize, node)
-          else tr.insert(start + block.nodeSize, node)
-          pos = start + (replace ? 0 : block.nodeSize)
+          // The media block goes beside the caret's own block, at whatever depth that block sits: inside a
+          // container, a list item or a table cell it stays there instead of jumping to the top level.
+          const block = $from.parent
+          const start = $from.before($from.depth)
+          const parent = $from.depth >= 2 ? $from.node($from.depth - 1) : null
+          const fits = parent === null || parent.type.contentMatch.matchType(type) !== null
+          if (!fits) {
+            const top = $from.node(1)
+            const topStart = $from.before(1)
+            tr.insert(topStart + top.nodeSize, node)
+            pos = topStart + top.nodeSize
+          } else {
+            const replace = block.type.name === 'paragraph' && block.content.size === 0
+            if (replace) tr.replaceWith(start, start + block.nodeSize, node)
+            else tr.insert(start + block.nodeSize, node)
+            pos = start + (replace ? 0 : block.nodeSize)
+          }
         } else {
           tr.insert(pos, node)
         }

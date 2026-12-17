@@ -1020,6 +1020,14 @@
   border-top: var(--page-border-width) solid var(--page-border);
 }
 
+/*
+ * The row page's body is a page, but inside a peek the property list already separates the content from the
+ * title, so the page's own 40px top padding only adds a blank band. Full page keeps it.
+ */
+.page-db__peek-page .page-document {
+  padding-top: 0;
+}
+
 .page-db__prop-row {
   flex-wrap: nowrap;
 }
