@@ -24,12 +24,18 @@ afterEach(() => {
 })
 
 describe('SaveStatus', () => {
-  it('says Saved when the body is saved and nothing else failed', () => {
-    expect(mount(<SaveStatus editor={editorWith('saved')} errorHost={null} />)).toBe('Saved on this device')
+  it('says nothing at all for a save that worked', () => {
+    // A toast for every successful save landed over the page's content, which is where the reader looks.
+    expect(mount(<SaveStatus editor={editorWith('saved')} errorHost={null} />)).toBe('')
   })
-  it('does not claim a plain Saved while the page lock could not be saved', () => {
-    expect(mount(<SaveStatus editor={editorWith('saved')} errorHost={null} settingsFailed />)).toBe(
-      'Text saved on this device. Page lock not saved.',
-    )
+  it('says nothing while it is saving either', () => {
+    expect(mount(<SaveStatus editor={editorWith('saving')} errorHost={null} />)).toBe('')
+  })
+  it('says in the page that a saved body left the page lock unsaved', () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    act(() => root.render(<SaveStatus editor={editorWith('saved')} errorHost={null} settingsFailed />))
+    expect(host.textContent).toContain('Saved, page lock not saved')
+    act(() => root.unmount())
   })
 })

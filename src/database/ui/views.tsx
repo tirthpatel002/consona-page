@@ -586,6 +586,7 @@ export function TableView(props: ViewBodyProps) {
             ×
           </button>
         </td>
+        <td className="page-db__fill" aria-hidden="true" />
       </tr>
     )
   }
@@ -647,6 +648,7 @@ export function TableView(props: ViewBodyProps) {
                 />
               ) : null}
             </th>
+            <th className="page-db__fill" aria-hidden="true" />
           </tr>
         </thead>
         {groupsOrAll.map((g) => (
@@ -715,6 +717,7 @@ export function TableView(props: ViewBodyProps) {
               )
             })}
             <td className="page-db__end" />
+            <td className="page-db__fill" aria-hidden="true" />
           </tr>
         </tfoot>
       </table>

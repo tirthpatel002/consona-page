@@ -1,9 +1,6 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
-import { showToast } from './toast'
-
-const LABELS = { idle: '', saving: 'Saving…', saved: 'Saved on this device' } as const
 
 /** Always-visible save state. Errors and conflicts say what happened and what to do. */
 export const inStack = (host: HTMLElement | null, node: ReactNode): ReactNode =>
@@ -23,14 +20,8 @@ export function SaveStatus({
   const status = useSyncExternalStore(storage.subscribe, () => storage.status)
   const message = useSyncExternalStore(storage.subscribe, () => storage.message)
 
-  useEffect(() => {
-    if (status === 'idle' || status === 'error' || status === 'conflict') return
-    const text =
-      message ||
-      (status === 'saved' && settingsFailed ? 'Text saved on this device. Page lock not saved.' : LABELS[status])
-    if (!text) return
-    showToast(text, { sticky: status === 'saving', durationMs: status === 'saved' ? 2800 : undefined })
-  }, [status, message, settingsFailed])
+  // A save that worked is not news: it shows as a quiet word in the page's own status line. A toast for it
+  // landed over the page's content, which is where the reader is looking.
 
   if (status === 'error') {
     return inStack(
@@ -44,6 +35,8 @@ export function SaveStatus({
     )
   }
   if (status === 'conflict') return inStack(errorHost, <Conflict editor={editor} message={message} />)
+  if (status === 'saving') return <span className="save-state">Saving…</span>
+  if (status === 'saved' && settingsFailed) return <span className="save-state">Saved, page lock not saved</span>
   return null
 }
 

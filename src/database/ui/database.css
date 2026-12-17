@@ -1,6 +1,6 @@
 /* Database block: plain CSS on the editor tokens (core styles/tokens.css). Quiet borders, small type, no shadows. */
 .page-db {
-  --db-gutter: 36px;
+  --db-gutter: 32px;
   --db-row-h: 32px;
   font-size: 0.875rem;
   line-height: 1.4;
@@ -304,9 +304,12 @@
 
 /* table */
 .page-db__scroll {
+  /* The table scrolls inside its own block, both ways, with the header riding along: a scrollbar at the
+     bottom of a table that is taller than the window is a scrollbar nobody can reach. */
   overflow: auto;
   border-top: var(--page-border-width) solid var(--page-border);
   max-width: 100%;
+  max-height: 70vh;
 }
 .page-db__table {
   border-collapse: separate;
@@ -381,6 +384,8 @@
   width: var(--db-gutter);
   min-width: var(--db-gutter);
   text-align: center;
+  padding: 0;
+  vertical-align: middle;
   border-bottom: var(--page-border-width) solid var(--page-border);
   background: var(--page-bg);
   position: sticky;
@@ -412,7 +417,9 @@
 .page-db__title-cell {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  /* The icon sits a small gap after the checkbox, not a column's worth of space away from it. */
+  gap: 0.375rem;
+  padding-left: 0;
 }
 /* The row's actions menu sits at the end of the title cell, quiet until the row is in reach. */
 .page-db__row-actions {
@@ -2122,6 +2129,18 @@
 .page-db__end {
   width: 2.5rem;
   text-align: right;
+}
+/* The table stretches to the frame's width, and under table-layout: fixed that leftover width lands on
+   the last column: the delete-row cell grew into a column-wide band with a rule across it and nothing in
+   it. A filler column takes the leftover instead, so the table still fills the frame and the empty band
+   is not a column. */
+.page-db__fill {
+  width: auto;
+  border-bottom: none;
+  padding: 0;
+}
+.page-db__table.has-lines .page-db__fill {
+  border-left: none;
 }
 .page-db__pop-input {
   width: 100%;
