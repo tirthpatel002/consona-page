@@ -3284,3 +3284,25 @@
     display: inline-flex;
   }
 }
+
+/* Phone width: the frozen title cannot keep a 280px column in a 358px frame, because the properties would
+   get three pixels and nothing else. The title gives up width, the properties scroll in the rest, and the
+   row's menu stops reserving a cell: it rides over the row at the frame's right edge instead. */
+@media (max-width: 600px) {
+  .page-db__td.is-frozen,
+  .page-db__th.is-frozen {
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+  }
+  /* The row menu keeps its cell here: a cell reduced to zero width cannot paint the menu, and a menu that
+     silently disappears at phone width is worse than the 32px the cell costs. */
+  .page-db__end {
+    width: 1.75rem;
+    min-width: 1.75rem;
+    padding: 0 2px;
+  }
+  .page-db__fill {
+    width: 0;
+  }
+}
