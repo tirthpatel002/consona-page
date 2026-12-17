@@ -542,6 +542,8 @@
   position: fixed;
   z-index: var(--page-z-popover);
   overflow-y: auto;
+  /* A panel wider than the screen hangs off the edge; cap it to the viewport and let its content wrap. */
+  max-width: calc(100vw - 16px);
   padding: 8px;
   background: var(--page-overlay);
   color: var(--page-overlay-fg);
