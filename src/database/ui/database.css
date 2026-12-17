@@ -321,6 +321,10 @@
 .page-db__th {
   position: relative;
   box-sizing: border-box;
+  /* A header that does not fit ends in an ellipsis, the same as the cells under it. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
   font-weight: 500;
   font-size: 0.8125rem;
@@ -3290,6 +3294,14 @@
    get three pixels and nothing else. The title gives up width, the properties scroll in the rest, and the
    row's menu stops reserving a cell: it rides over the row at the frame's right edge instead. */
 @media (max-width: 600px) {
+  /* Narrow columns too: a 200px column wider than the visible strip means its text starts under the frozen
+     column, so the end of the scroll lands on an empty cell. 140px keeps a column's text in view. */
+  .page-db__td,
+  .page-db__th {
+    width: 140px !important;
+    min-width: 140px !important;
+    max-width: 140px !important;
+  }
   .page-db__td.is-frozen,
   .page-db__th.is-frozen {
     width: 150px !important;
