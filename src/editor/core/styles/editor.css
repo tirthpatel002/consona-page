@@ -299,6 +299,14 @@
   background: var(--page-hover-fill);
   box-shadow: 0 0 0 1px var(--page-hover-ring);
 }
+/* Keyboard or tap focus: a designed ring, never the UA's default black outline (it lands on the block's own
+   icon at phone width and reads as a defect). */
+.page-gutter button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  color: var(--page-fg);
+  background: var(--page-hover-fill);
+}
 .page-gutter .page-gutter__handle {
   cursor: grab;
 }
@@ -544,6 +552,8 @@
   overflow-y: auto;
   /* A panel wider than the screen hangs off the edge; cap it to the viewport and let its content wrap. */
   max-width: calc(100vw - 16px);
+  /* And a panel taller than the screen scrolls inside itself rather than starting above the top edge. */
+  max-height: calc(100vh - 16px);
   padding: 8px;
   background: var(--page-overlay);
   color: var(--page-overlay-fg);

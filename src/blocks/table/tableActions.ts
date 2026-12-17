@@ -78,8 +78,8 @@ export const tableMenus: readonly TableMenu[] = [
     id: 'sort',
     label: 'Sort',
     title: 'Sort rows by this column',
-    // Sorting is offered from header cells only (here and via the header cells' chevrons).
-    visible: (editor) => isInHeaderRow(editor.state),
+    // Always in the toolbar, like Add and Move: its items disable outside a header row (and the header
+    // chevrons open it too), so the control set does not change shape with the selection.
     sections: [
       [
         action(

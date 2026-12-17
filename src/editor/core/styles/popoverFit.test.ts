@@ -14,3 +14,19 @@ describe('popover shell', () => {
     expect(shell).toContain('max-width: calc(100vw - 16px)')
   })
 })
+
+describe('gutter focus', () => {
+  it('uses a designed ring, not the UA outline', () => {
+    const start = css.indexOf('.page-gutter button:focus-visible')
+    expect(start).toBeGreaterThan(-1)
+    const rule = css.slice(start, css.indexOf('}', start))
+    expect(rule).toContain('outline: 2px solid currentColor')
+    expect(rule).toContain('outline-offset: 2px')
+  })
+
+  it('caps a panel to the viewport height as well as its width', () => {
+    const start = css.indexOf('.page-popover {')
+    const shell = css.slice(start, css.indexOf('}', start))
+    expect(shell).toContain('max-height: calc(100vh - 16px)')
+  })
+})
