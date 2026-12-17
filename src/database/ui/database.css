@@ -480,6 +480,15 @@
   height: 32px;
   padding: 6px 8px;
 }
+/* The band spans the whole table, so scrolling sideways carried its label out of sight and left the rows
+   under a blank strip. The label sticks to the left edge inside its cell and keeps a background. */
+.page-db__group-label {
+  position: sticky;
+  left: 8px;
+  display: inline-block;
+  padding-right: 12px;
+  background: var(--page-bg);
+}
 .page-db__calc td {
   font-size: 0.75rem;
   color: var(--page-muted-fg);
@@ -605,8 +614,12 @@
 .page-db__sel--chip .page-db__sel-chev {
   display: none;
 }
-.page-db__person {
-  padding-left: 3px;
+.page-db__chip.page-db__person {
+  /* A face and a name, the way the reference draws a person: no pill behind it, so a column of people
+     reads as names rather than as a row of tags. */
+  padding: 0;
+  background: none;
+  border: 0;
 }
 /* A person chip leads with a face, so a name is recognisable before it is read. */
 .page-db__avatar {
@@ -2127,8 +2140,26 @@
   padding: 0.25rem;
 }
 .page-db__end {
+  /* The row's own menu rides at the right edge of the frame, so it is reachable without scrolling to the
+     end of a wide table, and it is the last thing in the row rather than the last thing after the title. */
   width: 2.5rem;
   text-align: right;
+  position: sticky;
+  right: 0;
+  background: var(--page-bg);
+  padding: 0 4px;
+  /* Both controls share one line: wrapped onto two they made every row 40px tall. */
+  white-space: nowrap;
+}
+.page-db__end .page-db__row-actions {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.page-db__end .page-db__row-menu-btn,
+.page-db__end .page-db__row-x {
+  height: 20px;
+  width: 20px;
+  padding: 0;
 }
 /* The table stretches to the frame's width, and under table-layout: fixed that leftover width lands on
    the last column: the delete-row cell grew into a column-wide band with a rule across it and nothing in

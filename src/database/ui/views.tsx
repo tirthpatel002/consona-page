@@ -429,6 +429,8 @@ export function TableView(props: ViewBodyProps) {
   }, [windowed])
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
+    // The row's menu lives at the row's right edge, where the title column's id is no longer in scope.
+    const titleColumn = shown.find((col) => col.property.type === 'title') ?? shown[0]
     return (
       <tr
         key={r.id}
@@ -532,41 +534,6 @@ export function TableView(props: ViewBodyProps) {
                       + Sub
                     </button>
                   ) : null}
-                  <RowActions
-                    label={String(r.values[c.property.id] ?? '') || 'Untitled'}
-                    icon={r.icon}
-                    locked={locked}
-                    onOpen={() => {
-                      props.onOpen(r.id)
-                    }}
-                    onIcon={
-                      props.onEdit
-                        ? (icon) => {
-                            props.onEdit?.([{ op: 'setRowIcon', id: r.id, icon }])
-                          }
-                        : undefined
-                    }
-                    onDuplicate={
-                      props.onEdit
-                        ? () => {
-                            props.onEdit?.([
-                              {
-                                op: 'addRow',
-                                values: {
-                                  ...r.values,
-                                  ...(c.property.type === 'title'
-                                    ? { [c.property.id]: `${String(r.values[c.property.id] ?? 'Untitled')} copy` }
-                                    : {}),
-                                },
-                              },
-                            ])
-                          }
-                        : undefined
-                    }
-                    onDelete={() => {
-                      props.onDelete(r.id)
-                    }}
-                  />
                 </span>
               ) : (
                 <BodyCell props={props} column={c} row={r} />
@@ -575,6 +542,43 @@ export function TableView(props: ViewBodyProps) {
           )
         })}
         <td className="page-db__end">
+                  <RowActions
+            label={String(r.values[titleColumn?.property.id ?? ''] ?? '') || 'Untitled'}
+            icon={r.icon}
+            locked={locked}
+            onOpen={() => {
+              props.onOpen(r.id)
+            }}
+            onIcon={
+              props.onEdit
+                ? (icon) => {
+                    props.onEdit?.([{ op: 'setRowIcon', id: r.id, icon }])
+                  }
+                : undefined
+            }
+            onDuplicate={
+              props.onEdit
+                ? () => {
+                    props.onEdit?.([
+                      {
+                        op: 'addRow',
+                        values: {
+                          ...r.values,
+                          ...(titleColumn?.property.type === 'title'
+                            ? {
+                                [titleColumn.property.id]: `${String(r.values[titleColumn.property.id] ?? 'Untitled')} copy`,
+                              }
+                            : {}),
+                        },
+                      },
+                    ])
+                  }
+                : undefined
+            }
+            onDelete={() => {
+              props.onDelete(r.id)
+            }}
+          />
           <button
             type="button"
             className="page-db__icon-btn page-db__row-x"
@@ -656,7 +660,11 @@ export function TableView(props: ViewBodyProps) {
             {groups ? (
               <tr className="page-db__group-head">
                 <th colSpan={shown.length + 2} scope="colgroup">
-                  {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                  {/* The label sticks inside the cell: the cell itself spans the whole table, so pinning
+                      the cell does nothing once the columns scroll. */}
+                  <span className="page-db__group-label">
+                    {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                  </span>
                 </th>
               </tr>
             ) : null}
