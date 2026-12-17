@@ -107,6 +107,7 @@ function Loaded({
   const [addViewOpen, setAddViewOpen] = useState(false)
   const [viewMenu, setViewMenu] = useState(false)
   const [search, setSearch] = useState('')
+  const searching = search.trim() !== ''
   const [draftFilter, setDraftFilter] = useState<FilterNode | null>(null)
   const [filterDirty, setFilterDirty] = useState(false)
   const [draftSorts, setDraftSorts] = useState<SortRule[] | null>(null)
@@ -941,12 +942,14 @@ function Loaded({
       {shownRows.length === 0 ? (
         <div className="page-db__empty">
           <p className="page-db__empty-title">
-            {rows.length === 0 ? 'Nothing here yet' : 'No rows match these filters'}
+            {rows.length === 0 ? 'Nothing here yet' : searching ? 'No rows match your search' : 'No rows match these filters'}
           </p>
           <p className="page-db__muted">
             {rows.length === 0
               ? 'No rows yet. Use New to add one, or start from a template.'
-              : 'Try removing a filter to see everything again.'}
+              : searching
+                ? 'Try a shorter search, or clear it to see everything again.'
+                : 'Try removing a filter to see everything again.'}
           </p>
           {rows.length === 0 && !locked ? (
             <button type="button" className="page-db__btn page-db__btn--primary" onClick={() => bodyProps.onAddRow()}>
