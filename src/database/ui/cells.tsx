@@ -41,6 +41,20 @@ export const Chip = ({ option }: { readonly option: SelectOption }) => (
   </span>
 )
 
+/**
+ * A long link breaks after its path separators and nowhere else: a URL split at a hyphen leaves "q1-" ending a
+ * line, which reads as two broken things. Each segment is unbreakable, so the break lands on a slash.
+ */
+const linkSegments = (text: string): React.ReactNode[] => {
+  const parts = text.split('/')
+  return parts.map((part, i) => (
+    <span key={`${String(i)}-${part}`} style={{ whiteSpace: 'nowrap' }}>
+      {part}
+      {i < parts.length - 1 ? '/\u200B' : ''}
+    </span>
+  ))
+}
+
 const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null => {
   const t = text.trim()
   if (!t) return null
@@ -194,12 +208,13 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
       const text = typeof value === 'string' ? value : ''
       const href = safeHref(text, property.type)
       const shown = property.type === 'url' ? readableUrl(text) : text
+      const body = property.type === 'url' ? linkSegments(shown) : shown
       return href ? (
         <a href={href} target="_blank" rel="noreferrer noopener">
-          {shown}
+          {body}
         </a>
       ) : (
-        <>{shown}</>
+        <>{body}</>
       )
     }
     default:

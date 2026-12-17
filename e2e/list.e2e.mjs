@@ -34,6 +34,31 @@ try {
       })
       const values = shown.map((p) => (p.textContent || '').trim())
       const lines = new Set(shown.map((p) => Math.round(p.getBoundingClientRect().top))).size
+      // A link must not end a line on a hyphen: that reads as two broken things.
+      const hyphenEnds = shown
+        .map((p) => {
+          const link = p.querySelector('a')
+          if (!link) return null
+          // Walk the link's characters, so this measures the rendering rather than any particular markup.
+          const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
+          const lines = new Map()
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent || ''
+            for (let i = 0; i < text.length; i += 1) {
+              const range = document.createRange()
+              range.setStart(node, i)
+              range.setEnd(node, i + 1)
+              const box = range.getBoundingClientRect()
+              if (!box.height) continue
+              const top = Math.round(box.top)
+              const ch = text[i] === '\u200B' ? '' : text[i]
+              lines.set(top, (lines.get(top) ?? '') + ch)
+            }
+          }
+          return [...lines.values()].filter((text) => text.endsWith('-'))
+        })
+        .flat()
+        .filter(Boolean)
       const clipped = shown.filter((p) => {
         const inner = p.firstElementChild
         return inner && inner.scrollWidth > p.clientWidth + 1
@@ -44,6 +69,7 @@ try {
         values,
         lines,
         clipped,
+        hyphenEnds,
         rowRight: Math.round(row?.getBoundingClientRect().right ?? 0),
         blockRight: Math.round(document.querySelector('.page-db__list')?.getBoundingClientRect().right ?? 0),
       }
@@ -66,6 +92,7 @@ try {
   )
   for (const width of [1280, 390]) {
     assert.equal(counts[width].clipped, 0, `${counts[width].clipped} values are cut off at ${width}`)
+    assert.deepEqual(counts[width].hyphenEnds, [], `a link ends a line on a hyphen at ${width}: ${JSON.stringify(counts[width].hyphenEnds)}`)
   }
   for (const width of [1280, 390]) {
     assert.ok(
