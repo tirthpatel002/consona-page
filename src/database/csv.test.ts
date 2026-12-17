@@ -88,7 +88,7 @@ describe('csv', () => {
     const notes = makeProperty('Notes', 'text', {})
     const withProps = { ...schema, properties: [title, notes] }
     const rows: StoredRow[] = [
-      { id: 'r1', values: { [title.id]: 'Line one\nline two', [notes.id]: 'He said "stop", twice' } },
+      { id: 'r1', values: { [title.id]: 'Line one\nline two', [notes.id]: 'He said "stop", twice' } } as unknown as StoredRow,
     ]
     const text = exportCsv(withProps, rows)
     expect(text).toBe('Name,Notes\r\n"Line one\nline two","He said ""stop"", twice"\r\n')
