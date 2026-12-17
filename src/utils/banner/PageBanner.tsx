@@ -184,6 +184,22 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
     <header
       ref={rootRef}
       className={`app-banner${showBanner ? ' is-open' : ''}${repositioning ? ' is-editing' : ''}${dragging ? ' is-dragging' : ''}`}
+      // Repositioning is a drag, so it also has to answer keys: the banner is focusable while its edit layer is
+      // open and the arrow keys move it by a percent a press, a tenth of the way with Shift.
+      tabIndex={repositioning ? 0 : undefined}
+      role={repositioning ? 'group' : undefined}
+      aria-label={repositioning ? 'Banner position: arrow keys move it' : undefined}
+      onKeyDown={(event) => {
+        if (!repositioning) return
+        const step = event.shiftKey ? 10 : 1
+        const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key]
+        if (!move) return
+        event.preventDefault()
+        setPosition((current) => ({
+          x: clampPercent(current.x + move[0]),
+          y: clampPercent(current.y + move[1]),
+        }))
+      }}
       onPointerDown={(event) => {
         if (!repositioning || draggingZoom) return
         if ((event.target as HTMLElement).closest('button, a, input, form')) return
@@ -243,6 +259,31 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             </button>
             <div
               className="app-banner__zoom"
+              role="slider"
+              tabIndex={0}
+              aria-label="Banner zoom"
+              aria-valuemin={Math.round(MIN_BANNER_ZOOM * 100)}
+              aria-valuemax={Math.round(MAX_BANNER_ZOOM * 100)}
+              aria-valuenow={Math.round(zoom * 100)}
+              aria-valuetext={`${Math.round(zoom * 100)}%`}
+              onKeyDown={(event) => {
+                const span = MAX_BANNER_ZOOM - MIN_BANNER_ZOOM
+                const step = span / 20
+                const delta =
+                  event.key === 'ArrowUp' || event.key === 'ArrowRight'
+                    ? step
+                    : event.key === 'ArrowDown' || event.key === 'ArrowLeft'
+                      ? -step
+                      : event.key === 'Home'
+                        ? -span
+                        : event.key === 'End'
+                          ? span
+                          : 0
+                if (!delta) return
+                event.preventDefault()
+                event.stopPropagation()
+                setZoom((current) => clampZoom(current + delta))
+              }}
               onPointerDown={(event) => {
                 const track = event.currentTarget.querySelector('.app-banner__zoom-track')
                 if (!(track instanceof HTMLElement)) return
