@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeFloating } from './placement'
+import { floatingBox, placeFloating } from './placement'
 
 const viewport = { width: 1000, height: 800 }
 const floating = { width: 200, height: 300 }
@@ -55,5 +55,25 @@ describe('placeFloating', () => {
     expect(placement.left).toBe(1000 - 200 - 8)
     const offscreenLeft = placeFloating({ ...anchor, left: -50 }, floating, viewport)
     expect(offscreenLeft.left).toBe(8)
+  })
+})
+
+describe('floatingBox', () => {
+  it('places at the content height, not the height a previous clamp left on the box', () => {
+    // A menu already clamped to 186px of room still has 300px of rows.
+    expect(floatingBox({ offsetWidth: 200, offsetHeight: 186, scrollHeight: 300 })).toEqual({ width: 200, height: 300 })
+  })
+
+  it('uses the box height when nothing is clamped', () => {
+    expect(floatingBox({ offsetWidth: 200, offsetHeight: 120, scrollHeight: 120 })).toEqual({ width: 200, height: 120 })
+  })
+
+  it('flips a clamped menu that fits on the other side', () => {
+    // 186px of room below (already applied as max-height), 300px of rows, 536px above: it belongs above.
+    const anchor = { top: 550, bottom: 600, left: 100, right: 140 }
+    const clamped = floatingBox({ offsetWidth: 200, offsetHeight: 186, scrollHeight: 300 })
+    expect(placeFloating(anchor, clamped, viewport).side).toBe('top')
+    // Measured from the clamped box it reads as fitting below, which is the bug this guards.
+    expect(placeFloating(anchor, { width: 200, height: 186 }, viewport).side).toBe('bottom')
   })
 })

@@ -116,6 +116,19 @@ export function placeFlyout(
   return { left, top, maxHeight: Math.max(minHeight, maxHeight), side }
 }
 
+/**
+ * Size a floating element is placed at: its content height, never the height a previous placement clamped it
+ * to. offsetHeight reports the clamped box, so measuring with it makes an element read as fitting wherever it
+ * was last put and it never flips to the roomier side.
+ */
+export function floatingBox(el: {
+  readonly offsetWidth: number
+  readonly offsetHeight: number
+  readonly scrollHeight: number
+}): { readonly width: number; readonly height: number } {
+  return { width: el.offsetWidth, height: Math.max(el.scrollHeight, el.offsetHeight) }
+}
+
 const DEFAULT_GAP = 6
 const DEFAULT_MARGIN = 8
 const DEFAULT_MIN_HEIGHT = 120
@@ -196,7 +209,7 @@ export function useFloatingPlacement<T extends HTMLElement>(
       setPlacement(
         placeFloating(
           rect,
-          { width: el.offsetWidth, height: el.offsetHeight },
+          floatingBox(el),
           { width: window.innerWidth, height: window.innerHeight },
           { gap, margin, prefer, minHeight, align },
         ),
