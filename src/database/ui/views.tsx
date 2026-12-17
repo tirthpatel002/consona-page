@@ -796,7 +796,7 @@ export function ListView(props: ViewBodyProps) {
                 role="listitem"
                 className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
                 data-row={r.id}
-                style={style}
+                style={{ ...style, '--list-props': extras.length } as CSSProperties}
               >
                 <input
                   type="checkbox"
@@ -819,9 +819,9 @@ export function ListView(props: ViewBodyProps) {
                 ) : null}
                 <span className="page-db__list-props">
                   {extras.map((c) => {
-                    const empty = propertyType(c.property.type).isEmpty(r.values[c.property.id] as never)
+                    // Every visible property keeps its cell, empty or not: a row that skipped its empty
+                    // values shifted the rest left and the columns stopped lining up down the page.
                     const tint = colors.cells[c.property.id]
-                    if (empty && !propertyType(c.property.type).computed) return null
                     return (
                       <span
                         key={c.property.id}

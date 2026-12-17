@@ -820,14 +820,22 @@
 /* list */
 .page-db__list {
   border-top: var(--page-border-width) solid var(--page-border);
+  /* One column per visible property, aligned down the page and scrolled sideways when they outgrow the
+     block. Laid out as flex, the property run took its natural width and squeezed the title to its minimum,
+     then wrapped every value onto its own line. */
+  overflow-x: auto;
 }
 .page-db__list-row {
-  display: flex;
+  display: grid;
+  grid-template-columns:
+    auto minmax(14rem, 2fr)
+    repeat(var(--list-props, 0), minmax(5rem, 1fr)) auto auto;
   align-items: center;
   gap: 0.5rem;
   min-height: var(--db-row-h);
   padding: 0 0.25rem;
   border-bottom: var(--page-border-width) solid var(--page-border);
+  width: 100%;
 }
 .page-db__list-row:hover {
   background: var(--page-hover-fill);
@@ -837,16 +845,24 @@
   min-width: 8rem;
 }
 .page-db__list-props {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+  /* The wrapper is only a group: its children are the row's grid cells, so each value lines up in a column. */
+  display: contents;
   color: var(--page-muted-fg);
   font-size: 0.8125rem;
-  flex-wrap: wrap;
 }
 .page-db__list-prop {
   padding: 0 0.25rem;
   border-radius: var(--page-r-atom);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* One line per cell: a second row of chips made the row twice as tall as its neighbours. */
+.page-db__list-prop > * {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  max-height: 1.75rem;
 }
 
 /* peek */
@@ -1773,7 +1789,9 @@
 /* ---- dashboard view ---- */
 .page-db__dash-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  /* A widget narrower than this cannot show a table or a board: the title column eats the width, the next
+     column shows only its header, and the board is cut mid-card. Below it, one widget per row instead. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
   gap: 12px;
   padding: 8px 0;
 }
