@@ -27,6 +27,7 @@ import { inStack, SaveStatus } from './SaveStatus'
 import { SidecarStatus } from './SidecarStatus'
 import { ExportNotice } from './ExportNotice'
 import { ToastHost } from './ToastHost'
+import { seedExamplePage } from './example/seed'
 import { demoPagesEngine } from './pagesEngine'
 import { openPageById, setOpenPageHandler } from './navigation'
 import { ChildPagePreviews } from '../src/blocks/page-preview'
@@ -274,6 +275,9 @@ export function App() {
     let cancelled = false
     void (async () => {
       try {
+        // The example page carries every block and the databases in every view, so the app opens on
+        // something a reader can click through rather than an empty page.
+        await seedExamplePage()
         if (!(await demoRegistry.get(demoDocumentId))) {
           await demoRegistry.create({ id: demoDocumentId, title: 'Launch notes' })
         }
