@@ -1256,6 +1256,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Phone: a month cell is about 45px wide, so a chip showed "W…" and nothing else. A dot per record
+   keeps the day legible and the count readable; the record's name stays in the button for assistive tech. */
+@media (max-width: 600px) {
+  .page-db__cal-item {
+    width: 0.4rem;
+    height: 0.4rem;
+    flex: none;
+    padding: 0;
+    margin-left: 0.3rem;
+    font-size: 0;
+    line-height: 0;
+    border-radius: 50%;
+    background: var(--page-muted-fg);
+  }
+}
 .page-db__cal-undated {
   margin-top: 0.5rem;
   font-size: 0.8125rem;
