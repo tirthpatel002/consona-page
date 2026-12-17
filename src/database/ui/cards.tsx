@@ -90,6 +90,8 @@ function Card({
     previews.push({
       id: c.property.id,
       name: c.property.name,
+      // A card has no room for both ends of a date range written out: the widest date field it draws is a
+      // 15rem board column, and the full form needs about 230px inside the chip. The compact form is what fits.
       node: <CellDisplay property={c.property} row={row} />,
     })
   }

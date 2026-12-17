@@ -47,6 +47,20 @@ async function mountBoard() {
 }
 
 describe('board and gallery cards', () => {
+  it('adds a card from a column with that group value already set', async () => {
+    const { store, unmount } = await mountBoard()
+    const before = (await store.listRows('d1')).length
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '+ New')
+    expect(button).toBeTruthy()
+    act(() => button?.click())
+    await settle()
+    const rows = await store.listRows('d1')
+    expect(rows.length).toBe(before + 1)
+    // The card lands in the column it was created from, not in "No value".
+    expect(rows.some((r) => r.values['stage'] === 'doing')).toBe(true)
+    unmount()
+  })
+
   it('puts the row checkbox before the title in the card head', async () => {
     const { el, unmount } = await mountBoard()
     const head = document.querySelector('.page-db__card-head')

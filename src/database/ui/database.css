@@ -1185,6 +1185,10 @@
 
 /* board and gallery */
 .page-db__board {
+  /* A board is read column by column, so a scroll settles on a column's left edge rather than stopping with
+     a card cut in half. A cut card is unreadable; a cut table row is still a row. This is our decision, not a
+     match to the reference: the example set has no board frame that shows the reference's own behaviour. */
+  scroll-snap-type: x proximity;
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
@@ -1199,6 +1203,8 @@
   padding: 0.25rem;
   border-radius: var(--page-r-atom);
   min-height: 4rem;
+  /* Columns are the board's stops: a horizontal scroll lands on one of these edges. */
+  scroll-snap-align: start;
 }
 .page-db__column.is-over {
   background: var(--page-hover-fill);
