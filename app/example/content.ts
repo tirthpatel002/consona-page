@@ -225,6 +225,8 @@ export const examplePageDoc: JSONContent = {
     video('/example/cutover-clip.mp4', 'The walkthrough of the cutover dashboard, recorded on the day the freeze started.'),
     audio('/example/vendor-call.mp3', 'The vendor call, trimmed to the part where the window is agreed.'),
     file('/example/cutover-runbook.pdf', 'cutover-runbook.pdf'),
+    p(t('And the walkthrough as it was streamed on the day, kept as an embed so the page points at the recording rather than copying it:')),
+    embed('embed', { url: 'https://player.vimeo.com/video/76979871' }),
     h(2, 'One sentence, in two places'),
     p(t('The freeze note is written once and shown twice. Edit either one and both change, because there is one body behind them.')),
     embed('synced', { syncId: 'sync-cutover-freeze' }),
