@@ -881,7 +881,16 @@
   background: var(--page-muted);
 }
 .tiptap .page-media__bookmark:not(:has(img.page-media__bookmark-icon:not([data-failed]))) .page-media__bookmark-icon--none {
-  display: block;
+  /* The letter of the host, centred in the same 20px box the favicon would fill: a card with no icon
+     still draws a mark rather than an empty tile. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--page-muted-fg);
+  text-transform: uppercase;
 }
 .tiptap .page-media__bookmark img.page-media__bookmark-icon[data-failed] {
   display: none;

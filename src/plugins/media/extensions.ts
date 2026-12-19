@@ -353,7 +353,9 @@ export const Media = Node.create({
       frame = [
         'a',
         { class: 'page-media__bookmark', href: src, target: '_blank', rel: 'noopener noreferrer', title: src },
-        ['span', { class: 'page-media__bookmark-icon page-media__bookmark-icon--none' }],
+        // The icon slot always draws something: the site's letter when no favicon resolves, so a card never
+        // shows an empty tile that reads as a failed load. The box keeps its size either way.
+        ['span', { class: 'page-media__bookmark-icon page-media__bookmark-icon--none', 'aria-hidden': 'true' }, (host.charAt(0) || '?').toUpperCase()],
         ...(icon
           ? [
               [

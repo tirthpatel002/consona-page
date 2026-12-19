@@ -24,6 +24,11 @@ describe('a bookmark card', () => {
     expect(html(media('bookmark', 'https://example.com/page'))).not.toContain('figcaption')
   })
 
+  it('draws the host letter in the icon box when no favicon resolves', () => {
+    const out = html(media('bookmark', 'https://status.example.com/vendor'))
+    expect(out).toMatch(/page-media__bookmark-icon--none[^>]*>S</)
+  })
+
   it('leaves the caption on an image', () => {
     expect(html(media('image', 'https://example.com/a.png'))).toContain('figcaption')
   })
