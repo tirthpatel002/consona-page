@@ -2200,9 +2200,8 @@
 }
 
 /* ---- dashboard view ---- */
-/* A tile shows a view's contents: its own tab strip, toolbar, filter chips and row count belong to a block on a
-   page, not to a tile inside a dashboard. */
-.page-db[data-chrome='widget'] .page-db__head,
+/* A tile keeps its title and shows a view's contents: its own tab strip, toolbar, filter chips and row count
+   belong to a block on a page, not to a tile inside a dashboard. */
 .page-db[data-chrome='widget'] .page-db__tabs-row,
 .page-db[data-chrome='widget'] .page-db__toolbar,
 .page-db[data-chrome='widget'] .page-db__chips-row,

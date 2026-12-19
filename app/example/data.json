@@ -936,7 +936,7 @@
     "wrapCells": false,
     "frozenColumns": 1,
     "showVerticalLines": true,
-    "options": {}
+    "options": {"form": {"questions": [{"id": "q_title", "property": "title", "required": true, "description": "What needs to change?"}, {"id": "q_stage", "property": "stage"}, {"id": "q_target", "property": "target"}, {"id": "q_budget", "property": "budget"}, {"id": "q_brief", "property": "brief"}, {"id": "q_mail", "property": "mail"}], "submitLabel": "Send request", "submittedHeading": "Request sent", "submittedBody": "The programme team picks it up in the next review."}}
    },
    {
     "id": "v_dash",

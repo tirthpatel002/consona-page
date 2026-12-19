@@ -17,7 +17,7 @@ const HIRING = 'db_hiring'
  * app opens on, so a reader can click through every block and every view without building any of it.
  * A seed version in the marker means a changed example reaches a browser that already has the old one.
  */
-const SEED_VERSION = '26'
+const SEED_VERSION = '27'
 const markerKey = (pageId: string) => `page:example:${pageId}:v${SEED_VERSION}`
 
 const alreadySeeded = (pageId: string): boolean => {
