@@ -775,6 +775,14 @@
 }
 /* A table row is a grid of one-line rows: chips never stack there, so a cell with eight tags cannot make its
    row three times as tall as its neighbours. The overflow is counted as a "+N" chip instead. */
+.page-db__td .page-db__tagpicker {
+  /* The picker is an inline wrapper sized to its content, so it was the chip's real ceiling: the cell's width
+     never reached the chip, and a long tag ran past the cell and was cut whole with no dot. As a block it takes
+     the cell's width, the chip shrinks to it, and the label's own ellipsis paints. */
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
 .page-db__td .page-db__chip {
   /* The chip takes the width its content needs, up to the cell, and stops clipping: it used to carry
      overflow: hidden, which cut a long word at the chip's edge with no ellipsis at all. The label inside keeps
