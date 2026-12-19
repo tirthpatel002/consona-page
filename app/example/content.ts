@@ -50,10 +50,13 @@ const grid = (tracks: number, ...cells: object[][]) => ({
 })
 /** A link card: the address is the content, so nothing here is invented metadata. */
 const bookmark = (src: string) => ({ type: 'media', attrs: { kind: 'bookmark', src } })
-/** A container toggle: a title, a level and real blocks inside, not a body in a prop. */
+/**
+ * A container toggle: a title, a level and real blocks inside, not a body in a prop. A container is its own
+ * node (a `toggleBlock`), because it owns content rather than storing it in props like an embed does.
+ */
 const section = (level: 1 | 2 | 3, title: string, open: boolean, ...blocks: object[]) => ({
-  type: 'embedBlock',
-  attrs: { blockType: 'toggle', props: { open, level, title } },
+  type: 'toggleBlock',
+  attrs: { props: { open, level, title } },
   content: blocks,
 })
 
