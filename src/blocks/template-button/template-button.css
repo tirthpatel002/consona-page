@@ -1,9 +1,14 @@
 .page-tplbtn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
+  flex-wrap: wrap;
 }
+
 .page-tplbtn__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   border: 1px solid var(--page-border);
   border-radius: var(--page-r-2);
   background: none;
@@ -12,22 +17,383 @@
   font: inherit;
   cursor: pointer;
 }
-.page-tplbtn__button:hover {
+
+.page-tplbtn__button:hover:not(:disabled) {
   background: var(--page-hover-fill);
 }
+
 .page-tplbtn__button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-.page-tplbtn__label {
-  border: 1px solid var(--page-accent, rgb(35, 131, 226));
+
+.page-tplbtn__prefix {
+  line-height: 1;
+}
+
+.page-tplbtn__config-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: var(--page-r-2);
-  background: var(--page-surface, #fff);
+  background: transparent;
+  color: var(--page-muted-fg);
+  cursor: pointer;
+  opacity: 0.55;
+  transition:
+    opacity 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.page-tplbtn:hover .page-tplbtn__config-btn,
+.page-tplbtn:focus-within .page-tplbtn__config-btn,
+.page-tplbtn__config-btn.is-open {
+  opacity: 1;
+}
+
+.page-tplbtn__config-btn:hover,
+.page-tplbtn__config-btn.is-open {
+  background: var(--page-hover-fill);
+  border-color: var(--page-border);
+  color: var(--page-fg);
+}
+
+.page-tplbtn__label {
+  border: 1px solid var(--page-selection);
+  border-radius: var(--page-r-2);
+  background: var(--page-bg);
   color: var(--page-fg);
   font: inherit;
   padding: 0.4rem 0.75rem;
   min-width: 10rem;
 }
+
 .page-tplbtn__label:focus {
   outline: none;
+}
+
+.page-tplbtn__status {
+  font-size: 0.78rem;
+  color: var(--page-danger);
+}
+
+.page-tplbtn__builder-popover {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 0.75rem;
+}
+
+.page-tplbtn__builder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.page-tplbtn__builder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.page-tplbtn__builder-title {
+  font-weight: 600;
+  color: var(--page-fg);
+}
+
+.page-tplbtn__builder-close {
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-muted);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+}
+
+.page-tplbtn__builder-close:hover {
+  background: var(--page-hover-fill);
+}
+
+.page-tplbtn__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.page-tplbtn__field-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--page-muted-fg);
+}
+
+.page-tplbtn__input,
+.page-tplbtn__select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 1.85rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: inherit;
+}
+
+.page-tplbtn__input--compact {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.page-tplbtn__input:focus,
+.page-tplbtn__select:focus {
+  outline: 2px solid var(--page-selection);
+  outline-offset: 1px;
+}
+
+.page-tplbtn__icon-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+}
+
+.page-tplbtn__icon-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--page-r-atom);
+  background: transparent;
+  color: var(--page-fg);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.page-tplbtn__icon-opt:hover {
+  background: var(--page-hover-fill);
+}
+
+.page-tplbtn__icon-opt.is-active {
+  background: var(--page-selection-surface);
+  border-color: var(--page-selection);
+}
+
+.page-tplbtn__checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  color: var(--page-fg);
+}
+
+.page-tplbtn__legacy-note,
+.page-tplbtn__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--page-muted-fg);
+}
+
+.page-tplbtn__warn {
+  font-size: 0.75rem;
+  color: var(--page-danger);
+}
+
+.page-tplbtn__steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.page-tplbtn__step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-2);
+  background: color-mix(in oklab, var(--page-muted) 40%, var(--page-bg));
+}
+
+.page-tplbtn__step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.page-tplbtn__step-name {
+  font-weight: 600;
+  color: var(--page-fg);
+}
+
+.page-tplbtn__step-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.page-tplbtn__step-controls button,
+.page-tplbtn__mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--page-r-atom);
+  background: transparent;
+  color: var(--page-muted-fg);
+  cursor: pointer;
+}
+
+.page-tplbtn__step-controls button:hover:not(:disabled),
+.page-tplbtn__mini-btn:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+
+.page-tplbtn__step-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.page-tplbtn__step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.page-tplbtn__block-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.page-tplbtn__block-row .page-tplbtn__select {
+  width: auto;
+  flex: 0 0 112px;
+}
+
+.page-tplbtn__add-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: flex-start;
+  border: 1px dashed var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: transparent;
+  color: var(--page-muted-fg);
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.page-tplbtn__add-inline:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+
+.page-tplbtn__add-step-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.page-tplbtn__add-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.page-tplbtn__add-step-btn:hover {
+  background: var(--page-hover-fill);
+}
+
+/* In-app confirmation dialog (never uses window.confirm) */
+.page-tplbtn__dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--page-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: oklch(0.15 0.01 260 / 0.4);
+  padding: 1rem;
+}
+
+.page-tplbtn__dialog {
+  width: 100%;
+  max-width: 360px;
+  padding: 1rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-0);
+  background: var(--page-overlay);
+  color: var(--page-overlay-fg);
+  box-shadow: var(--page-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.page-tplbtn__dialog-message {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.page-tplbtn__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.page-tplbtn__dialog-cancel,
+.page-tplbtn__dialog-confirm {
+  height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: var(--page-r-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.page-tplbtn__dialog-cancel {
+  border: 1px solid var(--page-border);
+  background: var(--page-bg);
+  color: var(--page-fg);
+}
+
+.page-tplbtn__dialog-cancel:hover {
+  background: var(--page-hover-fill);
+}
+
+.page-tplbtn__dialog-confirm {
+  border: 1px solid transparent;
+  background: var(--page-fg);
+  color: var(--page-bg);
+}
+
+.page-tplbtn__dialog-confirm:hover {
+  opacity: 0.9;
 }

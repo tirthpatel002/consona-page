@@ -2,8 +2,10 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createDatabaseEngine, createMemoryDatabaseStore } from '../../database'
+import { DatabaseHostProvider } from '../../database/ui/host'
 import type { JsonObject } from '../../editor/core'
-import { templateButtonBlock } from '.'
+import { isSafeButtonHttpUrl, templateButtonBlock, TemplateButtonPageHostProvider, type TemplateButtonProps } from '.'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -117,5 +119,132 @@ describe('template button block', () => {
     expect((created as { label: string }).label).toBe('Add a section')
     expect(templateButtonBlock.validate({ label: '', content: [] }).ok).toBe(false)
     expect(templateButtonBlock.validate({ label: 'X', content: 'nope' }).ok).toBe(false)
+  })
+
+  it('opens the visual builder to customize icon and add/reorder/remove steps without JSON', async () => {
+    const updateProps = vi.fn()
+    const { host, unmount } = mount({ updateProps })
+    await settle()
+
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[aria-label="Configure button"]')?.click()
+    })
+    await settle()
+    expect(document.body.querySelector('.page-tplbtn__builder')).not.toBeNull()
+
+    // Pick an icon (avoid non-BMP emoji inside jsdom CSS attribute selectors).
+    const rocketBtn = [...document.body.querySelectorAll<HTMLButtonElement>('.page-tplbtn__icon-opt')].find(
+      (b) => b.getAttribute('aria-label') === 'Icon 🚀',
+    )
+    expect(rocketBtn).toBeDefined()
+    act(() => {
+      rocketBtn?.click()
+    })
+    expect(updateProps).toHaveBeenLastCalledWith(expect.objectContaining({ icon: '🚀' }))
+
+    // Add an Insert blocks step.
+    const addInsertBtn = [...document.body.querySelectorAll<HTMLButtonElement>('.page-tplbtn__add-step-btn')].find(
+      (b) => b.textContent?.includes('Insert blocks'),
+    )
+    act(() => addInsertBtn?.click())
+    const lastCall = updateProps.mock.calls.at(-1)?.[0] as TemplateButtonProps | undefined
+    expect(lastCall?.steps).toHaveLength(1)
+    expect(lastCall?.steps?.[0]?.type).toBe('insertBlocks')
+
+    unmount()
+  })
+
+  it('uses an in-app confirmation dialog (never window.confirm) before running multi-step actions', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => {
+      throw new Error('window.confirm must never be called')
+    })
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const insertAfter = vi.fn((_nodes: readonly JsonObject[]) => true)
+    const openPage = vi.fn()
+
+    const store = createMemoryDatabaseStore()
+    const engine = createDatabaseEngine({ store })
+    await engine.createDatabase({ id: 'tasks_db', title: 'Tasks' })
+
+    const validated = templateButtonBlock.validate({
+      label: 'Run workflow',
+      icon: '⚡',
+      confirmMessage: 'Execute all workflow steps?',
+      content: [],
+      steps: [
+        {
+          id: 's1',
+          type: 'insertBlocks',
+          blocks: [
+            { id: 'b1', kind: 'heading', level: 2, text: 'Sprint Notes' },
+            { id: 'b2', kind: 'checklist', text: 'Review PRs' },
+            { id: 'b3', kind: 'divider' },
+          ],
+        },
+        { id: 's2', type: 'openUrl', url: 'https://example.com/docs' },
+        { id: 's3', type: 'openUrl', url: 'javascript:alert(1)' },
+        { id: 's4', type: 'openPage', pageId: 'page_123' },
+        { id: 's5', type: 'addDatabaseRow', databaseId: 'tasks_db', title: 'New Action Item' },
+      ],
+    })
+    if (!validated.ok) throw new Error('multi-step props should validate')
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() =>
+      root.render(
+        <DatabaseHostProvider host={{ store, engine }}>
+          <TemplateButtonPageHostProvider host={{ openPage }}>
+            {validated.render({
+              editable: true,
+              updateProps: () => {},
+              selectBlock: () => {},
+              insertAfter,
+            })}
+          </TemplateButtonPageHostProvider>
+        </DatabaseHostProvider>,
+      ),
+    )
+    await settle()
+
+    // Click button -> opens in-app dialog, does NOT execute yet.
+    act(() => host.querySelector<HTMLButtonElement>('.page-tplbtn__button')?.click())
+    await settle()
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="Confirm action"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.textContent).toContain('Execute all workflow steps?')
+    expect(insertAfter).not.toHaveBeenCalled()
+    expect(confirmSpy).not.toHaveBeenCalled()
+
+    // Cancel aborts without running.
+    act(() => dialog?.querySelector<HTMLButtonElement>('.page-tplbtn__dialog-cancel')?.click())
+    await settle()
+    expect(document.body.querySelector('[role="dialog"][aria-label="Confirm action"]')).toBeNull()
+    expect(insertAfter).not.toHaveBeenCalled()
+
+    // Click again and Confirm -> runs all safe steps and blocks unsafe URL.
+    act(() => host.querySelector<HTMLButtonElement>('.page-tplbtn__button')?.click())
+    await settle()
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('.page-tplbtn__dialog-confirm')?.click()
+      await new Promise<void>((r) => setTimeout(r, 40))
+    })
+
+    expect(insertAfter).toHaveBeenCalledTimes(1)
+    expect(insertAfter.mock.calls[0]?.[0]).toHaveLength(3)
+    expect(openSpy).toHaveBeenCalledTimes(1)
+    expect(openSpy).toHaveBeenCalledWith('https://example.com/docs', '_blank', 'noopener,noreferrer')
+    expect(openPage).toHaveBeenCalledWith('page_123')
+
+    const rows = await store.listRows('tasks_db')
+    expect(rows).toHaveLength(1)
+    expect(Object.values(rows[0].values)).toContain('New Action Item')
+    expect(isSafeButtonHttpUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafeButtonHttpUrl('https://example.com')).toBe(true)
+
+    act(() => root.unmount())
+    confirmSpy.mockRestore()
+    openSpy.mockRestore()
   })
 })

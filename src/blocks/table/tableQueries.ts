@@ -35,6 +35,20 @@ export function leadingHeaderRows(table: PMNode): number {
   return count
 }
 
+/** True when every row in the table has a header cell in column 0 (and at least one body row exists). */
+export function hasHeaderColumn(table: PMNode): boolean {
+  if (table.childCount === 0) return false
+  const headerRows = leadingHeaderRows(table)
+  // A table whose only headers are in leading header rows does not have a header column enabled.
+  if (headerRows >= table.childCount) return false
+  for (let i = 0; i < table.childCount; i += 1) {
+    const row = table.child(i)
+    const first = row.firstChild
+    if (!first || first.type.spec.tableRole !== 'header_cell') return false
+  }
+  return true
+}
+
 /** True if any cell spans several rows (rows can then not be reordered independently). */
 export function hasRowSpans(table: PMNode): boolean {
   let found = false

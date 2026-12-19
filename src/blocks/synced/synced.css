@@ -1,20 +1,78 @@
 .page-synced {
   position: relative;
-  border: 1px solid var(--page-border);
+  border: 1px solid color-mix(in oklab, var(--page-danger) 42%, var(--page-border));
   border-radius: var(--page-r-2);
   padding: 0.5rem 0.75rem;
 }
+
 .page-synced:focus-within {
-  border-color: var(--page-fg);
+  border-color: var(--page-danger);
 }
+
+.page-synced__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--page-border) 70%, transparent);
+  font-size: 0.75rem;
+}
+
+.page-synced__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--page-danger);
+  font-weight: 500;
+}
+
+.page-synced__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.page-synced__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.page-synced__btn:hover {
+  background: var(--page-hover-fill);
+}
+
+.page-synced__btn--unsync:hover {
+  border-color: var(--page-danger);
+  color: var(--page-danger);
+}
+
 .page-synced__loading,
 .page-synced__problem {
   margin: 0;
   color: var(--page-muted-fg);
 }
+
 .page-synced[data-empty='true'] {
   border-style: dashed;
 }
+
 .page-synced__hint {
   display: block;
   margin: 0 0 0.25rem;

@@ -3,7 +3,15 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EMBED_LOAD_TIMEOUT_MS, EmbedBlock } from './EmbedBlock'
-import { embedSchema, isEmbeddableUrl } from './model'
+import {
+  clampEmbedHeight,
+  EMBED_MAX_HEIGHT,
+  EMBED_MIN_HEIGHT,
+  embedSchema,
+  isEmbeddableUrl,
+  resolveEmbedUrl,
+  transformProviderUrl,
+} from './model'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -189,5 +197,110 @@ describe('an embed that has not been asked for yet', () => {
     ;(globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = original
     unmount()
     vi.useRealTimers()
+  })
+})
+
+describe('embed provider URL transforms and vertical drag-resize', () => {
+  it.each([
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'youtube', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'],
+    ['https://youtu.be/dQw4w9WgXcQ', 'youtube', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'],
+    ['https://vimeo.com/76979871', 'vimeo', 'https://player.vimeo.com/video/76979871'],
+    [
+      'https://www.figma.com/design/abc123/Design-System',
+      'figma',
+      'https://www.figma.com/embed?embed_host=share&url=https%3A%2F%2Fwww.figma.com%2Fdesign%2Fabc123%2FDesign-System',
+    ],
+    [
+      'https://www.loom.com/share/1234567890abcdef1234567890abcdef',
+      'loom',
+      'https://www.loom.com/embed/1234567890abcdef1234567890abcdef',
+    ],
+    [
+      'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUv/edit',
+      'google-docs',
+      'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUv/preview',
+    ],
+    [
+      'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUv/edit#gid=0',
+      'google-sheets',
+      'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUv/preview',
+    ],
+    [
+      'https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/edit',
+      'google-slides',
+      'https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/embed',
+    ],
+    ['https://miro.com/app/board/uXjVNP12345=/', 'miro', 'https://miro.com/app/live-embed/uXjVNP12345%3D/'],
+    [
+      'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      'spotify',
+      'https://open.spotify.com/embed/track/4cOdK2wGLETKBW3PvgPWqT',
+    ],
+    ['https://codepen.io/team/pen/PNaGbb', 'codepen', 'https://codepen.io/team/embed/PNaGbb?default-tab=result'],
+    [
+      'https://excalidraw.com/#room=abc123,key456',
+      'excalidraw',
+      'https://excalidraw.com/?embed=true#room=abc123,key456',
+    ],
+  ])('transforms %s into safe %s embed URL', (input, expectedProvider, expectedUrl) => {
+    const resolved = resolveEmbedUrl(input)
+    expect(resolved.provider).toBe(expectedProvider)
+    expect(resolved.embedUrl).toBe(expectedUrl)
+  })
+
+  it('refuses non-https provider transforms and keeps sandbox without allow-same-origin', () => {
+    expect(transformProviderUrl('http://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull()
+    expect(transformProviderUrl('https://evil.example/watch?v=dQw4w9WgXcQ')).toBeNull()
+
+    const { el, unmount } = show('https://youtu.be/dQw4w9WgXcQ')
+    const iframe = el.querySelector<HTMLIFrameElement>('iframe')
+    expect(iframe?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    expect(iframe?.getAttribute('sandbox')).not.toContain('allow-same-origin')
+    expect(el.querySelector<HTMLAnchorElement>('.page-embed__link')?.href).toBe('https://youtu.be/dQw4w9WgXcQ')
+    unmount()
+  })
+
+  it('resizes vertically with the bottom handle and clamps height to 200..900px', () => {
+    expect(clampEmbedHeight(50)).toBe(EMBED_MIN_HEIGHT)
+    expect(clampEmbedHeight(1500)).toBe(EMBED_MAX_HEIGHT)
+    expect(embedSchema.safeParse({ url: 'https://example.com', height: 450 }).success).toBe(true)
+    expect(embedSchema.safeParse({ url: 'https://example.com', height: 100 }).success).toBe(false)
+    expect(embedSchema.safeParse({ url: 'https://example.com', height: 1200 }).success).toBe(false)
+
+    const onResize = vi.fn()
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const root = createRoot(el)
+    act(() =>
+      root.render(
+        <EmbedBlock url="https://example.com/a" height={360} editable onChange={() => {}} onResize={onResize} />,
+      ),
+    )
+
+    const frame = el.querySelector<HTMLElement>('.page-embed__frame')
+    expect(frame?.style.height).toBe('360px')
+
+    const handle = el.querySelector<HTMLElement>('[aria-label="Resize embed height"]')
+    expect(handle).not.toBeNull()
+
+    // Pointer drag resize downwards by +140px -> commits 500px.
+    act(() => {
+      handle?.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientY: 100, bubbles: true }))
+    })
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientY: 240 }))
+    })
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointerup', { clientY: 240 }))
+    })
+    expect(onResize).toHaveBeenCalledWith(500)
+
+    // Keyboard resize down clamps cleanly.
+    act(() => {
+      handle?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    })
+    expect(onResize).toHaveBeenLastCalledWith(380)
+
+    act(() => root.unmount())
   })
 })

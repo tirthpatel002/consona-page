@@ -78,6 +78,14 @@
 .native-table__table tr:first-child > th {
   border-bottom: var(--nt-line);
 }
+.native-table__table tr:not(:first-child) > th:first-child {
+  border-right: var(--nt-line);
+  background: var(--page-header-bg);
+}
+.native-table[data-fit-width='true'] .native-table__table {
+  min-width: 100%;
+  width: 100%;
+}
 
 /*
  * CellSelection (prosemirror-tables adds .selectedCell): one continuous fill. Each selected cell paints its
@@ -421,8 +429,68 @@
 .native-table__reorder-line[hidden] {
   display: none;
 }
+/* Hover + edge strips along bottom (add row) and right edge (add column) */
+.native-table__edge-add {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--nt-line);
+  border-radius: var(--nt-radius-atom);
+  background: var(--page-muted);
+  color: var(--page-muted-fg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.native-table__edge-add--row {
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  height: 18px;
+  padding: 0;
+}
+
+.native-table__edge-add--col {
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 4px);
+  width: 18px;
+  padding: 0;
+}
+
+.native-table:hover .native-table__edge-add,
+.native-table__edge-add:hover,
+.native-table__edge-add:focus-visible {
+  opacity: 1;
+}
+
+.native-table__edge-add:hover,
+.native-table__edge-add:focus-visible {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+
+.native-table__edge-add:focus-visible {
+  outline: 2px solid var(--page-selection);
+  outline-offset: 1px;
+}
+
+.ProseMirror[contenteditable='false'] .native-table__edge-add {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .native-table__reorder {
+  .native-table__reorder,
+  .native-table__edge-add {
     transition: none;
   }
 }

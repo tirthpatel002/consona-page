@@ -7,12 +7,31 @@
 .page-equation--editing {
   text-align: left;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.page-equation__live-preview {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--page-border);
+  background: color-mix(in oklab, var(--page-muted) 45%, var(--page-bg));
+  border-radius: var(--page-r-2) var(--page-r-2) 0 0;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-equation__editor-row {
+  padding: 0.25rem 0.5rem 0.45rem;
 }
 
 .page-equation__field {
   font-family: var(--page-font-mono, ui-monospace, monospace);
   font-size: 0.875em;
   white-space: pre-wrap;
+  display: block;
 }
 
 .page-equation--interactive {
@@ -37,4 +56,115 @@
 
 .page-equation--error small {
   color: var(--page-danger);
+}
+
+/* Inline LaTeX equation node + live preview popover */
+.page-inline-equation {
+  display: inline-block;
+  vertical-align: baseline;
+  margin: 0 0.1em;
+}
+
+.page-inline-equation__trigger {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05em 0.3em;
+  border: 1px solid transparent;
+  border-radius: var(--page-r-atom);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.page-inline-equation__trigger:hover,
+.page-inline-equation__trigger:focus-visible {
+  background: var(--page-hover-fill);
+  border-color: var(--page-border);
+  outline: none;
+}
+
+.page-inline-equation__trigger.is-empty {
+  background: var(--page-muted);
+  border-color: var(--page-border);
+}
+
+.page-inline-equation__trigger.is-error {
+  background: var(--page-danger-subtle);
+  color: var(--page-danger);
+}
+
+.page-inline-equation__placeholder {
+  font-family: var(--page-font-mono);
+  font-style: italic;
+  font-size: 0.85em;
+  color: var(--page-muted-fg);
+}
+
+.page-inline-equation__popover {
+  width: 300px;
+  padding: 0.5rem;
+}
+
+.page-inline-equation__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.page-inline-equation__preview {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-2);
+  background: color-mix(in oklab, var(--page-muted) 45%, var(--page-bg));
+  min-height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.page-inline-equation__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.page-inline-equation__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1.85rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font-family: var(--page-font-mono);
+  font-size: 0.85rem;
+}
+
+.page-inline-equation__input:focus {
+  outline: 2px solid var(--page-selection);
+  outline-offset: 1px;
+}
+
+.page-inline-equation__done {
+  flex: none;
+  height: 1.85rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-atom);
+  background: var(--page-fg);
+  color: var(--page-bg);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.page-inline-equation__done:hover {
+  opacity: 0.9;
 }

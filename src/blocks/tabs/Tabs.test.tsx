@@ -67,4 +67,21 @@ describe('Tabs block', () => {
     expect(onEdit.mock.calls[1]?.[0]).toEqual([{ id: 'b', title: 'Two', body: 'Second body' }])
     unmount()
   })
+
+  it('reorders tabs with arrow buttons and sets tab icons', () => {
+    const onEdit = vi.fn((_next: readonly TabItem[]) => true)
+    const { host, unmount } = mount(onEdit)
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Move tab One right"]')?.click())
+    expect(onEdit).toHaveBeenCalledWith([
+      { id: 'b', title: 'Two', body: 'Second body' },
+      { id: 'a', title: 'One', body: 'First body' },
+    ])
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Set icon for tab One"]')?.click())
+    act(() => document.body.querySelector<HTMLButtonElement>('[aria-label="Choose icon ⭐"]')?.click())
+    expect(onEdit).toHaveBeenLastCalledWith([
+      { id: 'a', title: 'One', body: 'First body', icon: '⭐' },
+      { id: 'b', title: 'Two', body: 'Second body' },
+    ])
+    unmount()
+  })
 })

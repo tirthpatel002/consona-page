@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Link2, X } from 'lucide-react'
-import { isEmbeddableUrl } from './model'
+import { clampEmbedHeight, EMBED_MAX_HEIGHT, EMBED_MIN_HEIGHT, isEmbeddableUrl, resolveEmbedUrl } from './model'
 import './embed.css'
 
 export interface EmbedBlockProps {
   readonly url: string
+  readonly height?: number
   readonly editable: boolean
   readonly onChange: (url: string) => void
+  readonly onResize?: (height: number) => void
 }
 
 /**
@@ -28,12 +30,17 @@ const isSameOrigin = (value: string): boolean => {
 
 const isSafeFrameUrl = (value: string): boolean => isEmbeddableUrl(value) && !isSameOrigin(value)
 
-function EmbedFrame({ url, editable, onChange }: EmbedBlockProps) {
+function EmbedFrame({ url, height, editable, onChange, onResize }: EmbedBlockProps) {
   const [refused, setRefused] = useState(false)
   const [frame, setFrame] = useState<'loading' | 'loaded' | 'stalled'>('loading')
   const [asked, setAsked] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [dragHeight, setDragHeight] = useState<number | null>(null)
   const frameRef = useRef<HTMLDivElement | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
+
+  const resolved = resolveEmbedUrl(url)
+  const frameSrc = isSafeFrameUrl(resolved.embedUrl) ? resolved.embedUrl : url
+  const activeHeight = dragHeight ?? height
 
   useEffect(() => {
     const iframe = iframeRef.current
@@ -66,13 +73,50 @@ function EmbedFrame({ url, editable, onChange }: EmbedBlockProps) {
     return () => clearTimeout(timer)
   }, [asked])
 
+  const startResize = (startY: number) => {
+    if (!editable || !onResize) return
+    const measured = frameRef.current?.getBoundingClientRect().height
+    const initial = clampEmbedHeight(activeHeight ?? (measured && measured > 0 ? measured : 400))
+    let latest = initial
+    setDragHeight(initial)
+
+    const onMove = (event: PointerEvent) => {
+      latest = clampEmbedHeight(initial + (event.clientY - startY))
+      setDragHeight(latest)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      setDragHeight(null)
+      onResize(latest)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  const frameStyle =
+    activeHeight !== undefined
+      ? { height: `${String(clampEmbedHeight(activeHeight))}px`, aspectRatio: 'auto', maxHeight: 'none' }
+      : undefined
+
   return (
-    <div className="page-embed" data-refused={refused || undefined}>
-      <div className="page-embed__frame" ref={frameRef} data-stalled={frame === 'stalled' || undefined}>
+    <div
+      className={`page-embed${dragHeight !== null ? ' is-resizing' : ''}`}
+      data-refused={refused || undefined}
+      data-provider={resolved.provider ?? undefined}
+    >
+      <div
+        className="page-embed__frame"
+        ref={frameRef}
+        style={frameStyle}
+        data-stalled={frame === 'stalled' || undefined}
+      >
         <iframe
           ref={iframeRef}
           className="page-embed__iframe"
-          src={url}
+          src={frameSrc}
           title={url}
           tabIndex={-1}
           loading="lazy"
@@ -82,6 +126,33 @@ function EmbedFrame({ url, editable, onChange }: EmbedBlockProps) {
           onError={() => setRefused(true)}
         />
       </div>
+      {editable && onResize ? (
+        <div
+          className="page-embed__resize-handle"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize embed height"
+          aria-valuemin={EMBED_MIN_HEIGHT}
+          aria-valuemax={EMBED_MAX_HEIGHT}
+          aria-valuenow={activeHeight ?? 400}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return
+            event.preventDefault()
+            event.stopPropagation()
+            startResize(event.clientY)
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            event.preventDefault()
+            const base = activeHeight ?? 400
+            const delta = event.key === 'ArrowDown' ? 20 : -20
+            onResize(clampEmbedHeight(base + delta))
+          }}
+        >
+          <span className="page-embed__resize-pill" aria-hidden="true" />
+        </div>
+      ) : null}
       <div className="page-embed__bar">
         <a className="page-embed__link" href={url} target="_blank" rel="noreferrer noopener">
           <ExternalLink size={14} />
@@ -111,7 +182,7 @@ function EmbedFrame({ url, editable, onChange }: EmbedBlockProps) {
  * leaves the address visible, so the block never becomes a dead rectangle. A frame that never loads, which is
  * what an offline reader or a dead host gives, collapses to the same link instead of an empty grey rectangle.
  */
-export function EmbedBlock({ url, editable, onChange }: EmbedBlockProps) {
+export function EmbedBlock({ url, height, editable, onChange, onResize }: EmbedBlockProps) {
   const [draft, setDraft] = useState('')
   const [formRefused, setFormRefused] = useState(false)
 
@@ -174,5 +245,5 @@ export function EmbedBlock({ url, editable, onChange }: EmbedBlockProps) {
     )
   }
 
-  return <EmbedFrame key={url} url={url} editable={editable} onChange={onChange} />
+  return <EmbedFrame key={url} url={url} height={height} editable={editable} onChange={onChange} onResize={onResize} />
 }

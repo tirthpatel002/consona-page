@@ -25,3 +25,18 @@ export const tablePlugin: PagePlugin = {
   ],
   blockToolbars: [tableToolbar],
 }
+
+export {
+  convertTableWithDatabaseHost,
+  extractTableDatabaseData,
+  registerTableConvertToDatabase,
+  registerTableDatabaseHost,
+  TABLE_BG_COLORS,
+  TABLE_TEXT_COLORS,
+  type ConvertTableToDatabaseContext,
+  type ConvertTableToDatabaseHandler,
+  type ExtractedTableColumn,
+  type ExtractedTableDatabase,
+  type TableColorOption,
+  type TableColorScope,
+} from './tableStyle'

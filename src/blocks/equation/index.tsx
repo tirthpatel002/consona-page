@@ -1,10 +1,11 @@
 import { blockPlugin, defineBlock, turnIntoEmbed } from '../../editor/core'
-import { Equation } from './Equation'
+import { Equation, renderLatex } from './Equation'
+import { InlineEquation, INLINE_EQUATION_INPUT_REGEX, inlineEquationPlugin } from './inline'
 import { equationSchema, equationTemplate, type EquationProps } from './model'
 import 'katex/dist/katex.min.css'
 import './equation.css'
 
-/** Equation block (C1): LaTeX source edited inline, rendered with KaTeX. */
+/** Equation block (C1): LaTeX source edited inline with live KaTeX preview, rendered with KaTeX. */
 export const equationBlock = defineBlock<EquationProps>({
   type: 'equation',
   title: 'Equation',
@@ -23,3 +24,4 @@ export const equationBlock = defineBlock<EquationProps>({
 })
 
 export const equationPlugin = blockPlugin(equationBlock, { turnInto: [turnIntoEmbed(equationBlock, 'latex')] })
+export { InlineEquation, INLINE_EQUATION_INPUT_REGEX, inlineEquationPlugin, renderLatex }

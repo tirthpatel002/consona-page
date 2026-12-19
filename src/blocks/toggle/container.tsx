@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { defineContainerBlock, Icon, lucideStrokeForSize } from '../../editor/core'
-import { EditableText } from '../callout/EditableText'
+import { RichToggleTitle, stripInlineFormatting } from './inlineTitle'
 import { toggleContainerSchema, toggleContainerTemplate, type ToggleContainerProps } from './model'
 import './toggle.css'
 
@@ -21,7 +21,11 @@ function ToggleContainerView({
     ? `page-toggle-embed__title-row page-toggle-embed__title-row--h${String(props.level)}`
     : 'page-toggle-embed__title-row'
   return (
-    <div className="page-toggle-embed page-toggle-embed--container" data-open={isOpen ? 'true' : 'false'}>
+    <div
+      className="page-toggle-embed page-toggle-embed--container"
+      data-open={isOpen ? 'true' : 'false'}
+      data-toggle-level={props.level !== null ? String(props.level) : undefined}
+    >
       <div className={titleRowClass} data-block-ui="">
         <button
           type="button"
@@ -35,18 +39,12 @@ function ToggleContainerView({
         >
           <Icon name="chevron-right" size={20} strokeWidth={lucideStrokeForSize(20, 2)} />
         </button>
-        {editable ? (
-          <EditableText
-            value={props.title}
-            label="Toggle title"
-            className="page-toggle-embed__title"
-            placeholder="Toggle"
-            multiline
-            onCommit={(next) => update({ ...props, title: next })}
-          />
-        ) : props.title ? (
-          <span className="page-toggle-embed__title">{props.title}</span>
-        ) : null}
+        <RichToggleTitle
+          value={props.title}
+          editable={editable}
+          placeholder="Toggle"
+          onCommit={(next) => update({ ...props, title: next })}
+        />
       </div>
       {children}
     </div>
@@ -67,8 +65,8 @@ export const toggleContainer = defineContainerBlock<ToggleContainerProps>({
   template: toggleContainerTemplate,
   ops: {
     write: true,
-    hint: 'open boolean; level 1-3 or null; title; children are real blocks',
-    brief: (props) => `${props.open ? '▾' : '▸'} ${props.title || 'Toggle'}`,
+    hint: 'open boolean; level 1-3 or null; title (supports inline formatting & links); children are real blocks',
+    brief: (props) => `${props.open ? '▾' : '▸'} ${stripInlineFormatting(props.title) || 'Toggle'}`,
   },
   render: (props, { editable, update, children }) => (
     <ToggleContainerView props={props} editable={editable} update={update}>

@@ -8,35 +8,43 @@ export interface EquationViewProps {
   readonly onEdit?: (next: string) => boolean
 }
 
-interface Rendered {
+export interface RenderedLatex {
   readonly html?: string
   readonly error?: string
 }
 
-function render(latex: string): Rendered {
+export function renderLatex(latex: string, displayMode = true): RenderedLatex {
   try {
-    return { html: katex.renderToString(latex, { displayMode: true, throwOnError: true }) }
+    return { html: katex.renderToString(latex, { displayMode, throwOnError: true }) }
   } catch (error) {
     return { error: error instanceof Error ? error.message.replace(/^KaTeX parse error: /, '') : 'Invalid equation' }
   }
 }
 
-/** Rendered KaTeX by default; click the preview to edit LaTeX source (one field, no duplicate preview). */
+/** Rendered KaTeX by default; click to edit LaTeX source with a live KaTeX preview panel. */
 export function Equation({ latex, onEdit }: EquationViewProps) {
   const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(latex)
+
   if (onEdit && editing) {
     return (
       <div className="page-edit-shell page-equation page-equation--editing">
-        <EditableText
-          value={latex}
-          label="Equation LaTeX"
-          className="page-equation__field page-edit-field"
-          multiline
-          autoFocus
-          placeholder="Type LaTeX, e.g. \\frac{a}{b}"
-          onFinish={() => setEditing(false)}
-          onCommit={(next) => (next === latex ? true : onEdit(next))}
-        />
+        <div className="page-equation__live-preview" aria-live="polite" data-testid="equation-live-preview">
+          <EquationPreview latex={draft} emptyLabel="Preview appears as you type…" />
+        </div>
+        <div className="page-equation__editor-row">
+          <EditableText
+            value={latex}
+            label="Equation LaTeX"
+            className="page-equation__field page-edit-field"
+            multiline
+            autoFocus
+            placeholder="Type LaTeX, e.g. \\frac{a}{b}"
+            onChange={(next) => setDraft(next)}
+            onFinish={() => setEditing(false)}
+            onCommit={(next) => (next === latex ? true : onEdit(next))}
+          />
+        </div>
       </div>
     )
   }
@@ -46,7 +54,10 @@ export function Equation({ latex, onEdit }: EquationViewProps) {
         type="button"
         className="page-equation page-equation--interactive page-interactive-target"
         aria-label="Edit equation"
-        onClick={() => setEditing(true)}
+        onClick={() => {
+          setDraft(latex)
+          setEditing(true)
+        }}
       >
         <EquationPreview latex={latex} emptyLabel="Click to add equation" />
       </button>
@@ -56,15 +67,17 @@ export function Equation({ latex, onEdit }: EquationViewProps) {
   return <EquationPreview latex={latex} />
 }
 
-function EquationPreview({
+export function EquationPreview({
   latex,
+  displayMode = true,
   emptyLabel = 'Empty equation',
 }: {
   readonly latex: string
+  readonly displayMode?: boolean
   readonly emptyLabel?: string
 }) {
   if (latex.trim() === '') return <div className="page-equation page-equation--empty">{emptyLabel}</div>
-  const rendered = render(latex)
+  const rendered = renderLatex(latex, displayMode)
   if (rendered.error) {
     return (
       <div className="page-equation page-equation--error" role="alert">

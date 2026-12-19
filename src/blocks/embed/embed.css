@@ -22,6 +22,46 @@
   border: 0;
   display: block;
 }
+.page-embed.is-resizing .page-embed__iframe {
+  pointer-events: none;
+}
+.page-embed__resize-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
+  cursor: ns-resize;
+  user-select: none;
+  touch-action: none;
+  border-radius: var(--page-r-atom);
+  opacity: 0.4;
+  transition:
+    opacity 120ms ease,
+    background 120ms ease;
+}
+.page-embed:hover .page-embed__resize-handle,
+.page-embed.is-resizing .page-embed__resize-handle,
+.page-embed__resize-handle:focus-visible {
+  opacity: 1;
+}
+.page-embed__resize-handle:hover,
+.page-embed.is-resizing .page-embed__resize-handle {
+  background: var(--page-hover-fill);
+}
+.page-embed__resize-handle:focus-visible {
+  outline: 2px solid var(--page-selection);
+  outline-offset: 1px;
+}
+.page-embed__resize-pill {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--page-border);
+}
+.page-embed__resize-handle:hover .page-embed__resize-pill,
+.page-embed.is-resizing .page-embed__resize-pill {
+  background: var(--page-muted-fg);
+}
 .page-embed__bar {
   display: flex;
   align-items: center;

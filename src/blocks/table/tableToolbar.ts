@@ -1,7 +1,14 @@
 import type { BlockToolbarDefinition } from '../../editor/core'
 import { headerSortKey, HEADER_SORT_ATTR, type OpenSortMenuMeta } from './headerSort'
 import { TABLE_TOOLBAR_SLOT } from './NativeTableView'
-import { headerRowAction, mergeAction, splitAction, tableMenus } from './tableActions'
+import {
+  headerColumnAction,
+  headerRowAction,
+  mergeAction,
+  splitAction,
+  tableMenus,
+  tableStyleMenus,
+} from './tableActions'
 import { findSelectedTable } from './tableQueries'
 
 /** The table's contextual toolbar, declared through the core's block-toolbar contribution API. */
@@ -12,7 +19,8 @@ export const tableToolbar: BlockToolbarDefinition = {
   slot: (blockDom) => blockDom.querySelector(`[${TABLE_TOOLBAR_SLOT}]`),
   groups: [
     { kind: 'menus', menus: tableMenus },
-    { kind: 'buttons', actions: [headerRowAction] },
+    { kind: 'buttons', actions: [headerRowAction, headerColumnAction] },
+    { kind: 'menus', menus: tableStyleMenus },
     // Merge wins for a mergeable multi-cell selection, else Split, else nothing.
     { kind: 'first-enabled', actions: [mergeAction, splitAction] },
   ],

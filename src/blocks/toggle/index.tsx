@@ -40,3 +40,4 @@ export const toggleBlock = defineBlock<ToggleProps>({
 export const togglePlugin = blockPlugin(toggleBlock)
 
 export { insertToggleFromSelection, setToggleHeadingOnEmbed } from './operations'
+export { parseInlineRichText, stripInlineFormatting, renderInlineRichText } from './inlineTitle'

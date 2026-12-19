@@ -27,6 +27,7 @@ export const calloutBlock = defineBlock<CalloutProps>({
     <Callout
       variant={props.variant}
       title={props.title}
+      icon={props.icon}
       body={props.body}
       onEdit={
         editable
@@ -34,6 +35,16 @@ export const calloutBlock = defineBlock<CalloutProps>({
               field === 'title'
                 ? update({ ...props, title: next === '' ? undefined : next })
                 : update({ ...props, body: next })
+          : undefined
+      }
+      onUpdateMeta={
+        editable
+          ? (patch) =>
+              update({
+                ...props,
+                ...(patch.variant !== undefined ? { variant: patch.variant } : {}),
+                ...('icon' in patch ? { icon: patch.icon } : {}),
+              })
           : undefined
       }
     />

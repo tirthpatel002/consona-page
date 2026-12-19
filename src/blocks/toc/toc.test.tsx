@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
+import { EditorContent } from '@tiptap/react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
-import { tocBlock } from '.'
+import { containerPlugin, createTestEditor } from '../../editor/core'
+import { textPlugin } from '../../plugins/text'
+import { toggleContainer } from '../toggle/container'
+import { collectDocHeadings, tocBlock, tocPlugin } from '.'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -140,5 +144,69 @@ describe('toc entries are links to their heading', () => {
     expect(host.querySelector('.page-toc__link')).toBeNull()
     expect(host.querySelector('.page-toc__item')?.textContent).toBe('No id')
     unmount()
+  })
+
+  it('indexes toggleBlock headings (level 1-3) alongside standard headings and scrolls on click', async () => {
+    const { editor, destroy } = createTestEditor({
+      plugins: [textPlugin(), containerPlugin(toggleContainer), tocPlugin],
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'embedBlock', attrs: { blockType: 'toc', props: {} } },
+          { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Intro' }] },
+          {
+            type: 'toggleBlock',
+            attrs: { props: { open: true, level: 2, title: '**Toggle** Section' } },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Inside toggle' }] }],
+          },
+          {
+            type: 'toggleBlock',
+            attrs: { props: { open: true, level: null, title: 'Plain toggle (not a heading)' } },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hidden from TOC' }] }],
+          },
+          {
+            type: 'toggleBlock',
+            attrs: { props: { open: false, level: 3, title: 'Deep Details' } },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'More' }] }],
+          },
+        ],
+      },
+    })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => root.render(<EditorContent editor={editor} />))
+    await settle()
+
+    const collected = collectDocHeadings(editor.state.doc)
+    expect(collected.map((h) => [h.level, h.text, h.kind])).toEqual([
+      [1, 'Intro', 'heading'],
+      [2, 'Toggle Section', 'toggle'],
+      [3, 'Deep Details', 'toggle'],
+    ])
+
+    const items = [...editor.view.dom.querySelectorAll<HTMLElement>('.page-toc__item')]
+    expect(items.map((el) => el.textContent)).toEqual(['Intro', 'Toggle Section', 'Deep Details'])
+    expect(items[0].style.paddingLeft).toBe('0rem')
+    expect(items[1].style.paddingLeft).toBe('1.25rem')
+    expect(items[2].style.paddingLeft).toBe('2.5rem')
+
+    // Click the toggle heading TOC link -> scrolls cleanly to the toggleBlock DOM node.
+    const togglePos = collected[1].pos
+    expect(typeof togglePos).toBe('number')
+    const toggleDom = typeof togglePos === 'number' ? editor.view.nodeDOM(togglePos) : null
+    expect(toggleDom instanceof Element).toBe(true)
+    let scrolled = false
+    if (toggleDom instanceof Element) {
+      toggleDom.scrollIntoView = () => {
+        scrolled = true
+      }
+    }
+    const links = [...editor.view.dom.querySelectorAll<HTMLAnchorElement>('.page-toc__link')]
+    act(() => links[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+    expect(scrolled).toBe(true)
+
+    act(() => root.unmount())
+    destroy()
   })
 })

@@ -14,6 +14,8 @@ export interface EditableTextProps {
   readonly onEnterFocusNext?: () => void
   /** Called when text changed on blur/Enter. Returns false to reject (the text reverts). */
   readonly onCommit: (next: string) => boolean
+  /** Optional live input callback fired as the user types (for live previews). */
+  readonly onChange?: (draft: string) => void
   /** Always runs after blur/Enter (even when the value did not change). */
   readonly onFinish?: () => void
 }
@@ -53,6 +55,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
     focusNextRef,
     onEnterFocusNext,
     onCommit,
+    onChange,
     onFinish,
   },
   ref,
@@ -136,6 +139,11 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
           event.preventDefault()
           event.currentTarget.blur()
         }
+      }}
+      onInput={(event) => {
+        if (!onChange) return
+        const raw = (event.currentTarget.innerText ?? event.currentTarget.textContent ?? '').replace(/\u00a0/g, ' ')
+        onChange(raw)
       }}
       onBlur={commit}
     >

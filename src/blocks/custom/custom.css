@@ -1,0 +1,66 @@
+.page-custom-block {
+  display: flex;
+  flex-direction: column;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-0, var(--page-radius));
+  background: var(--page-bg);
+  color: var(--page-fg);
+  overflow: hidden;
+}
+
+.page-custom-block__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: var(--page-border-width) solid var(--page-border);
+  background: var(--page-header-bg);
+}
+
+.page-custom-block__title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--page-fg);
+}
+
+.page-custom-block__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.page-custom-block--fallback {
+  padding: 0.75rem 0.9rem;
+  background: color-mix(in oklab, var(--page-muted) 50%, var(--page-bg));
+  border-style: dashed;
+  gap: 0.35rem;
+}
+
+.page-custom-block__fallback-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--page-fg);
+}
+
+.page-custom-block__fallback-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.page-custom-block__kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--page-muted);
+  color: var(--page-muted-fg);
+  font-family: var(--page-font-mono);
+  font-size: 0.72rem;
+}
+
+.page-custom-block__fallback-msg {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--page-muted-fg);
+}
