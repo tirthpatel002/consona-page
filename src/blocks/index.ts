@@ -53,3 +53,14 @@ export { toggleContainer } from './toggle/container'
 export { calloutContainer } from './callout/container'
 export { createPageBlockPlugin } from './page/plugin'
 export { embedPlugin } from './embed/plugin'
+export {
+  DatabaseView,
+  DatabaseHostProvider,
+  setDefaultDatabaseHost,
+  useDatabase,
+  useDatabaseHost,
+  type DatabaseHost,
+  type DatabaseHandle,
+  type TimelineSlotProps,
+} from '../database/ui'
+export { createInterfaceGanttRenderer, type InterfaceGanttOptions } from '../database/ui/interfaceGanttSlot'
