@@ -13,6 +13,8 @@
 /* Leading crumbs give up their width first, each ending in an ellipsis; the last crumb stays whole. */
 .page-breadcrumb li:not(:last-child) {
   flex: 0 1 auto;
+  /* A cut crumb keeps a readable stub: one letter and an ellipsis reads as a mistake, not a truncation. */
+  min-width: 1.75em;
   overflow: hidden;
 }
 
