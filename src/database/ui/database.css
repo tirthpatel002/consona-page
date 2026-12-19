@@ -776,9 +776,17 @@
 /* A table row is a grid of one-line rows: chips never stack there, so a cell with eight tags cannot make its
    row three times as tall as its neighbours. The overflow is counted as a "+N" chip instead. */
 .page-db__td .page-db__chip {
-  /* The chip shrinks to the cell before the cell clips it, so its label paints the ellipsis. */
+  /* The chip takes the width its content needs, up to the cell, and stops clipping: it used to carry
+     overflow: hidden, which cut a long word at the chip's edge with no ellipsis at all. The label inside keeps
+     its own overflow, so the cut happens there and paints a dot. */
   min-width: 0;
   flex: 0 1 auto;
+  overflow: visible;
+}
+.page-db__td .page-db__chip-text {
+  /* The label takes the room the chip has left and is the only thing that clips. */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .page-db__td .page-db__chips {
   flex-wrap: nowrap;
