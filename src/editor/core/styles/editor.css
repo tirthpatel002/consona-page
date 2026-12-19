@@ -46,8 +46,7 @@
   min-height: var(--page-toolbar-height);
   padding: 0 16px;
   border-bottom: 1px solid var(--page-border);
-  background: color-mix(in oklab, var(--page-bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--page-bg);
 }
 .page-toolbar__title {
   margin-right: 4px;

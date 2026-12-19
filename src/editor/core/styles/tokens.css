@@ -2,7 +2,7 @@
  * Editor design tokens (plain CSS custom properties, light theme). The core chrome, the native table and
  * block plugins read these; override any of them on :root (or a wrapper) to re-theme the page.
  */
-:root {
+:where(:root) {
   /*
    * One ladder for everything that floats above the page. A panel that picks its own number competes with
    * siblings it can never escape; these are the only layers, in order.
@@ -53,19 +53,19 @@
    * Type ladder. A page has a name (the title role) and a hierarchy under it: title, h1, h2, h3. Sizes are
    * absolute px so the ladder is the same at every width, and tracking tightens as the size grows.
    */
-  --page-title-size: 36px;
-  --page-title-line: 45px;
-  --page-title-tracking: -0.9px;
+  --page-title-size: 34px;
+  --page-title-line: 42px;
+  --page-title-tracking: -0.8px;
   --page-h1-size: 24px;
   --page-h1-line: 32px;
-  --page-h1-tracking: -0.6px;
+  --page-h1-tracking: -0.55px;
   --page-h2-size: 20px;
   --page-h2-line: 28px;
-  --page-h2-tracking: -0.5px;
-  --page-h3-size: 18px;
-  --page-h3-line: 28px;
-  --page-body-size: 16px;
-  --page-body-line: 26.4px;
+  --page-h2-tracking: -0.4px;
+  --page-h3-size: 17px;
+  --page-h3-line: 24px;
+  --page-body-size: 15px;
+  --page-body-line: 24px;
 
   /*
    * Strict 4-step UI chrome type scale shared by toolbars, databases, popovers, cards, and block controls

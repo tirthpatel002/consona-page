@@ -712,15 +712,46 @@
 .tiptap .page-media__caption {
   position: relative;
 }
-/* Editor-only: a caption line that only says what it is waiting for must not draw in the read view. */
+/* Editor-only: empty caption prompt stays quiet at rest and appears only on hover, focus, or selection. */
+.ProseMirror[contenteditable='true'] .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child) {
+  min-height: 0;
+  margin-top: 0;
+  transition:
+    min-height 120ms ease,
+    margin-top 120ms ease;
+}
+.ProseMirror[contenteditable='true']
+  .page-media:hover
+  .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child),
+.ProseMirror[contenteditable='true']
+  .page-media:focus-within
+  .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child),
+.ProseMirror[contenteditable='true']
+  .page-media.ProseMirror-selectednode
+  .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child) {
+  min-height: 1.2em;
+  margin-top: 0.35rem;
+}
 .ProseMirror[contenteditable='true'] .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child)::before {
   content: 'Add a caption';
   position: absolute;
   inset: 0;
   color: var(--page-muted-fg);
-  opacity: 0.7;
+  opacity: 0;
   text-align: center;
   pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.ProseMirror[contenteditable='true']
+  .page-media:hover
+  .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child)::before,
+.ProseMirror[contenteditable='true']
+  .page-media:focus-within
+  .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child)::before,
+.ProseMirror[contenteditable='true']
+  .page-media.ProseMirror-selectednode
+  .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  opacity: 0.7;
 }
 .page-media-ghost {
   position: fixed;

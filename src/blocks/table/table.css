@@ -38,17 +38,17 @@
   margin: 0;
 }
 
-/* Cells: match document body size (editor default), soft grid lines */
+/* Cells: crisp structured density aligned with the UI type ladder */
 .native-table__table td,
 .native-table__table th {
   position: relative;
   box-sizing: border-box;
   min-width: 1em;
-  padding: calc(0.375rem * var(--page-density-factor, 1)) calc(0.75rem * var(--page-density-factor, 1));
+  padding: calc(0.4rem * var(--page-density-factor, 1)) calc(0.7rem * var(--page-density-factor, 1));
   vertical-align: top;
   text-align: left;
-  font-size: 1rem;
-  line-height: 1.65;
+  font-size: 0.875rem;
+  line-height: 1.5;
   font-weight: 400;
   color: var(--page-fg);
   background: var(--page-bg);
@@ -69,11 +69,12 @@
   margin-top: 0.25em;
 }
 
-/* Header cells: same size as body; label style via weight + muted color */
+/* Header cells: subtle surface tint and crisp label weight */
 .native-table__table th {
+  font-size: var(--page-ui-md, 0.8125rem);
   font-weight: 500;
   color: var(--page-muted-fg);
-  background: var(--page-bg);
+  background: var(--page-header-bg);
 }
 .native-table__table tr:first-child > th {
   border-bottom: var(--nt-line);

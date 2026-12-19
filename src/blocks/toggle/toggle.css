@@ -14,21 +14,23 @@
 }
 
 .page-toggle-embed__title-row--h1 {
-  font-size: 1.875em;
+  font-size: var(--page-h1-size, 24px);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: var(--page-h1-line, 32px);
+  letter-spacing: var(--page-h1-tracking, -0.55px);
 }
 
 .page-toggle-embed__title-row--h2 {
-  font-size: 1.5em;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--page-h2-size, 20px);
+  font-weight: 600;
+  line-height: var(--page-h2-line, 28px);
+  letter-spacing: var(--page-h2-tracking, -0.4px);
 }
 
 .page-toggle-embed__title-row--h3 {
-  font-size: 1.25em;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: var(--page-h3-size, 17px);
+  font-weight: 600;
+  line-height: var(--page-h3-line, 24px);
 }
 
 /* Fixed hit target; icon size is constant — do not scale with heading font-size. */

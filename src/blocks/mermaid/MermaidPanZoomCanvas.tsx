@@ -3,7 +3,8 @@ import { useMermaidPanZoom } from './useMermaidPanZoom'
 
 /** Pan with translate only. Zoom by resizing the SVG so it stays a vector, not a stretched bitmap. */
 const EMBED_MAX_HEIGHT = 500
-const EMBED_CHROME = 60
+const EMBED_MIN_HEIGHT = 168
+const EMBED_CHROME = 96
 
 export function MermaidPanZoomCanvas({
   resetKey,
@@ -37,7 +38,7 @@ export function MermaidPanZoomCanvas({
     if (width <= 0 || height <= 0) return
     svg.style.width = `${width * transform.scale}px`
     svg.style.height = `${height * transform.scale}px`
-    onFrameHeight?.(Math.min(Math.ceil(height + EMBED_CHROME), EMBED_MAX_HEIGHT))
+    onFrameHeight?.(Math.max(EMBED_MIN_HEIGHT, Math.min(Math.ceil(height + EMBED_CHROME), EMBED_MAX_HEIGHT)))
   }, [onFrameHeight, resetKey, transform.scale])
 
   return (

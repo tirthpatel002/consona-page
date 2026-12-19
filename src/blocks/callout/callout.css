@@ -2,17 +2,17 @@
 .page-callout {
   --callout-accent: var(--page-info);
   --callout-bg: var(--page-info-subtle);
-  --callout-fg: var(--page-info-subtle-fg);
+  --callout-fg: var(--page-fg);
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
   padding: calc(0.75rem * var(--page-density-factor)) calc(1rem * var(--page-density-factor));
-  border: var(--page-border-width) solid color-mix(in oklab, var(--callout-accent) 28%, transparent);
+  border: var(--page-border-width) solid color-mix(in oklab, var(--callout-accent) 18%, var(--page-border));
   border-radius: var(--page-r-0, var(--page-radius));
   background: var(--callout-bg);
-  color: var(--callout-fg);
+  color: var(--page-fg);
   font-size: 0.875rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .page-callout--success {
   --callout-accent: var(--page-success);

@@ -10,8 +10,27 @@ interface Rendered {
   readonly error?: string
 }
 
-function useDiagram(source: string): Rendered | null {
-  const [rendered, setRendered] = useState<{ readonly source: string; readonly result: Rendered } | null>(null)
+function useDocumentTheme(): string {
+  const [theme, setTheme] = useState(() =>
+    typeof document === 'undefined' ? '' : (document.documentElement.getAttribute('data-theme') ?? ''),
+  )
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
+    const observer = new MutationObserver(() => {
+      setTheme(document.documentElement.getAttribute('data-theme') ?? '')
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+  return theme
+}
+
+function useDiagram(source: string, theme: string): Rendered | null {
+  const [rendered, setRendered] = useState<{
+    readonly source: string
+    readonly theme: string
+    readonly result: Rendered
+  } | null>(null)
   useEffect(() => {
     if (source.trim() === '') return
     let stale = false
@@ -20,17 +39,17 @@ function useDiagram(source: string): Rendered | null {
     mermaid
       .render(`page-mermaid-${renderCounter}`, source)
       .then(({ svg }) => {
-        if (!stale) setRendered({ source, result: { svg } })
+        if (!stale) setRendered({ source, theme, result: { svg } })
       })
       .catch((error: unknown) => {
         if (!stale)
-          setRendered({ source, result: { error: error instanceof Error ? error.message : 'Invalid diagram' } })
+          setRendered({ source, theme, result: { error: error instanceof Error ? error.message : 'Invalid diagram' } })
       })
     return () => {
       stale = true
     }
-  }, [source])
-  return rendered && rendered.source === source ? rendered.result : null
+  }, [source, theme])
+  return rendered && rendered.source === source && rendered.theme === theme ? rendered.result : null
 }
 
 export function MermaidCanvas({
@@ -43,7 +62,8 @@ export function MermaidCanvas({
   /** Embed frame height: full diagram, never above 500px. */
   readonly onFrameHeight?: (height: number) => void
 }) {
-  const rendered = useDiagram(source)
+  const theme = useDocumentTheme()
+  const rendered = useDiagram(source, theme)
   const className = ['page-mermaid-canvas', variant === 'modal' && 'page-mermaid-canvas--modal']
     .filter(Boolean)
     .join(' ')
@@ -64,7 +84,7 @@ export function MermaidCanvas({
   }
   return (
     <MermaidPanZoomCanvas
-      resetKey={source}
+      resetKey={`${source}::${theme}`}
       className={className}
       onFrameHeight={variant === 'embed' ? onFrameHeight : undefined}
     >

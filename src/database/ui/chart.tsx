@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
+import { Popover } from '../../editor/core'
 import { CHART_TYPES, chartData, donutSlices, niceMax, type ChartSort, type ChartType } from './chartModel'
 import type { Calculation, Color, Property } from '../types'
 import type { ViewBodyProps } from './views'
@@ -6,11 +8,25 @@ import { Select } from './select'
 import { formatNumber } from './model'
 
 const AGGREGATES: readonly Calculation[] = ['count', 'sum', 'average', 'median', 'min', 'max']
+const AGG_LABELS: Record<string, string> = {
+  count: 'Count',
+  sum: 'Sum',
+  average: 'Average',
+  median: 'Median',
+  min: 'Min',
+  max: 'Max',
+}
 const PALETTES = ['default', 'ocean', 'warm', 'forest', 'mono'] as const
-const W = 560
-const H = 260
-// Left padding fits a formatted currency tick ($500,000) without clipping it.
-const PAD = { l: 68, r: 16, t: 24, b: 42 }
+const PALETTE_LABELS: Record<(typeof PALETTES)[number], string> = {
+  default: 'Default',
+  ocean: 'Ocean',
+  warm: 'Warm',
+  forest: 'Forest',
+  mono: 'Mono',
+}
+const DEFAULT_W = 560
+const MIN_W = 260
+const MAX_W = 640
 
 const plain = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
 
@@ -55,6 +71,27 @@ function Tip({ children }: { readonly children: ReactNode }) {
 
 export function ChartView(props: ViewBodyProps) {
   const { view, schema, rows, groups, locked } = props
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [chartWidth, setChartWidth] = useState(DEFAULT_W)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const measure = () => {
+      const measured = Math.floor(el.getBoundingClientRect().width)
+      if (measured > 0) {
+        const next = Math.max(MIN_W, Math.min(MAX_W, measured))
+        setChartWidth((prev) => (Math.abs(prev - next) >= 2 ? next : prev))
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const type: ChartType = (CHART_TYPES as readonly unknown[]).includes(view.options['chartType'])
     ? (view.options['chartType'] as ChartType)
     : 'bar'
@@ -69,9 +106,9 @@ export function ChartView(props: ViewBodyProps) {
     view.options['sortAxis'] === 'value_asc'
       ? view.options['sortAxis']
       : 'none'
-  const palette =
+  const palette: (typeof PALETTES)[number] =
     typeof view.options['palette'] === 'string' && (PALETTES as readonly string[]).includes(view.options['palette'])
-      ? view.options['palette']
+      ? (view.options['palette'] as (typeof PALETTES)[number])
       : 'default'
   const refLine =
     typeof view.options['referenceLine'] === 'number' && Number.isFinite(view.options['referenceLine'])
@@ -99,9 +136,11 @@ export function ChartView(props: ViewBodyProps) {
     }
     props.onViewOptions?.(next as Record<string, ViewBodyProps['view']['options'][string]>)
   }
-  const label = `${fn.slice(0, 1).toUpperCase()}${fn.slice(1)}`
+  const label = AGG_LABELS[fn] ?? `${fn.slice(0, 1).toUpperCase()}${fn.slice(1)}`
   const unit = valueProp && fn !== 'count' ? `${label} of ${valueProp.name}` : 'Rows'
   const num = (n: number) => (valueProp ? formatNumber(n, valueProp) : plain(n))
+
+  const hasCustomOptions = sortAxis !== 'none' || palette !== 'default' || showDataLabels || refLine !== null
 
   const drillDown = (categoryIndex: number) => {
     if (!view.group || !props.onQuickFilter) return
@@ -122,6 +161,9 @@ export function ChartView(props: ViewBodyProps) {
     return `page-db__s${String(si % 8)}`
   }
 
+  const svgW = chartWidth
+  const svgH = svgW < 420 ? 228 : 252
+
   let body
   if (type === 'number') {
     body = (
@@ -133,15 +175,30 @@ export function ChartView(props: ViewBodyProps) {
   } else if (type === 'donut') {
     const totals = data.categories.map((_, i) => data.series.reduce((s, x) => s + (x.values[i] ?? 0), 0))
     const slices = donutSlices(totals)
-    const R = 90
-    const r = 52
-    const pt = (a: number, rad: number) => `${String(130 + rad * Math.sin(a))} ${String(110 - rad * Math.cos(a))}`
+    const stackedDonut = svgW < 390
+    const legendItems = data.categories.slice(0, 12)
+    const R = stackedDonut ? 74 : 84
+    const r = stackedDonut ? 44 : 50
+    const cx = stackedDonut ? svgW / 2 : 104
+    const cy = stackedDonut ? 92 : 108
+    const donutW = svgW
+    const donutH = stackedDonut
+      ? 188 + Math.ceil(legendItems.length / 2) * 20 + 8
+      : Math.max(216, 24 + legendItems.length * 20 + 8)
+    const pt = (a: number, rad: number) => `${String(cx + rad * Math.sin(a))} ${String(cy - rad * Math.cos(a))}`
     body = (
-      <svg viewBox="0 0 400 220" className="page-db__chart-svg" role="img" aria-label={`Donut chart of ${unit}`}>
+      <svg
+        width={donutW}
+        height={donutH}
+        viewBox={`0 0 ${String(donutW)} ${String(donutH)}`}
+        className="page-db__chart-svg"
+        role="img"
+        aria-label={`Donut chart of ${unit}`}
+      >
         {slices.length === 1 && slices[0] ? (
           <circle
-            cx="130"
-            cy="110"
+            cx={cx}
+            cy={cy}
             r={(R + r) / 2}
             className={`${seriesClass(0, 'all', data.categoryKeys[0])} page-db__slice`}
             fill="none"
@@ -161,56 +218,73 @@ export function ChartView(props: ViewBodyProps) {
           ))
         )}
         <g className="page-db__legend">
-          {data.categories.slice(0, 12).map((c, i) => (
-            <g
-              key={c + String(i)}
-              transform={`translate(250 ${String(20 + i * 16)})`}
-              onClick={() => drillDown(i)}
-              style={{ cursor: view.group ? 'pointer' : undefined }}
-            >
-              <rect width="10" height="10" className={seriesClass(i, 'all', data.categoryKeys[i])} />
-              <text x="16" y="9">{`${c} (${num(totals[i] ?? 0)})`}</text>
-            </g>
-          ))}
+          {legendItems.map((c, i) => {
+            const lx = stackedDonut ? (i % 2 === 0 ? 8 : Math.floor(donutW / 2) + 4) : 212
+            const ly = stackedDonut ? 186 + Math.floor(i / 2) * 20 : 22 + i * 20
+            const maxChars = stackedDonut ? 14 : 24
+            const shortC = c.length > maxChars ? `${c.slice(0, maxChars - 1)}…` : c
+            return (
+              <g
+                key={c + String(i)}
+                transform={`translate(${String(lx)} ${String(ly)})`}
+                onClick={() => drillDown(i)}
+                style={{ cursor: view.group ? 'pointer' : undefined }}
+              >
+                <rect width="10" height="10" rx="2" className={seriesClass(i, 'all', data.categoryKeys[i])} />
+                <text x="16" y="9">{`${shortC} (${num(totals[i] ?? 0)})`}</text>
+              </g>
+            )
+          })}
         </g>
       </svg>
     )
   } else {
     const horizontal = type === 'hbar'
     const n = Math.max(1, data.categories.length)
-    const plotW = W - PAD.l - PAD.r
-    const plotH = H - PAD.t - PAD.b
+    const ticks = [0, 0.5, 1].map((f) => f * axisMax)
+    const maxTickChars = Math.max(2, ...ticks.map((t) => num(t).length))
+    const maxCatChars = Math.min(13, Math.max(4, ...data.categories.map((c) => c.length)))
+    const padL = horizontal
+      ? Math.max(62, Math.min(108, Math.ceil(maxCatChars * 6.5) + 12))
+      : Math.max(38, Math.min(80, Math.ceil(maxTickChars * 6.6) + 12))
+    const pad = { l: padL, r: 12, t: 28, b: 34 }
+    const plotW = Math.max(120, svgW - pad.l - pad.r)
+    const plotH = Math.max(100, svgH - pad.t - pad.b)
     const scale = (v: number) => (v / axisMax) * (horizontal ? plotW : plotH)
     const band = (horizontal ? plotH : plotW) / n
     const sc = data.series.length
-    const barSize = stacked ? Math.max(4, band * 0.68) : Math.max(2, (band * 0.7) / sc)
-    const ticks = [0, 0.5, 1].map((f) => f * axisMax)
+    const barSize = stacked ? Math.max(6, Math.min(56, band * 0.62)) : Math.max(4, Math.min(56, (band * 0.64) / sc))
+    const barRadius = Math.min(4, barSize / 2)
+    const maxLabelChars = horizontal ? 13 : Math.max(6, Math.floor((band - 2) / 5.7))
+
     body = (
       <>
         <svg
-          viewBox={`0 0 ${String(W)} ${String(H)}`}
+          width={svgW}
+          height={svgH}
+          viewBox={`0 0 ${String(svgW)} ${String(svgH)}`}
           className="page-db__chart-svg"
           role="img"
           aria-label={`${type} chart of ${unit}`}
         >
-          <text className="page-db__axis-label" x={PAD.l + plotW} y={12} textAnchor="end">
+          <text className="page-db__axis-label" x={pad.l + plotW} y={14} textAnchor="end">
             {unit}
           </text>
           {ticks.map((t) => {
-            const p = horizontal ? PAD.l + scale(t) : PAD.t + plotH - scale(t)
+            const p = horizontal ? pad.l + scale(t) : pad.t + plotH - scale(t)
             return (
               <g key={t}>
                 <line
                   className="page-db__grid"
-                  x1={horizontal ? p : PAD.l}
-                  x2={horizontal ? p : PAD.l + plotW}
-                  y1={horizontal ? PAD.t : p}
-                  y2={horizontal ? PAD.t + plotH : p}
+                  x1={horizontal ? p : pad.l}
+                  x2={horizontal ? p : pad.l + plotW}
+                  y1={horizontal ? pad.t : p}
+                  y2={horizontal ? pad.t + plotH : p}
                 />
                 <text
                   className="page-db__tick"
-                  x={horizontal ? p : PAD.l - 4}
-                  y={horizontal ? H - PAD.b + 14 : p + 3}
+                  x={horizontal ? p : pad.l - 6}
+                  y={horizontal ? svgH - pad.b + 16 : p + 3.5}
                   textAnchor={horizontal ? 'middle' : 'end'}
                 >
                   {num(t)}
@@ -223,28 +297,28 @@ export function ChartView(props: ViewBodyProps) {
               {horizontal ? (
                 <>
                   <line
-                    x1={PAD.l + scale(refLine)}
-                    x2={PAD.l + scale(refLine)}
-                    y1={PAD.t}
-                    y2={PAD.t + plotH}
+                    x1={pad.l + scale(refLine)}
+                    x2={pad.l + scale(refLine)}
+                    y1={pad.t}
+                    y2={pad.t + plotH}
                     strokeDasharray="4 3"
                   />
-                  <text x={PAD.l + scale(refLine) + 3} y={PAD.t + 10} className="page-db__tick">
+                  <text x={pad.l + scale(refLine) + 4} y={pad.t + 11} className="page-db__tick">
                     Target: {num(refLine)}
                   </text>
                 </>
               ) : (
                 <>
                   <line
-                    x1={PAD.l}
-                    x2={PAD.l + plotW}
-                    y1={PAD.t + plotH - scale(refLine)}
-                    y2={PAD.t + plotH - scale(refLine)}
+                    x1={pad.l}
+                    x2={pad.l + plotW}
+                    y1={pad.t + plotH - scale(refLine)}
+                    y2={pad.t + plotH - scale(refLine)}
                     strokeDasharray="4 3"
                   />
                   <text
-                    x={PAD.l + plotW}
-                    y={PAD.t + plotH - scale(refLine) - 4}
+                    x={pad.l + plotW}
+                    y={pad.t + plotH - scale(refLine) - 5}
                     textAnchor="end"
                     className="page-db__tick"
                   >
@@ -257,16 +331,16 @@ export function ChartView(props: ViewBodyProps) {
           {type === 'line' || type === 'area'
             ? data.series.map((s, si) => {
                 const coords = s.values.map((v, i) => ({
-                  x: PAD.l + band * (i + 0.5),
-                  y: PAD.t + plotH - scale(v),
+                  x: pad.l + band * (i + 0.5),
+                  y: pad.t + plotH - scale(v),
                   v,
                 }))
                 const pts = coords.map((pt) => `${String(pt.x)},${String(pt.y)}`)
                 const areaPath =
                   type === 'area' && coords.length > 0
-                    ? `M${String(coords[0]?.x ?? PAD.l)},${String(PAD.t + plotH)} ` +
+                    ? `M${String(coords[0]?.x ?? pad.l)},${String(pad.t + plotH)} ` +
                       coords.map((pt) => `L${String(pt.x)},${String(pt.y)}`).join(' ') +
-                      ` L${String(coords[coords.length - 1]?.x ?? PAD.l)},${String(PAD.t + plotH)} Z`
+                      ` L${String(coords[coords.length - 1]?.x ?? pad.l)},${String(pad.t + plotH)} Z`
                     : null
                 return (
                   <g key={s.label} className={`page-db__line ${seriesClass(si, s.key)}`}>
@@ -284,7 +358,7 @@ export function ChartView(props: ViewBodyProps) {
                           <title>{`${data.categories[i] ?? ''}${sc > 1 ? ` / ${s.label}` : ''}: ${num(pt.v)}`}</title>
                         </circle>
                         {showDataLabels ? (
-                          <text className="page-db__data-label" x={pt.x} y={pt.y - 6} textAnchor="middle">
+                          <text className="page-db__data-label" x={pt.x} y={pt.y - 7} textAnchor="middle">
                             {num(pt.v)}
                           </text>
                         ) : null}
@@ -296,14 +370,14 @@ export function ChartView(props: ViewBodyProps) {
             : stacked
               ? data.categories.map((_, i) => {
                   let acc = 0
+                  const barOffset = (band - barSize) / 2
                   return data.series.map((s, si) => {
                     const v = Math.max(0, s.values[i] ?? 0)
                     const start = acc
                     acc += v
                     const len = scale(v)
-                    const off = band * 0.16
-                    const x = horizontal ? PAD.l + scale(start) : PAD.l + band * i + off
-                    const y = horizontal ? PAD.t + band * i + off : PAD.t + plotH - scale(acc)
+                    const x = horizontal ? pad.l + scale(start) : pad.l + band * i + barOffset
+                    const y = horizontal ? pad.t + band * i + barOffset : pad.t + plotH - scale(acc)
                     return (
                       <g key={`${s.label}${String(i)}`}>
                         <rect
@@ -312,6 +386,7 @@ export function ChartView(props: ViewBodyProps) {
                           y={y}
                           width={horizontal ? len : barSize}
                           height={horizontal ? barSize : len}
+                          rx={si === data.series.length - 1 ? Math.min(barRadius, len / 2) : 0}
                           onClick={() => drillDown(i)}
                           style={{ cursor: view.group ? 'pointer' : undefined }}
                         >
@@ -320,8 +395,8 @@ export function ChartView(props: ViewBodyProps) {
                         {showDataLabels && si === data.series.length - 1 && acc > 0 ? (
                           <text
                             className="page-db__data-label"
-                            x={horizontal ? PAD.l + scale(acc) + 4 : x + barSize / 2}
-                            y={horizontal ? y + barSize / 2 + 3 : y - 4}
+                            x={horizontal ? pad.l + scale(acc) + 5 : x + barSize / 2}
+                            y={horizontal ? y + barSize / 2 + 3.5 : y - 5}
                             textAnchor={horizontal ? 'start' : 'middle'}
                           >
                             {num(acc)}
@@ -331,12 +406,14 @@ export function ChartView(props: ViewBodyProps) {
                     )
                   })
                 })
-              : data.series.map((s, si) =>
-                  s.values.map((v, i) => {
-                    const off = band * 0.15 + si * barSize
+              : data.series.map((s, si) => {
+                  const groupTotal = barSize * sc
+                  const groupStart = (band - groupTotal) / 2
+                  return s.values.map((v, i) => {
+                    const off = groupStart + si * barSize
                     const len = scale(Math.max(0, v))
-                    const x = horizontal ? PAD.l : PAD.l + band * i + off
-                    const y = horizontal ? PAD.t + band * i + off : PAD.t + plotH - len
+                    const x = horizontal ? pad.l : pad.l + band * i + off
+                    const y = horizontal ? pad.t + band * i + off : pad.t + plotH - len
                     return (
                       <g key={`${s.label}${String(i)}`}>
                         <rect
@@ -345,6 +422,7 @@ export function ChartView(props: ViewBodyProps) {
                           y={y}
                           width={horizontal ? len : barSize}
                           height={horizontal ? barSize : len}
+                          rx={Math.min(barRadius, len / 2)}
                           onClick={() => drillDown(i)}
                           style={{ cursor: view.group ? 'pointer' : undefined }}
                         >
@@ -353,8 +431,8 @@ export function ChartView(props: ViewBodyProps) {
                         {showDataLabels && v > 0 ? (
                           <text
                             className="page-db__data-label"
-                            x={horizontal ? x + len + 4 : x + barSize / 2}
-                            y={horizontal ? y + barSize / 2 + 3 : y - 4}
+                            x={horizontal ? x + len + 5 : x + barSize / 2}
+                            y={horizontal ? y + barSize / 2 + 3.5 : y - 5}
                             textAnchor={horizontal ? 'start' : 'middle'}
                           >
                             {num(v)}
@@ -362,17 +440,17 @@ export function ChartView(props: ViewBodyProps) {
                         ) : null}
                       </g>
                     )
-                  }),
-                )}
+                  })
+                })}
           {data.categories.map((c, i) => (
             <text
               key={c + String(i)}
               className="page-db__tick"
-              x={horizontal ? PAD.l - 4 : PAD.l + band * (i + 0.5)}
-              y={horizontal ? PAD.t + band * (i + 0.5) + 3 : H - PAD.b + 14}
+              x={horizontal ? pad.l - 6 : pad.l + band * (i + 0.5)}
+              y={horizontal ? pad.t + band * (i + 0.5) + 3.5 : svgH - pad.b + 16}
               textAnchor={horizontal ? 'end' : 'middle'}
             >
-              {c.length > 12 ? `${c.slice(0, 11)}…` : c}
+              {c.length > maxLabelChars ? `${c.slice(0, maxLabelChars - 1)}…` : c}
             </text>
           ))}
         </svg>
@@ -391,8 +469,8 @@ export function ChartView(props: ViewBodyProps) {
   }
 
   return (
-    <div className="page-db__chart" data-type={type} data-palette={palette}>
-      <div className="page-db__cal-head">
+    <div ref={stageRef} className="page-db__chart" data-type={type} data-palette={palette}>
+      <div className="page-db__cal-head page-db__chart-head">
         <Select
           aria-label="Chart type"
           value={type}
@@ -413,7 +491,7 @@ export function ChartView(props: ViewBodyProps) {
         >
           {AGGREGATES.filter((a) => a === 'count' || valueProp).map((a) => (
             <option key={a} value={a}>
-              {a}
+              {AGG_LABELS[a] ?? a}
             </option>
           ))}
         </Select>
@@ -448,54 +526,82 @@ export function ChartView(props: ViewBodyProps) {
           </button>
         ) : null}
         {type !== 'number' && !locked ? (
-          <>
-            <Select
-              aria-label="Chart axis sort"
-              value={sortAxis}
-              onChange={(e) => setOpt({ sortAxis: e.currentTarget.value })}
-            >
-              <option value="none">Group order</option>
-              <option value="label">A → Z</option>
-              <option value="value_desc">High → Low</option>
-              <option value="value_asc">Low → High</option>
-            </Select>
-            <Select
-              aria-label="Chart palette"
-              value={palette}
-              onChange={(e) => setOpt({ palette: e.currentTarget.value })}
-            >
-              {PALETTES.map((p) => (
-                <option key={p} value={p}>
-                  Palette: {p}
-                </option>
-              ))}
-            </Select>
-            {type !== 'donut' ? (
-              <>
-                <label className="page-db__check">
-                  <input
-                    type="checkbox"
-                    aria-label="Show data labels"
-                    checked={showDataLabels}
-                    onChange={(e) => setOpt({ showDataLabels: e.currentTarget.checked })}
-                  />
-                  <span>Labels</span>
-                </label>
-                <input
-                  type="number"
-                  className="page-db__input page-db__chart-refinput"
-                  aria-label="Reference target line"
-                  placeholder="Target line"
-                  defaultValue={refLine ?? ''}
-                  onBlur={(e) => {
-                    const raw = e.currentTarget.value.trim()
-                    if (raw === '') setOpt({ referenceLine: null })
-                    else if (Number.isFinite(Number(raw))) setOpt({ referenceLine: Number(raw) })
-                  }}
-                />
-              </>
-            ) : null}
-          </>
+          <Popover
+            label="Chart options"
+            open={optionsOpen}
+            onOpenChange={setOptionsOpen}
+            className="page-db__pop"
+            trigger={({ open, toggle }) => (
+              <button
+                type="button"
+                className={`page-db__btn page-db__chart-opts-btn${open || hasCustomOptions ? ' is-active' : ''}`}
+                aria-label="Chart options"
+                aria-expanded={open}
+                onClick={toggle}
+              >
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>Options</span>
+              </button>
+            )}
+          >
+            <div className="page-db__chart-opts-pop">
+              <label className="page-db__chart-opt-row">
+                <span className="page-db__chart-opt-label">Sort</span>
+                <Select
+                  aria-label="Chart axis sort"
+                  value={sortAxis}
+                  onChange={(e) => setOpt({ sortAxis: e.currentTarget.value })}
+                >
+                  <option value="none">Group order</option>
+                  <option value="label">A → Z</option>
+                  <option value="value_desc">High → Low</option>
+                  <option value="value_asc">Low → High</option>
+                </Select>
+              </label>
+              <label className="page-db__chart-opt-row">
+                <span className="page-db__chart-opt-label">Palette</span>
+                <Select
+                  aria-label="Chart palette"
+                  value={palette}
+                  onChange={(e) => setOpt({ palette: e.currentTarget.value })}
+                >
+                  {PALETTES.map((p) => (
+                    <option key={p} value={p}>
+                      {PALETTE_LABELS[p]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {type !== 'donut' ? (
+                <>
+                  <label className="page-db__check page-db__chart-opt-check">
+                    <input
+                      type="checkbox"
+                      aria-label="Show data labels"
+                      checked={showDataLabels}
+                      onChange={(e) => setOpt({ showDataLabels: e.currentTarget.checked })}
+                    />
+                    <span>Show data labels</span>
+                  </label>
+                  <label className="page-db__chart-opt-row">
+                    <span className="page-db__chart-opt-label">Target</span>
+                    <input
+                      type="number"
+                      className="page-db__input page-db__chart-refinput"
+                      aria-label="Reference target line"
+                      placeholder="None"
+                      defaultValue={refLine ?? ''}
+                      onBlur={(e) => {
+                        const raw = e.currentTarget.value.trim()
+                        if (raw === '') setOpt({ referenceLine: null })
+                        else if (Number.isFinite(Number(raw))) setOpt({ referenceLine: Number(raw) })
+                      }}
+                    />
+                  </label>
+                </>
+              ) : null}
+            </div>
+          </Popover>
         ) : null}
         {!view.group ? (
           <span className="page-db__muted">Group by a property (Group tab) to split the chart.</span>

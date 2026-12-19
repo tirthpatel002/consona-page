@@ -228,7 +228,12 @@ export function CodeBlockView({ node, editor, updateAttributes }: ReactNodeViewP
       </div>
 
       {editable ? (
-        <div className="page-code-block__caption-bar" contentEditable={false} data-block-ui="">
+        <div
+          className="page-code-block__caption-bar"
+          data-empty={caption.trim().length === 0 ? 'true' : undefined}
+          contentEditable={false}
+          data-block-ui=""
+        >
           <input
             type="text"
             className="page-code-block__caption-input"

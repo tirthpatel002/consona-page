@@ -699,7 +699,8 @@ export function BoardView(props: ViewBodyProps) {
           >
             {BOARD_CALCS.map((c) => (
               <option key={c} value={c}>
-                Header: {c}
+                Header: {c.slice(0, 1).toUpperCase()}
+                {c.slice(1)}
               </option>
             ))}
           </Select>

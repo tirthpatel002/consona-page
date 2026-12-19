@@ -1,8 +1,9 @@
 .page-code-block {
   position: relative;
   box-sizing: border-box;
-  border-radius: 1rem;
-  background: var(--page-muted);
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-0, 0.625rem);
+  background: var(--page-code-bg, var(--page-muted));
   color: var(--page-fg);
   overflow: hidden;
 }
@@ -217,6 +218,20 @@
 .page-code-block__caption-bar {
   padding: 0.35rem 0.85rem 0.5rem;
   border-top: var(--page-border-width) solid color-mix(in oklab, var(--page-border) 65%, transparent);
+  transition:
+    opacity 120ms ease,
+    max-height 120ms ease,
+    padding 120ms ease,
+    border-color 120ms ease;
+}
+
+.page-code-block:not(:hover):not(:focus-within) .page-code-block__caption-bar[data-empty='true'] {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-color: transparent;
+  opacity: 0;
+  overflow: hidden;
 }
 
 .page-code-block__caption-input {
