@@ -12,7 +12,16 @@ import {
 import type { DatabaseEditResult, DatabaseEngine, DatabaseStep } from '../engine'
 import { resolveComputed, type ComputedResult } from '../computed'
 import type { DatabaseStore } from '../store'
-import type { DatabaseSchema, OpenPagesIn, Property, StoredDatabase, StoredRow, View } from '../types'
+import type {
+  DatabaseSchema,
+  FilterNode,
+  OpenPagesIn,
+  PersonValue,
+  Property,
+  StoredDatabase,
+  StoredRow,
+  View,
+} from '../types'
 import type { JsonValue } from '../../editor/core/json'
 
 /** What a map slot receives: the pins to draw and what to do when one is picked. */
@@ -46,6 +55,10 @@ export interface TimelineSlotProps {
 export interface DatabaseHost {
   readonly engine: DatabaseEngine
   readonly store: DatabaseStore
+  /** Active actor identity for created_by / last_edited_by and feed/verification authoring. */
+  readonly currentActor?: PersonValue
+  /** Resolves a stored blobId into a safe display URL (for cover images & file previews). */
+  readonly resolveBlobUrl?: (blobId: string) => string | Promise<string | null>
   /** Shows the page body of a row (the host's editor). Without it the peek shows properties only. */
   readonly renderRowPage?: (databaseId: string, rowId: string) => ReactNode
   /** Called to open a row as a full page. Without it, "full" opens inside the database block. */
@@ -91,7 +104,7 @@ export function setDefaultDatabaseHost(host: DatabaseHost | null): void {
   defaultHost = host
 }
 
-/** Props a nested database (a dashboard widget) is rendered with. */
+/** Props a nested database (a dashboard widget or tabbed linked view) is rendered with. */
 export interface NestedDatabaseProps {
   readonly databaseId: string
   readonly host?: DatabaseHost
@@ -101,6 +114,10 @@ export interface NestedDatabaseProps {
   readonly chrome?: 'full' | 'widget'
   /** The page is being read, not edited, so no editing affordance is drawn. */
   readonly readOnly?: boolean
+  /** Additional filter ANDed onto the view (e.g. from a dashboard filter bar or linked row tab). */
+  readonly externalFilter?: FilterNode | null
+  /** Shared search text propagated from a parent dashboard. */
+  readonly externalSearch?: string
 }
 
 /**
@@ -131,6 +148,9 @@ export interface DatabaseHandle {
   /** Applies a batch. Resolves to the engine result; the state refreshes on success. */
   edit(steps: readonly DatabaseStep[]): Promise<DatabaseEditResult>
   undo(): Promise<DatabaseEditResult>
+  redo(): Promise<DatabaseEditResult>
+  readonly canUndo: boolean
+  readonly canRedo: boolean
   /** The last refused edit, for a small notice. */
   readonly error: string | null
   clearError(): void
@@ -140,8 +160,15 @@ export interface DatabaseHandle {
 export function useDatabase(host: DatabaseHost, databaseId: string): DatabaseHandle {
   const [state, setState] = useState<DatabaseState>({ status: 'loading' })
   const [error, setError] = useState<string | null>(null)
+  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false })
   const alive = useRef(true)
   const seq = useRef(0)
+
+  const syncHistory = useCallback(() => {
+    const canUndo = host.engine.canUndo(databaseId)
+    const canRedo = host.engine.canRedo(databaseId)
+    setHistoryState((prev) => (prev.canUndo === canUndo && prev.canRedo === canRedo ? prev : { canUndo, canRedo }))
+  }, [host.engine, databaseId])
 
   const load = useCallback(async () => {
     const mine = ++seq.current
@@ -157,9 +184,12 @@ export function useDatabase(host: DatabaseHost, databaseId: string): DatabaseHan
     const trashedRows = all
       .filter((row) => row.trashedAt !== undefined && row.trashedAt !== null)
       .sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0))
-    const computed = await resolveComputed(host.store, databaseId, db.schema, rows, Date.now())
-    if (alive.current && mine === seq.current) setState({ status: 'ready', db, rows, trashedRows, computed })
-  }, [host.store, databaseId])
+    const computed = await resolveComputed(host.store, databaseId, db.schema, rows, Date.now(), 0, host.currentActor)
+    if (alive.current && mine === seq.current) {
+      setState({ status: 'ready', db, rows, trashedRows, computed })
+      syncHistory()
+    }
+  }, [host.store, host.currentActor, databaseId, syncHistory])
 
   useEffect(() => {
     alive.current = true
@@ -177,22 +207,37 @@ export function useDatabase(host: DatabaseHost, databaseId: string): DatabaseHan
     async (result: DatabaseEditResult) => {
       if (result.ok) setError(null)
       else setError(result.errors[0]?.message ?? 'That change was not accepted.')
+      syncHistory()
       await load()
       return result
     },
-    [load],
+    [load, syncHistory],
   )
 
   const edit = useCallback(
-    (steps: readonly DatabaseStep[]) => host.engine.edit(databaseId, { steps }).then(finish),
-    [host.engine, databaseId, finish],
+    (steps: readonly DatabaseStep[]) =>
+      host.engine.edit(databaseId, { steps, ...(host.currentActor ? { actor: host.currentActor } : {}) }).then(finish),
+    [host.engine, host.currentActor, databaseId, finish],
   )
   const undo = useCallback(() => host.engine.undo(databaseId).then(finish), [host.engine, databaseId, finish])
+  const redo = useCallback(() => host.engine.redo(databaseId).then(finish), [host.engine, databaseId, finish])
   const clearError = useCallback(() => {
     setError(null)
   }, [])
 
-  return useMemo(() => ({ state, edit, undo, error, clearError }), [state, edit, undo, error, clearError])
+  return useMemo(
+    () => ({
+      state,
+      edit,
+      undo,
+      redo,
+      canUndo: historyState.canUndo,
+      canRedo: historyState.canRedo,
+      error,
+      clearError,
+    }),
+    [state, edit, undo, redo, historyState.canUndo, historyState.canRedo, error, clearError],
+  )
 }
 
 export const DEFAULT_OPEN: OpenPagesIn = 'side'

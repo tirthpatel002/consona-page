@@ -128,11 +128,19 @@ export function nextRow(
   seq: number,
   now: number,
 ): StoredRow {
+  const cover = write.cover === undefined ? current?.cover : write.cover
+  const createdBy = current?.createdBy ?? (write.createdBy === undefined ? undefined : write.createdBy)
+  const lastEditedBy = write.lastEditedBy === undefined ? current?.lastEditedBy : write.lastEditedBy
+  const reactions = write.reactions === undefined ? current?.reactions : write.reactions
   return {
     id: write.id,
     databaseId,
     ...(write.icon === undefined ? (current?.icon === undefined ? {} : { icon: current.icon }) : { icon: write.icon }),
+    ...(cover === undefined ? {} : { cover }),
     values: clone(write.values) as JsonObject as StoredRow['values'],
+    ...(createdBy === undefined ? {} : { createdBy: clone(createdBy) }),
+    ...(lastEditedBy === undefined ? {} : { lastEditedBy: clone(lastEditedBy) }),
+    ...(reactions === undefined || reactions === null ? {} : { reactions: clone(reactions) }),
     revision: (current?.revision ?? 0) + 1,
     seq: current?.seq ?? seq,
     ...(write.rank === null

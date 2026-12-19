@@ -42,6 +42,9 @@ export const minColumnWidth = (property: Property): number => {
     case 'button':
       typeMin = 110
       break
+    case 'verification':
+      typeMin = 130
+      break
     default:
       typeMin = MIN_COLUMN_WIDTH
       break
@@ -142,13 +145,17 @@ export function searchRows(schema: DatabaseSchema, rows: readonly StoredRow[], t
 
 export interface RowColors {
   readonly row: Color | null
+  readonly rowText?: Color | null
   readonly cells: Readonly<Record<string, Color>>
+  readonly cellTexts?: Readonly<Record<string, Color>>
 }
 
 /** Later rules win over earlier ones, so a rule listed last can override. */
 export function colorsFor(schema: DatabaseSchema, view: View, row: StoredRow, now: number): RowColors {
   let rowColor: Color | null = null
+  let rowText: Color | null = null
   const cells: Record<string, Color> = {}
+  const cellTexts: Record<string, Color> = {}
   for (const rule of view.colors) {
     let matches: boolean
     try {
@@ -157,10 +164,20 @@ export function colorsFor(schema: DatabaseSchema, view: View, row: StoredRow, no
       matches = false
     }
     if (!matches) continue
-    if (rule.target === 'row') rowColor = rule.color
-    else cells[rule.target.property] = rule.color
+    if (rule.target === 'row') {
+      rowColor = rule.color
+      if (rule.textColor) rowText = rule.textColor
+    } else {
+      cells[rule.target.property] = rule.color
+      if (rule.textColor) cellTexts[rule.target.property] = rule.textColor
+    }
   }
-  return { row: rowColor, cells }
+  return {
+    row: rowColor,
+    ...(rowText ? { rowText } : {}),
+    cells,
+    ...(Object.keys(cellTexts).length > 0 ? { cellTexts } : {}),
+  }
 }
 
 // ---- quick filters ------------------------------------------------------------------------------------------
@@ -248,6 +265,10 @@ const SYMBOL: Partial<Record<NumberFormat, string>> = {
   pound: '£',
   yen: '¥',
   rupee: '₹',
+  cad: 'CA$',
+  aud: 'A$',
+  chf: 'CHF ',
+  cny: 'CN¥',
 }
 
 /** Text for a number cell with the property's format. */
@@ -273,7 +294,11 @@ export function progressOf(value: number, property: Property): number {
 export function displayText(property: Property, row: StoredRow): string {
   const value = cellValue(property, row)
   if (property.type === 'number' && typeof value === 'number') return formatNumber(value, property)
-  if (property.type === 'date') return formatDateText(value as { start: string; end?: string } | undefined)
+  if (property.type === 'date')
+    return formatDateText(
+      value as { start: string; end?: string } | undefined,
+      property.config.dateFormat ? { format: property.config.dateFormat } : undefined,
+    )
   if (property.type === 'created_time' || property.type === 'last_edited_time') {
     return new Date(String(value)).toISOString().slice(0, 16).replace('T', ' ')
   }

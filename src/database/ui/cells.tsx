@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   CalendarDays,
   File as FileGlyph,
   FileArchive,
@@ -7,6 +8,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileVideo,
+  ShieldAlert,
 } from 'lucide-react'
 import {
   Children,
@@ -19,7 +21,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { isSafeImageUrl, isSafeMediaDataUrl, propertyType } from '../properties'
+import { Popover } from '../../editor/core'
+import type { RollupOriginalCell } from '../computed'
+import type { FStyleSpan } from '../formula/eval'
+import { isHttpUrl, isSafeImageUrl, isSafeMediaDataUrl, propertyType } from '../properties'
 import { cellValue } from '../query'
 import {
   LOCAL_AUTHOR,
@@ -29,6 +34,7 @@ import {
   type Property,
   type SelectOption,
   type StoredRow,
+  type VerificationValue,
 } from '../types'
 import { useDatabaseHost } from './host'
 import { TagPicker } from './tagPicker'
@@ -271,11 +277,115 @@ export function ChipLine({ children, className }: { readonly children: ReactNode
   )
 }
 
-export function CellDisplay({ property, row }: { readonly property: Property; readonly row: StoredRow }) {
-  const value = cellValue(property, row)
+function RichFormulaSpans({ spans }: { readonly spans: readonly FStyleSpan[] }) {
+  return (
+    <span className="page-db__formula-rich">
+      {spans.map((span, idx) => {
+        const classes = ['page-db__fspan']
+        for (const s of span.styles ?? []) {
+          if (s === 'b') classes.push('is-bold')
+          else if (s === 'i') classes.push('is-italic')
+          else if (s === 'u') classes.push('is-underline')
+          else if (s === 's') classes.push('is-strike')
+          else if (s === 'c') classes.push('is-code')
+          else if (s.endsWith('_background')) classes.push(`page-db__fbg--${s.replace('_background', '')}`)
+          else classes.push(`page-db__ftext--${s}`)
+        }
+        const cls = classes.join(' ')
+        if (span.url && isHttpUrl(span.url)) {
+          return (
+            <a
+              key={idx}
+              className={`${cls} page-db__flink`}
+              href={span.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={(e) => {
+                e.stopPropagation()
+              }}
+            >
+              {span.text}
+            </a>
+          )
+        }
+        return (
+          <span key={idx} className={cls}>
+            {span.text}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function VerificationBadge({ value }: { readonly value: VerificationValue | null | undefined }) {
+  if (!value || value.state !== 'verified') {
+    return <span className="page-db__chip page-db__chip--default page-db__verify-chip is-unverified">Unverified</span>
+  }
+  const expired = value.expiresAt ? value.expiresAt.slice(0, 10) < new Date().toISOString().slice(0, 10) : false
+  return (
+    <span
+      className={`page-db__chip page-db__verify-chip ${expired ? 'page-db__chip--red is-expired' : 'page-db__chip--green is-verified'}`}
+      title={[
+        value.owner?.name ? `Verified by ${value.owner.name}` : 'Verified',
+        value.expiresAt ? `${expired ? 'Expired' : 'Expires'} ${value.expiresAt.slice(0, 10)}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    >
+      {expired ? <ShieldAlert size={12} aria-hidden="true" /> : <BadgeCheck size={12} aria-hidden="true" />}
+      <span className="page-db__chip-text">
+        {expired ? 'Expired' : 'Verified'}
+        {value.expiresAt && !expired ? ` · ${value.expiresAt.slice(0, 10)}` : ''}
+      </span>
+    </span>
+  )
+}
+
+export function CellDisplay({
+  property,
+  row,
+  richSpans,
+  rollupOriginal,
+}: {
+  readonly property: Property
+  readonly row: StoredRow
+  readonly richSpans?: readonly FStyleSpan[]
+  readonly rollupOriginal?: RollupOriginalCell
+}) {
+  const host = useDatabaseHost()
+  if (richSpans && richSpans.length > 0) {
+    return <RichFormulaSpans spans={richSpans} />
+  }
+  if (rollupOriginal && rollupOriginal.rows.length > 0) {
+    return (
+      <ChipLine className="page-db__rollup-orig">
+        {rollupOriginal.rows.map((relRow) => {
+          const v = cellValue(rollupOriginal.property, relRow, host?.currentActor)
+          if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) return null
+          return (
+            <span key={relRow.id} className="page-db__rollup-item">
+              <CellDisplay property={rollupOriginal.property} row={relRow} />
+            </span>
+          )
+        })}
+      </ChipLine>
+    )
+  }
+  const value = cellValue(property, row, host?.currentActor)
   switch (property.type) {
-    case 'select':
+    case 'select': {
+      const option = property.config.options.find((o) => o.id === value)
+      return option ? <Chip option={option} /> : null
+    }
     case 'status': {
+      if (property.config.showAs === 'checkbox') {
+        const completeGroup =
+          property.config.groups.find((g) => g.id === 'complete') ??
+          property.config.groups[property.config.groups.length - 1]
+        const checked = typeof value === 'string' && Boolean(completeGroup?.optionIds.includes(value))
+        return <input type="checkbox" checked={checked} readOnly tabIndex={-1} aria-label={property.name} />
+      }
       const option = property.config.options.find((o) => o.id === value)
       return option ? <Chip option={option} /> : null
     }
@@ -293,10 +403,11 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     case 'date': {
       const d = value as DateValue | null | undefined
       if (!d?.start) return null
+      const text = formatDateText(d, property.config.dateFormat ? { format: property.config.dateFormat } : undefined)
       return (
-        <span className="page-db__chip page-db__chip--default page-db__date" title={formatDateText(d)}>
+        <span className="page-db__chip page-db__chip--default page-db__date" title={text}>
           <CalendarDays size={12} aria-hidden="true" />
-          {formatDateText(d)}
+          {text}
         </span>
       )
     }
@@ -314,11 +425,7 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     case 'person':
     case 'created_by':
     case 'last_edited_by': {
-      // The two author properties are filled in by the app, so they always name the local author.
-      const people =
-        property.type === 'person'
-          ? ((value as readonly PersonValue[] | undefined) ?? [])
-          : [{ id: 'local-author', name: LOCAL_AUTHOR }]
+      const people = (value as readonly PersonValue[] | undefined) ?? []
       if (people.length === 0) return null
       return (
         <ChipLine>
@@ -330,17 +437,39 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     }
     case 'checkbox':
       return <input type="checkbox" checked={value === true} readOnly tabIndex={-1} aria-label={property.name} />
+    case 'verification':
+      return <VerificationBadge value={value as VerificationValue | null | undefined} />
     case 'number': {
       if (typeof value !== 'number') return null
-      const { showAs } = property.config
+      const { showAs, color, showNumber } = property.config
       if (showAs === 'number') return <>{formatNumber(value, property)}</>
       const share = progressOf(value, property)
+      const pct = Math.round(share * 100)
+      const r = 7
+      const circ = 2 * Math.PI * r
       return (
-        <span className="page-db__progress" data-as={showAs}>
-          <span className="page-db__progress-track">
-            <span className="page-db__progress-fill" style={{ width: `${String(Math.round(share * 100))}%` }} />
-          </span>
-          <span>{formatNumber(value, property)}</span>
+        <span className="page-db__progress" data-as={showAs} data-color={color ?? 'green'}>
+          {showAs === 'ring' ? (
+            <svg className="page-db__progress-ring" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <circle className="page-db__progress-ring-bg" cx="9" cy="9" r={r} fill="none" strokeWidth="2.5" />
+              <circle
+                className="page-db__progress-ring-fg"
+                cx="9"
+                cy="9"
+                r={r}
+                fill="none"
+                strokeWidth="2.5"
+                strokeDasharray={circ}
+                strokeDashoffset={circ * (1 - share)}
+                transform="rotate(-90 9 9)"
+              />
+            </svg>
+          ) : (
+            <span className="page-db__progress-track">
+              <span className="page-db__progress-fill" style={{ width: `${String(pct)}%` }} />
+            </span>
+          )}
+          {showNumber !== false ? <span>{formatNumber(value, property)}</span> : null}
         </span>
       )
     }
@@ -593,6 +722,29 @@ export function CellEditor({
       )
     case 'select':
     case 'status':
+      if (property.type === 'status' && property.config.showAs === 'checkbox') {
+        const completeGroup =
+          property.config.groups.find((g) => g.id === 'complete') ??
+          property.config.groups[property.config.groups.length - 1]
+        const firstGroup = property.config.groups[0]
+        const checked = typeof value === 'string' && Boolean(completeGroup?.optionIds.includes(value))
+        return (
+          <input
+            type="checkbox"
+            aria-label={label}
+            checked={checked}
+            disabled={disabled}
+            onChange={(e) => {
+              const targetId = e.currentTarget.checked
+                ? (completeGroup?.optionIds[0] ??
+                  property.config.options[property.config.options.length - 1]?.id ??
+                  null)
+                : (firstGroup?.optionIds[0] ?? property.config.options[0]?.id ?? null)
+              onCommit(targetId)
+            }}
+          />
+        )
+      }
       return disabled ? (
         <CellDisplay property={property} row={row} />
       ) : (
@@ -608,6 +760,15 @@ export function CellEditor({
           {...(onCreateOption
             ? { onCreateOption: (opts: readonly SelectOption[], next: string[]) => onCreateOption(opts, next[0]) }
             : {})}
+        />
+      )
+    case 'verification':
+      return (
+        <VerificationEditor
+          property={property}
+          value={(value as VerificationValue | null | undefined) ?? null}
+          disabled={disabled}
+          onCommit={onCommit}
         />
       )
     case 'multi_select':
@@ -1004,12 +1165,120 @@ function FilesEditor({
   )
 }
 
+function VerificationEditor({
+  property,
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly value: VerificationValue | null
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const host = useDatabaseHost()
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const actor: PersonValue = host?.currentActor ?? { id: 'local-author', name: LOCAL_AUTHOR }
+  const verified = value?.state === 'verified'
+  const todayIso = () => new Date().toISOString().slice(0, 10)
+  const addDaysIso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+
+  if (disabled) return <VerificationBadge value={value} />
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="page-db__verify-trigger"
+        aria-label={`Edit ${property.name}`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <VerificationBadge value={value} />
+      </button>
+      {open ? (
+        <Popover
+          anchor={() => triggerRef.current?.getBoundingClientRect() ?? null}
+          onClose={() => setOpen(false)}
+          label={`${property.name} verification`}
+          className="page-db__pop-card page-db__verify-pop"
+        >
+          <p className="page-db__pop-title">{property.name}</p>
+          {verified ? (
+            <div className="page-db__verify-meta">
+              <span>{value?.owner?.name ? `Verified by ${value.owner.name}` : 'Verified'}</span>
+              {value?.verifiedAt ? <span className="page-db__muted">on {value.verifiedAt.slice(0, 10)}</span> : null}
+            </div>
+          ) : (
+            <p className="page-db__muted">Mark this page as verified and optionally set an expiry date.</p>
+          )}
+          <div className="page-db__verify-actions">
+            {verified ? (
+              <button
+                type="button"
+                className="page-db__btn"
+                onClick={() => {
+                  onCommit({ state: 'unverified', owner: null, verifiedAt: null, expiresAt: null })
+                  setOpen(false)
+                }}
+              >
+                Remove verification
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="page-db__btn page-db__btn--primary"
+                  onClick={() => {
+                    onCommit({ state: 'verified', owner: actor, verifiedAt: todayIso(), expiresAt: null })
+                    setOpen(false)
+                  }}
+                >
+                  Verify (no expiry)
+                </button>
+                <button
+                  type="button"
+                  className="page-db__btn"
+                  onClick={() => {
+                    onCommit({ state: 'verified', owner: actor, verifiedAt: todayIso(), expiresAt: addDaysIso(90) })
+                    setOpen(false)
+                  }}
+                >
+                  Verify for 90 days
+                </button>
+              </>
+            )}
+          </div>
+          {verified ? (
+            <label className="page-db__field">
+              <span>Expires on</span>
+              <DateInput
+                aria-label="Verification expiry"
+                value={value?.expiresAt?.slice(0, 10) ?? ''}
+                onChange={(d) => {
+                  onCommit({
+                    state: 'verified',
+                    owner: value?.owner ?? actor,
+                    verifiedAt: value?.verifiedAt ?? todayIso(),
+                    expiresAt: d || null,
+                  })
+                }}
+              />
+            </label>
+          ) : null}
+        </Popover>
+      ) : null}
+    </>
+  )
+}
+
 export interface RelationOption {
   readonly id: string
   readonly title: string
 }
 
-/** Edits a relation cell: the related pages as chips with a remove button, and a picker to add another. */
+/** Edits a relation cell: clickable related pages as chips with remove, plus a searchable picker with inline create. */
 export function RelationCell({
   property,
   ids,
@@ -1017,6 +1286,8 @@ export function RelationCell({
   options,
   disabled,
   onCommit,
+  onOpenRelated,
+  onCreateRelated,
 }: {
   readonly property: Property
   readonly ids: readonly string[]
@@ -1024,46 +1295,148 @@ export function RelationCell({
   readonly options: readonly RelationOption[]
   readonly disabled?: boolean
   readonly onCommit: (ids: readonly string[]) => void
+  readonly onOpenRelated?: (rowId: string) => void
+  readonly onCreateRelated?: (title: string) => Promise<string | null> | string | null | undefined
 }) {
   const limitOne = property.type === 'relation' && property.config.limitOne
-  const free = options.filter((o) => !ids.includes(o.id))
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const addRef = useRef<HTMLButtonElement | null>(null)
+  const q = query.trim().toLowerCase()
+  const filtered = options.filter((o) => (o.title || 'Untitled').toLowerCase().includes(q))
+  const exact = options.some((o) => o.title.trim().toLowerCase() === q)
+  const canCreate = q !== '' && !exact && onCreateRelated !== undefined
+  const showAdd = !disabled && (options.length > 0 || onCreateRelated !== undefined)
+
+  const toggleOption = (id: string) => {
+    if (ids.includes(id)) {
+      onCommit(ids.filter((x) => x !== id))
+    } else if (limitOne) {
+      onCommit([id])
+      setOpen(false)
+      setQuery('')
+    } else {
+      onCommit([...ids, id])
+    }
+  }
+
   return (
     <ChipLine className="page-db__relation">
-      {ids.map((id) => (
-        <span key={id} className="page-db__chip page-db__chip--default">
-          <span className="page-db__chip-text">{titles.get(id) || 'Untitled'}</span>
-          {disabled ? null : (
-            <button
-              type="button"
-              className="page-db__chip-x"
-              aria-label={`Remove ${titles.get(id) || 'Untitled'}`}
-              onClick={() => {
-                onCommit(ids.filter((x) => x !== id))
-              }}
-            >
-              ×
-            </button>
-          )}
-        </span>
-      ))}
-      {disabled || free.length === 0 ? null : (
-        <Select
-          aria-label={`Add to ${property.name}`}
+      {ids.map((id) => {
+        const label = titles.get(id) || 'Untitled'
+        return (
+          <span key={id} className="page-db__chip page-db__chip--default">
+            {onOpenRelated ? (
+              <button
+                type="button"
+                className="page-db__chip-link"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenRelated(id)
+                }}
+              >
+                <span className="page-db__chip-text">{label}</span>
+              </button>
+            ) : (
+              <span className="page-db__chip-text">{label}</span>
+            )}
+            {disabled ? null : (
+              <button
+                type="button"
+                className="page-db__chip-x"
+                aria-label={`Remove ${label}`}
+                onClick={() => {
+                  onCommit(ids.filter((x) => x !== id))
+                }}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        )
+      })}
+      {showAdd ? (
+        <button
+          ref={addRef}
+          type="button"
           className="page-db__sel--chip"
-          value=""
-          onChange={(e) => {
-            const id = e.currentTarget.value
-            if (id) onCommit(limitOne ? [id] : [...ids, id])
-          }}
+          aria-label={`Add to ${property.name}`}
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
         >
-          <option value="">{ids.length && limitOne ? 'Change…' : '+'}</option>
-          {free.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.title || 'Untitled'}
-            </option>
-          ))}
-        </Select>
-      )}
+          +
+        </button>
+      ) : null}
+      {open ? (
+        <Popover
+          anchor={() => addRef.current?.getBoundingClientRect() ?? null}
+          onClose={() => {
+            setOpen(false)
+            setQuery('')
+          }}
+          label={`Pick ${property.name}`}
+          className="page-db__pop-card page-db__tagpop"
+        >
+          <input
+            className="page-db__tagpop-search"
+            aria-label={`Search ${property.name}`}
+            placeholder={onCreateRelated ? 'Search or create page…' : 'Search pages…'}
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              e.preventDefault()
+              if (filtered[0] && !canCreate) toggleOption(filtered[0].id)
+              else if (canCreate && onCreateRelated) {
+                const titleToCreate = query.trim()
+                setQuery('')
+                setOpen(false)
+                void Promise.resolve(onCreateRelated(titleToCreate)).then((newId) => {
+                  if (newId) onCommit(limitOne ? [newId] : [...ids, newId])
+                })
+              }
+            }}
+          />
+          <div role="listbox" aria-label={`${property.name} pages`} className="page-db__tagpop-list">
+            {filtered.map((o) => {
+              const active = ids.includes(o.id)
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  className="page-db__tagpop-item"
+                  onClick={() => toggleOption(o.id)}
+                >
+                  <span>{o.title || 'Untitled'}</span>
+                  {active ? <span aria-hidden="true">✓</span> : null}
+                </button>
+              )
+            })}
+            {filtered.length === 0 && !canCreate ? (
+              <div className="page-db__muted page-db__tagpop-none">No matching pages</div>
+            ) : null}
+            {canCreate && onCreateRelated ? (
+              <button
+                type="button"
+                className="page-db__tagpop-item page-db__tagpop-create"
+                onClick={() => {
+                  const titleToCreate = query.trim()
+                  setQuery('')
+                  setOpen(false)
+                  void Promise.resolve(onCreateRelated(titleToCreate)).then((newId) => {
+                    if (newId) onCommit(limitOne ? [newId] : [...ids, newId])
+                  })
+                }}
+              >
+                + Create &ldquo;{query.trim()}&rdquo;
+              </button>
+            ) : null}
+          </div>
+        </Popover>
+      ) : null}
     </ChipLine>
   )
 }

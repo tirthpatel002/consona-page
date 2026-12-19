@@ -41,7 +41,7 @@ describe('database UX', () => {
     act(() => q(el, '[aria-label="Add a view"]')?.click())
     const card = q(el, '[aria-label="New view"]')
     expect(card?.textContent).toContain('Cards in columns')
-    expect(card?.querySelectorAll('[role="menuitem"]').length).toBe(10)
+    expect(card?.querySelectorAll('[role="menuitem"]').length).toBe(11)
     act(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })

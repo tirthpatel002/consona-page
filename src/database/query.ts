@@ -15,6 +15,7 @@ import {
   type PropertyValue,
   type SortRule,
   type StoredRow,
+  type VerificationValue,
   type View,
 } from './types'
 
@@ -44,13 +45,19 @@ export function dayAnchor(now: number, timeZone?: string): number {
 // ---- cells ------------------------------------------------------------------------------------------------
 
 /** The value a row shows for a property. Created/last edited time and author come from the row itself. */
-export function cellValue(property: Property, row: StoredRow): PropertyValue | undefined {
+export function cellValue(property: Property, row: StoredRow, fallbackActor?: PersonValue): PropertyValue | undefined {
   if (property.type === 'created_time')
     return (Number.isFinite(row.createdAt) ? new Date(row.createdAt).toISOString() : '') as unknown as PropertyValue
   if (property.type === 'last_edited_time')
     return (Number.isFinite(row.updatedAt) ? new Date(row.updatedAt).toISOString() : '') as unknown as PropertyValue
-  if (property.type === 'created_by' || property.type === 'last_edited_by')
-    return [{ id: 'local-author', name: LOCAL_AUTHOR }] as unknown as PropertyValue
+  if (property.type === 'created_by') {
+    const actor = row.createdBy ?? fallbackActor ?? { id: 'local-author', name: LOCAL_AUTHOR }
+    return [actor] as unknown as PropertyValue
+  }
+  if (property.type === 'last_edited_by') {
+    const actor = row.lastEditedBy ?? row.createdBy ?? fallbackActor ?? { id: 'local-author', name: LOCAL_AUTHOR }
+    return [actor] as unknown as PropertyValue
+  }
   return row.values[property.id]
 }
 
@@ -193,6 +200,8 @@ export function filterOps(type: PropertyType): readonly string[] {
     // A button holds no value; it can only be empty.
     case 'button':
       return EMPTY_OPS
+    case 'verification':
+      return SELECT_OPS
   }
 }
 
@@ -237,7 +246,9 @@ export function validateFilter(schema: DatabaseSchema, node: FilterNode, depth =
             : property.type === 'multi_select'
               ? typeof v === 'string' &&
                 (property.config as PropertyConfigs['multi_select']).options.some((o) => o.id === v)
-              : typeof v === 'string'
+              : property.type === 'verification'
+                ? v === 'verified' || v === 'unverified'
+                : typeof v === 'string'
   if (!ok) throw new QueryError('invalid_value', `That value does not fit ${property.name}.`)
 }
 
@@ -360,6 +371,10 @@ function matchCondition(property: Property, c: FilterCondition, row: StoredRow, 
     case 'created_time':
     case 'last_edited_time':
       return matchDate(dateRange(value, property), c, ctx)
+    case 'verification': {
+      const state = (value as VerificationValue | null | undefined)?.state ?? 'unverified'
+      return c.op === 'equals' ? state === v : state !== v
+    }
     default:
       return false
   }
@@ -498,6 +513,10 @@ function sortKey(property: Property, row: StoredRow): number | string | null {
         .toLowerCase()
       return names === '' ? null : names
     }
+    case 'verification': {
+      const v = value as VerificationValue | null | undefined
+      return v?.state === 'verified' ? 1 : 0
+    }
     default:
       return String(value).toLowerCase() === '' ? null : String(value).toLowerCase()
   }
@@ -545,24 +564,59 @@ export interface RowGroup {
   readonly rows: StoredRow[]
 }
 
-function groupKeys(property: Property, rule: GroupRule, row: StoredRow): string[] {
+const RELATIVE_BUCKETS = [
+  ['overdue', 'Overdue'],
+  ['today', 'Today'],
+  ['tomorrow', 'Tomorrow'],
+  ['next_7_days', 'Next 7 days'],
+  ['later', 'Later'],
+] as const
+const RELATIVE_BUCKET_LABEL: Readonly<Record<string, string>> = Object.fromEntries(RELATIVE_BUCKETS)
+
+function groupKeys(property: Property, rule: GroupRule, row: StoredRow, ctx?: QueryContext): string[] {
   const value = cellValue(property, row)
   switch (property.type) {
     case 'select':
       return [typeof value === 'string' ? value : '']
-    case 'status':
-      return [typeof value === 'string' ? value : '']
+    case 'status': {
+      if (typeof value !== 'string') return ['']
+      if (rule.statusBy === 'group') {
+        const group = property.config.groups.find((g) => g.optionIds.includes(value))
+        return [group?.id ?? '']
+      }
+      return [value]
+    }
     case 'multi_select': {
       const list = (value as readonly string[] | undefined) ?? []
       return list.length ? [...list] : ['']
     }
+    case 'person':
+    case 'created_by':
+    case 'last_edited_by': {
+      const list = peopleList(value)
+      return list.length ? list.map((p) => p.id) : ['']
+    }
     case 'checkbox':
       return [value === true ? 'checked' : 'unchecked']
+    case 'verification': {
+      const v = value as VerificationValue | null | undefined
+      return [v?.state === 'verified' ? 'verified' : 'unverified']
+    }
     case 'date':
     case 'created_time':
     case 'last_edited_time': {
       const range = dateRange(value, property)
       if (!range) return ['']
+      if (rule.by === 'relative') {
+        const anchor = dayAnchor(ctx?.now ?? Date.now(), ctx?.timeZone)
+        const startDay = dayStart(range.start)
+        const diffDays = Math.round((startDay - anchor) / DAY)
+        if (diffDays < 0) return ['overdue']
+        if (diffDays === 0) return ['today']
+        if (diffDays === 1) return ['tomorrow']
+        if (diffDays <= 7) return ['next_7_days']
+        return ['later']
+      }
       const d = new Date(range.start)
       const y = d.getUTCFullYear()
       const m = String(d.getUTCMonth() + 1).padStart(2, '0')
@@ -584,47 +638,109 @@ function groupKeys(property: Property, rule: GroupRule, row: StoredRow): string[
   }
 }
 
-function groupLabel(property: Property, key: string): string {
-  if (key === '') return `No ${property.name}`
+function groupLabel(
+  property: Property,
+  rule: GroupRule,
+  key: string,
+  personNames?: ReadonlyMap<string, string>,
+): string {
+  if (key === '') {
+    if (
+      (property.type === 'date' || property.type === 'created_time' || property.type === 'last_edited_time') &&
+      rule.by === 'relative'
+    )
+      return 'No date'
+    return `No ${property.name}`
+  }
+  if (property.type === 'status' && rule.statusBy === 'group') {
+    return property.config.groups.find((g) => g.id === key)?.name ?? key
+  }
   if (property.type === 'select' || property.type === 'multi_select' || property.type === 'status')
     return (property.config as PropertyConfigs['select']).options.find((o) => o.id === key)?.name ?? key
   if (property.type === 'checkbox') return key === 'checked' ? 'Checked' : 'Unchecked'
+  if (property.type === 'verification') return key === 'verified' ? 'Verified' : 'Unverified'
+  if (property.type === 'person' || property.type === 'created_by' || property.type === 'last_edited_by')
+    return personNames?.get(key) ?? key
+  if (
+    (property.type === 'date' || property.type === 'created_time' || property.type === 'last_edited_time') &&
+    rule.by === 'relative'
+  )
+    return RELATIVE_BUCKET_LABEL[key] ?? key
   return key
 }
 
 /** Splits rows into groups. Select-like groups follow option order (or the rule's manual order); others sort by key. */
-export function groupRows(schema: DatabaseSchema, rows: readonly StoredRow[], rule: GroupRule): RowGroup[] {
+export function groupRows(
+  schema: DatabaseSchema,
+  rows: readonly StoredRow[],
+  rule: GroupRule,
+  ctx?: QueryContext,
+): RowGroup[] {
   const property = schema.properties.find((p) => p.id === rule.property)
   if (!property) return [{ key: '', label: 'All', rows: [...rows] }]
   const map = new Map<string, StoredRow[]>()
-  if (property.type === 'select' || property.type === 'status' || property.type === 'multi_select')
+  const personNames = new Map<string, string>()
+  if (property.type === 'status' && rule.statusBy === 'group') {
+    for (const g of property.config.groups) map.set(g.id, [])
+    map.set('', [])
+  } else if (property.type === 'select' || property.type === 'status' || property.type === 'multi_select') {
     for (const option of (property.config as PropertyConfigs['select']).options) map.set(option.id, [])
-  map.set('', [])
-  if (property.type === 'checkbox') {
-    map.clear()
+    map.set('', [])
+  } else if (property.type === 'person') {
+    for (const person of property.config.people) {
+      map.set(person.id, [])
+      personNames.set(person.id, person.name)
+    }
+    map.set('', [])
+  } else if (property.type === 'checkbox') {
     map.set('unchecked', [])
     map.set('checked', [])
+  } else if (property.type === 'verification') {
+    map.set('verified', [])
+    map.set('unverified', [])
+  } else if (
+    (property.type === 'date' || property.type === 'created_time' || property.type === 'last_edited_time') &&
+    rule.by === 'relative'
+  ) {
+    for (const [k] of RELATIVE_BUCKETS) map.set(k, [])
+    map.set('', [])
+  } else {
+    map.set('', [])
   }
-  for (const row of rows)
-    for (const key of groupKeys(property, rule, row)) (map.get(key) ?? map.set(key, []).get(key))?.push(row)
+  for (const row of rows) {
+    if (property.type === 'person' || property.type === 'created_by' || property.type === 'last_edited_by') {
+      for (const person of peopleList(cellValue(property, row))) personNames.set(person.id, person.name)
+    }
+    for (const key of groupKeys(property, rule, row, ctx)) (map.get(key) ?? map.set(key, []).get(key))?.push(row)
+  }
   let keys = [...map.keys()]
+  const isRelativeDate =
+    (property.type === 'date' || property.type === 'created_time' || property.type === 'last_edited_time') &&
+    rule.by === 'relative'
   const natural =
     property.type === 'select' ||
     property.type === 'status' ||
     property.type === 'multi_select' ||
-    property.type === 'checkbox'
-  if (!natural)
+    property.type === 'checkbox' ||
+    property.type === 'verification' ||
+    isRelativeDate
+  if (isRelativeDate) {
+    // Keep Overdue -> Today -> Tomorrow -> Next 7 days -> Later -> No date order.
+    keys = [...keys.filter((k) => k !== ''), ...keys.filter((k) => k === '')]
+  } else if (!natural) {
     keys = keys
       .filter((k) => k !== '')
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .sort((a, b) => (personNames.get(a) ?? a).localeCompare(personNames.get(b) ?? b, 'en', { numeric: true }))
       .concat(map.has('') ? [''] : [])
-  else keys = [...keys.filter((k) => k === ''), ...keys.filter((k) => k !== '')]
+  } else {
+    keys = [...keys.filter((k) => k === ''), ...keys.filter((k) => k !== '')]
+  }
   const manual = rule.order.filter((k) => keys.includes(k))
   keys = [...manual, ...keys.filter((k) => !manual.includes(k))]
   return keys
     .filter((k) => !rule.hidden.includes(k))
     .filter((k) => !(rule.hideEmpty && (map.get(k)?.length ?? 0) === 0))
-    .map((key) => ({ key, label: groupLabel(property, key), rows: map.get(key) ?? [] }))
+    .map((key) => ({ key, label: groupLabel(property, rule, key, personNames), rows: map.get(key) ?? [] }))
 }
 
 // ---- calculations -----------------------------------------------------------------------------------------
@@ -761,9 +877,9 @@ export function queryView(
   )
   const sorted = sortRows(schema, filtered, view.sorts)
   const groups = view.group
-    ? groupRows(schema, sorted, view.group).map((g) => ({
+    ? groupRows(schema, sorted, view.group, ctx).map((g) => ({
         ...g,
-        ...(view.subGroup ? { sub: groupRows(schema, g.rows, view.subGroup) } : {}),
+        ...(view.subGroup ? { sub: groupRows(schema, g.rows, view.subGroup, ctx) } : {}),
       }))
     : null
   const calculations: Record<string, CalcResult> = {}

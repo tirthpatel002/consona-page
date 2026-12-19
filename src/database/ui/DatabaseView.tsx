@@ -12,22 +12,38 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Redo2,
   Search,
   SlidersHorizontal,
   Trash2,
+  Undo2,
+  Zap,
 } from 'lucide-react'
 import { VIEW_META } from './viewMeta'
 import { formatDateText } from './dateFormat'
 import type { DatabaseStep } from '../engine'
 import { isHttpUrl } from '../properties'
 import { QueryError, queryView } from '../query'
-import type { DatabaseSchema, FilterNode, Property, SortRule, StoredRow, View, ViewLayout } from '../types'
+import type {
+  DatabaseSchema,
+  FilterNode,
+  PersonValue,
+  Property,
+  SelectOption,
+  SortRule,
+  StoredRow,
+  View,
+  ViewLayout,
+} from '../types'
 import { useDatabase, useDatabaseHost, nestedDatabaseView, DatabaseHostProvider, type DatabaseHost } from './host'
 import { RowPeek } from './peek'
 import { CellEditor } from './cells'
+import { AutomationsPanel } from './automations'
+import { FeedView } from './feed'
 import {
   FilterEditor,
   GroupPanel,
+  newCondition,
   type LinkTargets,
   PropertiesPanel,
   SettingsPanel,
@@ -36,7 +52,7 @@ import {
   type PanelProps,
 } from './panels'
 import { columnsFor, countConditions, OP_LABELS, searchRows } from './model'
-import { nestRows } from './nestModel'
+import { nestRows, progressOfChildren } from './nestModel'
 import { ChartView } from './chart'
 import { MapView } from './map'
 import { FormView } from './form'
@@ -49,9 +65,9 @@ import './database.css'
 import { Select } from './select'
 import { Popover } from '../../editor/core'
 
-type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings' | 'templates'
+type PanelName = 'filter' | 'sort' | 'group' | 'props' | 'settings' | 'templates' | 'automations'
 
-/** Layouts this version can draw. The others exist in the data model and arrive in later phases. */
+/** Layouts this version can draw. */
 export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
   'table',
   'list',
@@ -63,6 +79,7 @@ export const DRAWN_LAYOUTS: readonly ViewLayout[] = [
   'map',
   'form',
   'dashboard',
+  'feed',
 ]
 const SEARCH_FROM = 3
 const newViewId = (): string => `v${Math.random().toString(36).slice(2, 10)}`
@@ -133,6 +150,8 @@ export function DatabaseView({
   onViewChange,
   chrome = 'full',
   readOnly = false,
+  externalFilter = null,
+  externalSearch = '',
 }: {
   readonly databaseId: string
   readonly host?: DatabaseHost
@@ -143,6 +162,10 @@ export function DatabaseView({
   readonly chrome?: 'full' | 'widget'
   /** The page is being read, not edited: no editing affordance is drawn. */
   readonly readOnly?: boolean
+  /** Optional external filter ANDed onto the view (from a dashboard filter bar or tabbed row layout). */
+  readonly externalFilter?: FilterNode | null
+  /** Optional shared search text propagated from a parent dashboard. */
+  readonly externalSearch?: string
 }) {
   const fromContext = useDatabaseHost()
   const host = given ?? fromContext
@@ -155,8 +178,16 @@ export function DatabaseView({
       onViewChange={onViewChange}
       chrome={chrome}
       readOnly={readOnly}
+      externalFilter={externalFilter}
+      externalSearch={externalSearch}
     />
   )
+}
+
+interface ConfirmPrompt {
+  readonly message: string
+  readonly confirmLabel: string
+  readonly resolve: (ok: boolean) => void
 }
 
 function Loaded({
@@ -166,6 +197,8 @@ function Loaded({
   onViewChange,
   chrome = 'full',
   readOnly = false,
+  externalFilter = null,
+  externalSearch = '',
 }: {
   readonly host: DatabaseHost
   readonly databaseId: string
@@ -173,11 +206,14 @@ function Loaded({
   readonly onViewChange?: (viewId: string | null) => void
   readonly chrome?: 'full' | 'widget'
   readonly readOnly?: boolean
+  readonly externalFilter?: FilterNode | null
+  readonly externalSearch?: string
 }) {
   const handle = useDatabase(host, databaseId)
   const { state } = handle
   const [viewId, setViewId] = useState<string | null>(initialViewId ?? null)
   const [panel, setPanel] = useState<PanelName | null>(null)
+  const [focusedPropertyId, setFocusedPropertyId] = useState<string | null>(null)
   /** The database's own trash, open from its toolbar. Declared here so no early return can skip the hook. */
   const [trashOpen, setTrashOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -186,7 +222,8 @@ function Loaded({
   const [addViewOpen, setAddViewOpen] = useState(false)
   const [viewMenu, setViewMenu] = useState(false)
   const [search, setSearch] = useState('')
-  const searching = search.trim() !== ''
+  const combinedSearch = [search, externalSearch].filter(Boolean).join(' ').trim()
+  const searching = combinedSearch !== ''
   const [draftFilter, setDraftFilter] = useState<FilterNode | null>(null)
   const [filterDirty, setFilterDirty] = useState(false)
   const [draftSorts, setDraftSorts] = useState<SortRule[] | null>(null)
@@ -194,10 +231,18 @@ function Loaded({
   const [peek, setPeek] = useState<{ rowId: string; mode: 'side' | 'center' | 'full' } | null>(null)
   const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [confirmPrompt, setConfirmPrompt] = useState<ConfirmPrompt | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  const askConfirm = (message: string, confirmLabel = 'Confirm'): Promise<boolean> => {
+    return new Promise<boolean>((resolve) => {
+      setConfirmPrompt({ message, confirmLabel, resolve })
+    })
+  }
 
   const [links, setLinks] = useState<LinkTargets | undefined>(undefined)
   useEffect(() => {
-    if (panel !== 'props') return
+    if (panel !== 'props' && panel !== 'automations' && !peek) return
     let live = true
     void (async () => {
       const list = await host.store.listDatabases()
@@ -216,7 +261,40 @@ function Loaded({
     return () => {
       live = false
     }
-  }, [panel, host.store])
+  }, [panel, peek, host.store])
+
+  // Scoped Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z undo/redo when focus is inside this DatabaseView (never hijacking prose or text inputs).
+  useEffect(() => {
+    if (readOnly) return
+    const el = rootRef.current
+    if (!el) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      if (event.key.toLowerCase() !== 'z') return
+      const target = event.target as HTMLElement | null
+      if (!target || !el.contains(target)) return
+      if (
+        target.closest('.ProseMirror, [contenteditable="true"]') ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA'
+      ) {
+        return
+      }
+      if (event.shiftKey) {
+        if (handle.canRedo) {
+          event.preventDefault()
+          void handle.redo()
+        }
+      } else if (handle.canUndo) {
+        event.preventDefault()
+        void handle.undo()
+      }
+    }
+    el.addEventListener('keydown', onKeyDown)
+    return () => {
+      el.removeEventListener('keydown', onKeyDown)
+    }
+  }, [readOnly, handle])
 
   const selectView = (id: string | null) => {
     setViewId(id)
@@ -346,11 +424,22 @@ function Loaded({
   }
   let result: ReturnType<typeof queryView>
   let queryProblem: string | null = null
+  const searchedRows = searchRows(derived, rows, combinedSearch)
   try {
-    result = queryView(derived, searchRows(derived, rows, search), effective, { now, timeZone })
+    result = queryView(derived, searchedRows, effective, { now, timeZone }, externalFilter)
   } catch (error) {
-    queryProblem = error instanceof QueryError ? error.message : 'This view could not be shown.'
-    result = queryView(derived, [], { ...effective, filter: null, group: null, subGroup: null }, { now, timeZone })
+    if (externalFilter) {
+      // External filter from a dashboard may name a property not present in this database; fall back cleanly.
+      try {
+        result = queryView(derived, searchedRows, effective, { now, timeZone })
+      } catch (inner) {
+        queryProblem = inner instanceof QueryError ? inner.message : 'This view could not be shown.'
+        result = queryView(derived, [], { ...effective, filter: null, group: null, subGroup: null }, { now, timeZone })
+      }
+    } else {
+      queryProblem = error instanceof QueryError ? error.message : 'This view could not be shown.'
+      result = queryView(derived, [], { ...effective, filter: null, group: null, subGroup: null }, { now, timeZone })
+    }
   }
   const columns = columnsFor(derived, view).map((c) => {
     const source = schema.properties.find((p) => p.id === c.property.id)
@@ -358,20 +447,41 @@ function Loaded({
   })
   const subProp = typeof view.options['subItems'] === 'string' ? view.options['subItems'] : ''
   const subRel = schema.properties.find((p) => p.id === subProp && p.type === 'relation')
+  const parentOf = (r: StoredRow) =>
+    (storedById.get(r.id)?.values[subRel?.id ?? ''] as readonly string[] | undefined)?.[0]
   const nesting =
-    subRel && !result.groups && view.layout === 'table'
-      ? nestRows(
-          result.rows,
-          (r) => (storedById.get(r.id)?.values[subRel.id] as readonly string[] | undefined)?.[0],
-          openRows,
-        )
+    subRel && !result.groups && (view.layout === 'table' || view.layout === 'list')
+      ? nestRows(result.rows, parentOf, openRows)
       : null
+  const childCounts = new Map<string, number>()
+  if (nesting && subRel) {
+    for (const r of result.rows) {
+      const p = parentOf(r)
+      if (p) childCounts.set(p, (childCounts.get(p) ?? 0) + 1)
+    }
+  }
+  const statusForProgress = schema.properties.find((p) => p.type === 'status')
+  const checkForProgress = schema.properties.find((p) => p.type === 'checkbox')
+  const childProgress =
+    nesting && subRel && (statusForProgress || checkForProgress)
+      ? progressOfChildren(result.rows, parentOf, (r) => {
+          if (statusForProgress && statusForProgress.type === 'status') {
+            const complete =
+              statusForProgress.config.groups.find((g) => g.id === 'complete') ??
+              statusForProgress.config.groups[statusForProgress.config.groups.length - 1]
+            const v = r.values[statusForProgress.id]
+            return typeof v === 'string' && Boolean(complete?.optionIds.includes(v))
+          }
+          return checkForProgress ? r.values[checkForProgress.id] === true : false
+        })
+      : undefined
   const shownRows = nesting ? nesting.rows : result.rows
   const filterTree = filterDirty ? draftFilter : view.filter
   const filterCount = countConditions(filterTree)
   /** The sorts actually applied: a personal set replaces the saved one until it is saved or reset. */
   const sortsShown = draftSorts ?? view.sorts
   const peekRow = peek ? rows.find((r) => r.id === peek.rowId) : undefined
+  const peekIndex = peek ? shownRows.findIndex((r) => r.id === peek.rowId) : -1
 
   // The message belongs where the first row would be, inside the table's body, so the reader sees one table
   // with a reason in it: header, message, New page row, count. Floating it under the table read as a note
@@ -396,14 +506,62 @@ function Loaded({
       </div>
     ) : undefined
 
+  const runButtonForRow = (rowId: string, property: Property) => {
+    if (readOnly) return
+    void host.engine.runButton(databaseId, rowId, property.id, {
+      confirm: (message) => askConfirm(message, 'Run'),
+      openPage: (pageId) => {
+        if (storedRows.some((r) => r.id === pageId)) setPeek({ rowId: pageId, mode: 'side' })
+        else host.openRowPage?.(databaseId, pageId)
+      },
+      openUrl: (url) => {
+        if (isHttpUrl(url)) window.open(url, '_blank', 'noopener,noreferrer')
+      },
+      ...(host.runExternalAction ? { external: host.runExternalAction } : {}),
+    })
+  }
+
+  const createRelatedRow = async (relationProp: Property, title: string): Promise<string | null> => {
+    if (readOnly || relationProp.type !== 'relation') return null
+    const targetDb = await host.store.getDatabase(relationProp.config.targetDatabaseId)
+    const targetTitle = targetDb?.schema.properties.find((p) => p.type === 'title')?.id ?? 'title'
+    const res = await host.engine.edit(relationProp.config.targetDatabaseId, {
+      steps: [{ op: 'addRow', values: { [targetTitle]: title } }],
+      ...(host.currentActor ? { actor: host.currentActor } : {}),
+    })
+    return res.ok ? (res.rowsAdded[0] ?? null) : null
+  }
+
   const bodyProps: ViewBodyProps = {
     empty: emptyNode,
     schema: derived,
     timeZone,
     onEdit: edit,
     onMoreProperties: () => {
+      setFocusedPropertyId(null)
       setPanel('props')
     },
+    onEditProperty: (propertyId: string) => {
+      setFocusedPropertyId(propertyId)
+      setPanel('props')
+    },
+    onFilterBy: (property: Property) => {
+      const cond = newCondition(property)
+      const current = filterTree
+      const next: FilterNode = !current
+        ? { and: [cond] }
+        : 'and' in current
+          ? { and: [...current.and, cond] }
+          : { and: [current, cond] }
+      setDraftFilter(next)
+      setFilterDirty(true)
+      setPanel('filter')
+    },
+    onQuickFilter: (propertyId: string, value: string) => {
+      setDraftFilter({ property: propertyId, op: 'equals', value })
+      setFilterDirty(true)
+    },
+    onCreateRelated: createRelatedRow,
     stored: storedById,
     nest:
       nesting && subRel
@@ -411,6 +569,8 @@ function Loaded({
             depth: nesting.depth,
             parents: nesting.parents,
             expanded: openRows,
+            childCounts,
+            progress: childProgress,
             toggle: (id: string) => {
               const next = new Set(openRows)
               if (next.has(id)) next.delete(id)
@@ -421,11 +581,18 @@ function Loaded({
               setOpenRows(new Set([...openRows, id]))
               edit([{ op: 'addRow', values: { [subRel.id]: [id] } }])
             },
+            reparent: (childId: string, parentId: string | null) => {
+              if (childId === parentId) return
+              if (parentId) setOpenRows(new Set([...openRows, parentId]))
+              edit([{ op: 'updateRow', id: childId, values: { [subRel.id]: parentId ? [parentId] : [] } }])
+            },
           }
         : undefined,
     titles: computed.titles,
     candidates: computed.candidates,
     errors: computed.errors,
+    rich: computed.rich,
+    rollupOriginals: computed.rollupOriginals,
     view,
     rows: shownRows,
     groups: result.groups,
@@ -459,13 +626,11 @@ function Loaded({
     },
     onDelete: (id) => {
       if (readOnly) return
-      // The row keeps its values and its page body; the trash can restore it. The word "trash" is the promise.
-      if (
-        typeof window !== 'undefined' &&
-        !window.confirm('Move this row to the trash? You can restore it from the database Trash.')
+      void askConfirm('Move this row to the trash? You can restore it from the database Trash.', 'Move to trash').then(
+        (ok) => {
+          if (ok) edit([{ op: 'deleteRow', id }])
+        },
       )
-        return
-      edit([{ op: 'deleteRow', id }])
     },
     onCell: (rowId, property, value) => {
       if (readOnly) return
@@ -486,20 +651,7 @@ function Loaded({
       const res = await handle.edit([{ op: 'addRow', values }])
       return res.ok
     },
-    onRunButton: (rowId, property) => {
-      if (readOnly) return
-      void host.engine.runButton(databaseId, rowId, property.id, {
-        confirm: (message) => window.confirm(message),
-        openPage: (pageId) => {
-          if (storedRows.some((r) => r.id === pageId)) setPeek({ rowId: pageId, mode: 'side' })
-          else host.openRowPage?.(databaseId, pageId)
-        },
-        openUrl: (url) => {
-          if (isHttpUrl(url)) window.open(url, '_blank', 'noopener,noreferrer')
-        },
-        ...(host.runExternalAction ? { external: host.runExternalAction } : {}),
-      })
-    },
+    onRunButton: runButtonForRow,
     onViewOptions: (options) => {
       edit([{ op: 'updateView', id: view.id, changes: { options } }])
     },
@@ -534,7 +686,9 @@ function Loaded({
                     ? FormView
                     : view.layout === 'dashboard'
                       ? DashboardView
-                      : TableView
+                      : view.layout === 'feed'
+                        ? FeedView
+                        : TableView
 
   const panelBody = (name: PanelName) => (
     <>
@@ -606,10 +760,31 @@ function Loaded({
           ) : null}
         </>
       ) : null}
-      {name === 'group' ? <GroupPanel {...queryProps} /> : null}
-      {name === 'props' ? <PropertiesPanel {...panelProps} links={links} /> : null}
-      {name === 'settings' ? <SettingsPanel {...panelProps} selfRelations={selfRelations} exportRows={rows} /> : null}
+      {name === 'group' ? <GroupPanel {...queryProps} rows={rows} /> : null}
+      {name === 'props' ? (
+        <PropertiesPanel {...panelProps} links={links} focusedPropertyId={focusedPropertyId} sampleRow={rows[0]} />
+      ) : null}
+      {name === 'settings' ? (
+        <SettingsPanel {...panelProps} databaseId={databaseId} selfRelations={selfRelations} exportRows={rows} />
+      ) : null}
       {name === 'templates' ? <TemplatesPanel {...panelProps} onEditValues={(id) => setEditingTemplate(id)} /> : null}
+      {name === 'automations' ? (
+        <AutomationsPanel
+          schema={schema}
+          locked={locked}
+          edit={edit}
+          databases={links?.databases ?? []}
+          onRunAutomation={(automationId) => {
+            void host.engine.runAutomation(databaseId, automationId, {
+              confirm: (message) => askConfirm(message, 'Run'),
+              openUrl: (url) => {
+                if (isHttpUrl(url)) window.open(url, '_blank', 'noopener,noreferrer')
+              },
+              ...(host.runExternalAction ? { external: host.runExternalAction } : {}),
+            })
+          }}
+        />
+      ) : null}
     </>
   )
   const tab = (label: string, name: PanelName, icon: ReactNode, badge?: number, iconOnly = false) => (
@@ -640,20 +815,55 @@ function Loaded({
   )
 
   return (
-    <div className="page-db" data-database={databaseId} data-layout={view.layout} data-chrome={chrome}>
-      <div className="page-db__head">
-        <input
-          className="page-db__title"
-          aria-label="Database title"
-          placeholder="Name this database"
-          defaultValue={schema.title}
-          key={`t:${String(db.revision)}`}
-          disabled={locked}
-          onBlur={(e) => {
-            if (e.currentTarget.value !== schema.title) edit([{ op: 'setTitle', title: e.currentTarget.value }])
-          }}
-        />
-      </div>
+    <div ref={rootRef} className="page-db" data-database={databaseId} data-layout={view.layout} data-chrome={chrome}>
+      {schema.showTitle === false ? null : (
+        <div className="page-db__head">
+          <div className="page-db__head-row">
+            {schema.icon || !locked ? (
+              <input
+                className="page-db__db-icon"
+                aria-label="Database icon"
+                placeholder="+"
+                maxLength={4}
+                defaultValue={schema.icon ?? ''}
+                key={`i:${String(db.revision)}`}
+                disabled={locked}
+                title="Database icon"
+                onBlur={(e) => {
+                  const icon = e.currentTarget.value.trim() || null
+                  if (icon !== (schema.icon ?? null)) edit([{ op: 'updateDatabase', changes: { icon } }])
+                }}
+              />
+            ) : null}
+            <input
+              className="page-db__title"
+              aria-label="Database title"
+              placeholder="Name this database"
+              defaultValue={schema.title}
+              key={`t:${String(db.revision)}`}
+              disabled={locked}
+              onBlur={(e) => {
+                if (e.currentTarget.value !== schema.title) edit([{ op: 'setTitle', title: e.currentTarget.value }])
+              }}
+            />
+          </div>
+          {schema.description || !locked ? (
+            <input
+              className="page-db__description"
+              aria-label="Database description"
+              placeholder={locked ? '' : 'Add a description…'}
+              defaultValue={schema.description ?? ''}
+              key={`d:${String(db.revision)}`}
+              disabled={locked}
+              onBlur={(e) => {
+                const desc = e.currentTarget.value.trim()
+                if (desc !== (schema.description ?? ''))
+                  edit([{ op: 'updateDatabase', changes: { description: desc } }])
+              }}
+            />
+          ) : null}
+        </div>
+      )}
 
       <div className="page-db__tabs-row">
         <button
@@ -868,6 +1078,37 @@ function Loaded({
         {readOnly
           ? null
           : tab('Templates', 'templates', <LayoutTemplate size={15} />, schema.templates.length || undefined, true)}
+        {readOnly
+          ? null
+          : tab('Automations', 'automations', <Zap size={15} />, schema.automations.length || undefined, true)}
+        {readOnly ? null : (
+          <span className="page-db__history" role="group" aria-label="Undo and redo">
+            <button
+              type="button"
+              className="page-db__icon-btn"
+              aria-label="Undo"
+              title="Undo (Ctrl/Cmd+Z)"
+              disabled={!handle.canUndo}
+              onClick={() => {
+                void handle.undo()
+              }}
+            >
+              <Undo2 size={14} />
+            </button>
+            <button
+              type="button"
+              className="page-db__icon-btn"
+              aria-label="Redo"
+              title="Redo (Ctrl/Cmd+Shift+Z)"
+              disabled={!handle.canRedo}
+              onClick={() => {
+                void handle.redo()
+              }}
+            >
+              <Redo2 size={14} />
+            </button>
+          </span>
+        )}
         <span className="page-db__toolbar-spacer" />
         {rows.length >= SEARCH_FROM ? (
           <span className="page-db__search-wrap">
@@ -930,17 +1171,14 @@ function Loaded({
                       className="page-db__btn page-db__btn--danger"
                       onClick={() => {
                         if (readOnly) return
-                        if (
-                          typeof window !== 'undefined' &&
-                          !window.confirm(
-                            'Delete this row for good? Its values and its page are removed, and this cannot be undone.',
-                          )
-                        )
-                          return
-                        void handle.edit([{ op: 'deleteRowForever', id: row.id }]).then((result) => {
-                          // The row is gone from storage; its page goes with it, which is the one place this
-                          // differs from the page registry: a page in the trash keeps its body until it is purged.
-                          if (result.ok) void host.deleteRowPage?.(databaseId, row.id)
+                        void askConfirm(
+                          'Delete this row for good? Its values and its page are removed, and this cannot be undone.',
+                          'Delete forever',
+                        ).then((ok) => {
+                          if (!ok) return
+                          void handle.edit([{ op: 'deleteRowForever', id: row.id }]).then((result) => {
+                            if (result.ok) void host.deleteRowPage?.(databaseId, row.id)
+                          })
                         })
                       }}
                     >
@@ -1018,7 +1256,15 @@ function Loaded({
               type="button"
               className="page-db__btn page-db__btn--primary"
               onClick={() => {
-                edit([{ op: 'addRow' }])
+                const defaultTpl = schema.templates.find((t) => t.isDefault)
+                if (defaultTpl) {
+                  void (async () => {
+                    const made = await host.engine.instantiateTemplate(databaseId, defaultTpl.id, host.currentActor)
+                    if (made.ok && made.rowId) await host.copyPageContent?.(defaultTpl.id, made.rowId)
+                  })()
+                } else {
+                  edit([{ op: 'addRow' }])
+                }
               }}
             >
               New
@@ -1051,7 +1297,7 @@ function Loaded({
                           setTemplateMenuOpen(false)
                           if (readOnly) return
                           void (async () => {
-                            const made = await host.engine.instantiateTemplate(databaseId, t.id)
+                            const made = await host.engine.instantiateTemplate(databaseId, t.id, host.currentActor)
                             if (made.ok && made.rowId) await host.copyPageContent?.(t.id, made.rowId)
                           })()
                         }}
@@ -1170,23 +1416,87 @@ function Loaded({
       </p>
 
       {peek && peekRow ? (
-        <RowPeek
-          mode={peek.mode}
-          row={peekRow}
-          properties={schema.properties}
-          locked={readOnly}
-          body={host.renderRowPage?.(databaseId, peekRow.id)}
-          onCell={(property, value) => {
-            if (computedIds.has(property.id)) return
-            edit([{ op: 'updateRow', id: peekRow.id, values: { [property.id]: value } }])
-          }}
-          onMode={(mode) => {
-            setPeek({ rowId: peekRow.id, mode })
-          }}
-          onClose={() => {
-            setPeek(null)
-          }}
-        />
+        <DatabaseHostProvider host={host}>
+          <RowPeek
+            mode={peek.mode}
+            row={peekRow}
+            storedRow={storedById.get(peekRow.id) ?? peekRow}
+            properties={schema.properties}
+            locked={readOnly}
+            body={host.renderRowPage?.(databaseId, peekRow.id)}
+            titles={computed.titles}
+            candidates={computed.candidates}
+            errors={computed.errors}
+            rich={computed.rich}
+            rollupOriginals={computed.rollupOriginals}
+            pageLayout={schema.pageLayout}
+            linkDatabases={links?.databases ?? []}
+            onCell={(property, value) => {
+              if (computedIds.has(property.id) && property.type !== 'relation') return
+              edit([{ op: 'updateRow', id: peekRow.id, values: { [property.id]: value } }])
+            }}
+            onIcon={(icon) => {
+              edit([{ op: 'setRowIcon', id: peekRow.id, icon }])
+            }}
+            onCover={(cover) => {
+              edit([{ op: 'setRowCover', id: peekRow.id, cover }])
+            }}
+            onRunButton={(property) => runButtonForRow(peekRow.id, property)}
+            onCreateOption={(property: Property, options: readonly SelectOption[], value: unknown) => {
+              if (property.type !== 'select' && property.type !== 'multi_select' && property.type !== 'status') return
+              const added = options[options.length - 1]
+              const config =
+                property.type === 'status' && added
+                  ? {
+                      ...property.config,
+                      options,
+                      groups: property.config.groups.map((g, i) =>
+                        i === 0 ? { ...g, optionIds: [...g.optionIds, added.id] } : g,
+                      ),
+                    }
+                  : { ...property.config, options }
+              edit([
+                { op: 'setPropertyConfig', id: property.id, config },
+                { op: 'updateRow', id: peekRow.id, values: { [property.id]: value } },
+              ])
+            }}
+            onCreatePerson={(property: Property, people: readonly PersonValue[], value: readonly PersonValue[]) => {
+              if (property.type !== 'person') return
+              edit([
+                { op: 'setPropertyConfig', id: property.id, config: { ...property.config, people } },
+                { op: 'updateRow', id: peekRow.id, values: { [property.id]: value } },
+              ])
+            }}
+            onOpenRelated={(relatedId) => {
+              if (storedById.has(relatedId)) setPeek({ rowId: relatedId, mode: peek.mode })
+              else host.openRowPage?.(databaseId, relatedId)
+            }}
+            onCreateRelated={createRelatedRow}
+            onUpdatePageLayout={
+              locked
+                ? undefined
+                : (pageLayout) => {
+                    edit([{ op: 'updateDatabase', changes: { pageLayout } }])
+                  }
+            }
+            hasPrev={peekIndex > 0}
+            hasNext={peekIndex >= 0 && peekIndex < shownRows.length - 1}
+            onPrev={() => {
+              const prevRow = peekIndex > 0 ? shownRows[peekIndex - 1] : undefined
+              if (prevRow) setPeek({ rowId: prevRow.id, mode: peek.mode })
+            }}
+            onNext={() => {
+              const nextRow = peekIndex >= 0 && peekIndex < shownRows.length - 1 ? shownRows[peekIndex + 1] : undefined
+              if (nextRow) setPeek({ rowId: nextRow.id, mode: peek.mode })
+            }}
+            onMode={(mode) => {
+              setPeek({ rowId: peekRow.id, mode })
+            }}
+            onClose={() => {
+              setPeek(null)
+            }}
+          />
+        </DatabaseHostProvider>
       ) : null}
       {editingTemplate
         ? (() => {
@@ -1195,6 +1505,7 @@ function Loaded({
             const synthetic = {
               id: template.id,
               databaseId,
+              icon: template.icon ?? null,
               values: template.values as StoredRow['values'],
               revision: 0,
               seq: 0,
@@ -1206,6 +1517,10 @@ function Loaded({
                 mode="side"
                 row={synthetic}
                 properties={schema.properties}
+                body={host.renderRowPage?.(databaseId, template.id)}
+                onIcon={(icon) => {
+                  edit([{ op: 'updateTemplate', id: template.id, changes: { icon } }])
+                }}
                 onCell={(property, value) => {
                   edit([
                     {
@@ -1223,6 +1538,55 @@ function Loaded({
             )
           })()
         : null}
+      {confirmPrompt ? (
+        <div
+          className="page-db__scrim page-db__confirm-scrim"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              confirmPrompt.resolve(false)
+              setConfirmPrompt(null)
+            }
+          }}
+        >
+          <div
+            className="page-db__confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Confirmation"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                confirmPrompt.resolve(false)
+                setConfirmPrompt(null)
+              }
+            }}
+          >
+            <p className="page-db__confirm-msg">{confirmPrompt.message}</p>
+            <div className="page-db__confirm-actions">
+              <button
+                type="button"
+                className="page-db__btn"
+                onClick={() => {
+                  confirmPrompt.resolve(false)
+                  setConfirmPrompt(null)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="page-db__btn page-db__btn--primary"
+                autoFocus
+                onClick={() => {
+                  confirmPrompt.resolve(true)
+                  setConfirmPrompt(null)
+                }}
+              >
+                {confirmPrompt.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

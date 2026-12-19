@@ -62,6 +62,7 @@ import {
   type ShiftRowSpan,
 } from './gantt'
 import { useDatabaseHost } from './host'
+import { colorsFor } from './model'
 import { rowIconNode } from './rowIcon'
 import { Select } from './select'
 import { ZOOMS, barColour, dayOf, dragBar, isoOfDay, withBounds, zoomOf } from './timelineModel'
@@ -1107,11 +1108,14 @@ export function TimelineView(props: ViewBodyProps) {
 
                 const offLeft = !showNames && viewWidth > 0 && layout.left + layout.width < effectiveScrollLeft + 4
                 const offRight = !showNames && viewWidth > 0 && layout.left > effectiveScrollLeft + viewWidth - 4
+                const condColors = colorsFor(schema, view, item.row, now)
 
                 return (
                   <div
                     key={item.id}
-                    className={`page-db__tl-row${isHovered ? ' is-hovered' : ''}`}
+                    className={`page-db__tl-row${isHovered ? ' is-hovered' : ''}${
+                      condColors.row ? ` page-db__tint--${condColors.row}` : ''
+                    }${condColors.rowText ? ` page-db__text--${condColors.rowText}` : ''}`}
                     data-row={item.id}
                     style={{ height: ROW_H }}
                     onMouseEnter={() => setHoveredId(item.id)}
@@ -1143,6 +1147,8 @@ export function TimelineView(props: ViewBodyProps) {
                     <div
                       className={`page-db__tl-bar${isSingle ? ' is-point' : ''}${isDragging ? ' is-dragging' : ''}${
                         item.colorName ? ` page-db__chip--${item.colorName}` : ''
+                      }${condColors.row && !item.colorName ? ` page-db__tint--${condColors.row}` : ''}${
+                        condColors.rowText ? ` page-db__text--${condColors.rowText}` : ''
                       }`}
                       role="button"
                       tabIndex={0}

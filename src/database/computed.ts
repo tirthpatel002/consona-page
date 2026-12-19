@@ -1,17 +1,38 @@
 import { calculate, cellValue } from './query'
-import { evaluateExpr, FormulaRuntimeError, toText, truthy, type FDate, type FValue } from './formula/eval'
+import {
+  evaluateExpr,
+  FormulaRuntimeError,
+  inferFormulaResultType,
+  inferResultTypeFromValue,
+  isLink,
+  isStyled,
+  toSpans,
+  toText,
+  truthy,
+  type FDate,
+  type FPage,
+  type FStyleSpan,
+  type FValue,
+} from './formula/eval'
 import { parseFormula, type Expr } from './formula/parser'
 import { makeProperty, titleProperty, valueToText } from './schema'
 import {
   LOCAL_AUTHOR,
   type DatabaseSchema,
   type DateValue,
+  type FormulaResultType,
   type PersonValue,
   type Property,
   type PropertyValue,
   type StoredRow,
+  type VerificationValue,
 } from './types'
 import type { DatabaseStore } from './store'
+
+export interface RollupOriginalCell {
+  readonly property: Property
+  readonly rows: readonly StoredRow[]
+}
 
 /**
  * Formula, rollup and relation properties are worked out before a view runs. `resolveComputed` returns a derived
@@ -28,6 +49,10 @@ export interface ComputedResult {
   readonly titles: ReadonlyMap<string, string>
   /** Rows a relation property can point at, by property id. */
   readonly candidates: Readonly<Record<string, readonly { readonly id: string; readonly title: string }[]>>
+  /** Rich formula spans (`style()`, `link()`) by property id then row id. */
+  readonly rich?: Readonly<Record<string, Readonly<Record<string, readonly FStyleSpan[]>>>>
+  /** Structured target property + related rows for `show_original` rollups, by property id then row id. */
+  readonly rollupOriginals?: Readonly<Record<string, Readonly<Record<string, RollupOriginalCell>>>>
 }
 
 const MAX_DEPTH = 4
@@ -52,6 +77,7 @@ export async function resolveComputed(
   rows: readonly StoredRow[],
   now: number,
   depth = 0,
+  actor?: PersonValue,
 ): Promise<ComputedResult> {
   const liveRows = rows.filter(isLiveRow)
   if (!hasComputed(schema)) return { schema, rows: liveRows, errors: {}, titles: new Map(), candidates: {} }
@@ -77,7 +103,7 @@ export async function resolveComputed(
     if (!db) return null
     const other = (await store.listRows(id)).filter(isLiveRow)
     // Related databases resolve their own computed columns (one level less deep), so a rollup can read a formula.
-    const resolved = await resolveComputed(store, id, db.schema, other, now, depth + 1)
+    const resolved = await resolveComputed(store, id, db.schema, other, now, depth + 1, actor)
     entry = { schema: db.schema, rows: other, resolved }
     loaded.set(id, entry)
     return entry
@@ -95,6 +121,8 @@ export async function resolveComputed(
   const derivedProps = new Map<string, Property>()
   const values = new Map<string, Map<string, PropertyValue | undefined>>() // propId -> rowId -> value
   const errors: Record<string, Record<string, string>> = {}
+  const rich: Record<string, Record<string, readonly FStyleSpan[]>> = {}
+  const rollupOriginals: Record<string, Record<string, RollupOriginalCell>> = {}
   const memo = new Map<string, FValue>()
   const visiting = new Set<string>()
   const formulas = new Map<string, Expr | string>()
@@ -131,7 +159,7 @@ export async function resolveComputed(
     return result as PropertyValue
   }
 
-  const toF = (row: StoredRow, p: Property): FValue => {
+  const toFIn = (row: StoredRow, p: Property, targetLoaded?: Loaded): FValue => {
     switch (p.type) {
       case 'title':
       case 'text':
@@ -160,8 +188,9 @@ export async function resolveComputed(
       case 'last_edited_time':
         return dateOf(row.updatedAt, true)
       case 'created_by':
+        return row.createdBy?.name ?? actor?.name ?? LOCAL_AUTHOR
       case 'last_edited_by':
-        return LOCAL_AUTHOR
+        return row.lastEditedBy?.name ?? row.createdBy?.name ?? actor?.name ?? LOCAL_AUTHOR
       case 'person':
         return ((row.values[p.id] as readonly PersonValue[] | undefined) ?? []).map((person) => person.name)
       case 'files':
@@ -170,20 +199,43 @@ export async function resolveComputed(
         const v = row.values[p.id] as { name: string; address?: string } | undefined
         return v ? [v.name, v.address].filter(Boolean).join(', ') : ''
       }
-      case 'relation':
-        return ((row.values[p.id] as readonly string[] | undefined) ?? []).map((id) => titles.get(id) ?? '')
+      case 'verification': {
+        const v = row.values[p.id] as VerificationValue | null | undefined
+        return v?.state === 'verified' ? 'verified' : 'unverified'
+      }
+      case 'relation': {
+        if (targetLoaded) {
+          return ((row.values[p.id] as readonly string[] | undefined) ?? []).map((id) => titles.get(id) ?? '')
+        }
+        const { target, rows: relRows } = relatedRows(row, p)
+        const targetByName = target
+          ? new Map(target.resolved.schema.properties.map((tp) => [tp.name, tp]))
+          : new Map<string, Property>()
+        return relRows.map((relRow): FPage => ({
+          kind: 'page',
+          id: relRow.id,
+          title: titles.get(relRow.id) ?? '',
+          prop: (name: string): FValue => {
+            const tp = targetByName.get(name)
+            if (!tp) throw new FormulaRuntimeError(`No property named "${name}".`)
+            return toFIn(relRow, tp, target ?? undefined)
+          },
+        }))
+      }
       case 'rollup': {
+        if (targetLoaded) return (row.values[p.id] as FValue | undefined) ?? null
         const v = rollupValue(row, p)
         if (v === undefined) return null
         if (typeof v === 'object' && v !== null && 'start' in v) return isoParse((v as DateValue).start)
         return v as FValue
       }
       case 'formula':
-        return formulaValue(row, p)
+        return targetLoaded ? ((row.values[p.id] as FValue | undefined) ?? null) : formulaValue(row, p)
       case 'button':
         return ''
     }
   }
+  const toF = (row: StoredRow, p: Property): FValue => toFIn(row, p)
 
   const formulaValue = (row: StoredRow, p: Property): FValue => {
     if (p.type !== 'formula') return null
@@ -219,10 +271,9 @@ export async function resolveComputed(
     }
   }
 
-  const coerce = (p: Property, v: FValue): PropertyValue | undefined => {
-    if (p.type !== 'formula') return undefined
+  const coerce = (resultType: FormulaResultType, v: FValue): PropertyValue | undefined => {
     if (v === null) return undefined
-    switch (p.config.resultType) {
+    switch (resultType) {
       case 'text':
         return toText(v) || undefined
       case 'number':
@@ -247,15 +298,35 @@ export async function resolveComputed(
     const perProp: Record<string, string> = {}
     errors[p.id] = perProp
     if (p.type === 'formula') {
-      derivedProps.set(p.id, makeProperty(p.name, p.config.resultType, undefined, p.id))
+      const rawResults = new Map<string, FValue>()
+      let sampleValue: FValue = null
       for (const row of liveRows) {
         try {
-          rowValues.set(row.id, coerce(p, formulaValue(row, p)))
+          const fv = formulaValue(row, p)
+          rawResults.set(row.id, fv)
+          if (sampleValue === null && fv !== null) sampleValue = fv
         } catch (error) {
           if (!(error instanceof FormulaRuntimeError)) throw error
           perProp[row.id] = error.message
         }
       }
+      const inferredType: FormulaResultType =
+        p.config.resultType ??
+        (sampleValue !== null ? inferResultTypeFromValue(sampleValue) : inferFormulaResultType(p.config.expression))
+      derivedProps.set(p.id, makeProperty(p.name, inferredType, undefined, p.id))
+      const perRich: Record<string, readonly FStyleSpan[]> = {}
+      for (const row of liveRows) {
+        if (!rawResults.has(row.id)) continue
+        const fv = rawResults.get(row.id) as FValue
+        try {
+          rowValues.set(row.id, coerce(inferredType, fv))
+          if (isStyled(fv) || isLink(fv)) perRich[row.id] = toSpans(fv)
+        } catch (error) {
+          if (!(error instanceof FormulaRuntimeError)) throw error
+          perProp[row.id] = error.message
+        }
+      }
+      if (Object.keys(perRich).length > 0) rich[p.id] = perRich
     } else if (p.type === 'rollup') {
       const c = p.config.calculation
       const type =
@@ -265,7 +336,17 @@ export async function resolveComputed(
             ? 'text'
             : 'number'
       derivedProps.set(p.id, makeProperty(p.name, type, undefined, p.id))
-      for (const row of liveRows) rowValues.set(row.id, rollupValue(row, p))
+      const perOrig: Record<string, RollupOriginalCell> = {}
+      const relation = schema.properties.find((x) => x.id === p.config.relation)
+      for (const row of liveRows) {
+        rowValues.set(row.id, rollupValue(row, p))
+        if (c === 'show_original' && relation) {
+          const { target, rows: related } = relatedRows(row, relation)
+          const tp = target?.resolved.schema.properties.find((x) => x.id === p.config.property)
+          if (tp && related.length > 0) perOrig[row.id] = { property: tp, rows: related }
+        }
+      }
+      if (Object.keys(perOrig).length > 0) rollupOriginals[p.id] = perOrig
     } else {
       derivedProps.set(p.id, makeProperty(p.name, 'text', undefined, p.id))
       for (const row of liveRows) {
@@ -302,5 +383,13 @@ export async function resolveComputed(
     if (!target) continue
     candidates[p.id] = target.rows.map((r) => ({ id: r.id, title: titles.get(r.id) ?? '' }))
   }
-  return { schema: derivedSchema, rows: derivedRows, errors, titles, candidates }
+  return {
+    schema: derivedSchema,
+    rows: derivedRows,
+    errors,
+    titles,
+    candidates,
+    ...(Object.keys(rich).length > 0 ? { rich } : {}),
+    ...(Object.keys(rollupOriginals).length > 0 ? { rollupOriginals } : {}),
+  }
 }

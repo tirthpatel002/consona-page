@@ -1,29 +1,39 @@
 import { calculate } from '../query'
 import type { Calculation, Property, StoredRow } from '../types'
 
-export const CHART_TYPES = ['bar', 'hbar', 'line', 'donut', 'number'] as const
+export const CHART_TYPES = ['bar', 'hbar', 'line', 'area', 'donut', 'number'] as const
 export type ChartType = (typeof CHART_TYPES)[number]
+
+export type ChartSort = 'none' | 'label' | 'value_desc' | 'value_asc'
 
 export const MAX_GROUPS = 200
 export const MAX_SUB_GROUPS = 50
 
 export interface Series {
+  readonly key: string
   readonly label: string
   readonly values: readonly number[]
 }
 export interface ChartData {
+  /** Group keys matching `categories`, for option color lookup and click-to-filter drill-down. */
+  readonly categoryKeys: readonly string[]
   /** One entry per group on the main axis. */
   readonly categories: readonly string[]
   /** One series per sub-group (one series named "All" when there is no sub-group). */
   readonly series: readonly Series[]
-  /** Largest stacked or single value, for scaling. At least 1. */
+  /** Axis upper bound: stacked sum max when stacked, or single-bar max when grouped/line/area. At least 1. */
   readonly max: number
   /** Value of the whole data set (for the number chart). */
   readonly total: number
   readonly truncated: boolean
 }
 
-type G = { readonly label: string; readonly rows: readonly StoredRow[]; readonly sub?: readonly G[] }
+type G = {
+  readonly key?: string
+  readonly label: string
+  readonly rows: readonly StoredRow[]
+  readonly sub?: readonly G[]
+}
 
 /** Rounds an axis top up to a round number, so the ticks read 500,000 rather than 456,312. */
 export function niceMax(value: number): number {
@@ -36,42 +46,71 @@ export function niceMax(value: number): number {
 
 /**
  * Turns groups into chart data. The value is a count of rows, or a calculation (`sum`, `average`, `min`, `max`,
- * `median`) of a number property. Groups beyond 200 and sub-groups beyond 50 are dropped and `truncated` is set.
+ * `median`) of a number property. Supports stacked vs grouped max calculation and X-axis sorting.
  */
 export function chartData(
   groups: readonly G[] | null,
   allRows: readonly StoredRow[],
   value: { readonly property?: Property; readonly fn: Calculation },
+  options: { readonly stacked?: boolean; readonly sortBy?: ChartSort } = {},
 ): ChartData {
   const measure = (rows: readonly StoredRow[]): number => {
     if (!value.property || value.fn === 'count' || value.fn === 'none') return rows.length
     const r = calculate(value.property, rows, value.fn)
     return typeof r === 'number' && Number.isFinite(r) ? r : 0
   }
-  const source: readonly G[] = groups ?? [{ label: 'All', rows: allRows }]
+  const source: readonly G[] = groups ?? [{ key: '', label: 'All', rows: allRows }]
   const used = source.slice(0, MAX_GROUPS)
   let truncated = used.length < source.length
-  const subLabels: string[] = []
-  for (const g of used) for (const s of g.sub ?? []) if (!subLabels.includes(s.label)) subLabels.push(s.label)
-  if (subLabels.length > MAX_SUB_GROUPS) {
-    subLabels.length = MAX_SUB_GROUPS
+  const subEntries: { key: string; label: string }[] = []
+  for (const g of used) {
+    for (const s of g.sub ?? []) {
+      const k = s.key ?? s.label
+      if (!subEntries.some((e) => e.label === s.label)) subEntries.push({ key: k, label: s.label })
+    }
+  }
+  if (subEntries.length > MAX_SUB_GROUPS) {
+    subEntries.length = MAX_SUB_GROUPS
     truncated = true
   }
-  const hasSub = subLabels.length > 0
-  const names = hasSub ? subLabels : ['All']
-  const series: Series[] = names.map((label) => ({
-    label,
-    values: used.map((g) => {
+  const hasSub = subEntries.length > 0
+  const seriesMeta = hasSub ? subEntries : [{ key: 'all', label: 'All' }]
+
+  const rowsData = used.map((g) => {
+    const label = g.label || 'No value'
+    const key = g.key ?? label
+    const vals = seriesMeta.map((meta) => {
       if (!hasSub) return measure(g.rows)
-      const s = g.sub?.find((x) => x.label === label)
+      const s = g.sub?.find((x) => x.label === meta.label)
       return s ? measure(s.rows) : 0
-    }),
+    })
+    const sum = vals.reduce((a, b) => a + Math.max(0, b), 0)
+    return { key, label, vals, sum }
+  })
+
+  if (options.sortBy === 'label') {
+    rowsData.sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }))
+  } else if (options.sortBy === 'value_desc') {
+    rowsData.sort((a, b) => b.sum - a.sum)
+  } else if (options.sortBy === 'value_asc') {
+    rowsData.sort((a, b) => a.sum - b.sum)
+  }
+
+  const series: Series[] = seriesMeta.map((meta, si) => ({
+    key: meta.key,
+    label: meta.label,
+    values: rowsData.map((r) => r.vals[si] ?? 0),
   }))
-  const stacked = used.map((_, i) => series.reduce((sum, s) => sum + Math.max(0, s.values[i] ?? 0), 0))
+
+  const stackedSums = rowsData.map((r) => r.sum)
+  const singleVals = series.flatMap((s) => s.values.map((v) => Math.max(0, v)))
+  const rawMax = options.stacked ? Math.max(1, ...stackedSums) : Math.max(1, ...singleVals)
+
   return {
-    categories: used.map((g) => g.label || 'No value'),
+    categoryKeys: rowsData.map((r) => r.key),
+    categories: rowsData.map((r) => r.label),
     series,
-    max: niceMax(Math.max(1, ...stacked)),
+    max: niceMax(rawMax),
     total: measure(allRows),
     truncated,
   }

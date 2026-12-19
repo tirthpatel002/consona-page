@@ -45,8 +45,17 @@ export const PROPERTY_TYPES = [
   'rollup',
   'place',
   'button',
+  'verification',
 ] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
+
+/** Verification metadata on a page/row: state, responsible owner, verification timestamp and optional expiry. */
+export interface VerificationValue {
+  readonly state: 'verified' | 'unverified'
+  readonly owner?: PersonValue | null
+  readonly verifiedAt?: string | null
+  readonly expiresAt?: string | null
+}
 
 /** A person as a value: the id is stable, the name is what the row shows. */
 export interface PersonValue {
@@ -65,8 +74,23 @@ export interface SelectOption {
   readonly color: Color
 }
 
-export type NumberFormat = 'number' | 'number_with_commas' | 'percent' | 'dollar' | 'euro' | 'pound' | 'yen' | 'rupee'
+export type NumberFormat =
+  | 'number'
+  | 'number_with_commas'
+  | 'percent'
+  | 'dollar'
+  | 'euro'
+  | 'pound'
+  | 'yen'
+  | 'rupee'
+  | 'cad'
+  | 'aud'
+  | 'chf'
+  | 'cny'
 export type NumberShowAs = 'number' | 'bar' | 'ring'
+export type DateFormatOption = 'iso' | 'us' | 'eu' | 'relative'
+export type DateReminderOption = 'none' | 'on_day' | '1_day_before' | '1_week_before'
+export type StatusShowAs = 'select' | 'checkbox'
 
 export interface StatusGroup {
   readonly id: string
@@ -79,11 +103,26 @@ export interface StatusGroup {
 export interface PropertyConfigs {
   title: Record<string, never>
   text: Record<string, never>
-  number: { readonly format: NumberFormat; readonly showAs: NumberShowAs; readonly divideBy: number }
+  number: {
+    readonly format: NumberFormat
+    readonly showAs: NumberShowAs
+    readonly divideBy: number
+    readonly color?: Color
+    readonly showNumber?: boolean
+  }
   select: { readonly options: readonly SelectOption[] }
   multi_select: { readonly options: readonly SelectOption[] }
-  status: { readonly options: readonly SelectOption[]; readonly groups: readonly StatusGroup[] }
-  date: { readonly includeTime: boolean }
+  status: {
+    readonly options: readonly SelectOption[]
+    readonly groups: readonly StatusGroup[]
+    readonly showAs?: StatusShowAs
+  }
+  date: {
+    readonly includeTime: boolean
+    readonly dateFormat?: DateFormatOption
+    readonly timeZone?: string
+    readonly reminder?: DateReminderOption
+  }
   checkbox: Record<string, never>
   url: Record<string, never>
   email: Record<string, never>
@@ -97,7 +136,7 @@ export interface PropertyConfigs {
   created_by: Record<string, never>
   last_edited_by: Record<string, never>
   unique_id: { readonly prefix: string }
-  formula: { readonly expression: string; readonly resultType: FormulaResultType }
+  formula: { readonly expression: string; readonly resultType?: FormulaResultType }
   relation: {
     /** The database the related rows live in (this database for a self relation). */
     readonly targetDatabaseId: string
@@ -121,6 +160,7 @@ export interface PropertyConfigs {
     /** What the button does when clicked. */
     readonly action: readonly ActionStep[]
   }
+  verification: Record<string, never>
 }
 
 export type FormulaResultType = 'text' | 'number' | 'checkbox' | 'date'
@@ -179,6 +219,7 @@ export interface PropertyValues {
   rollup: never
   place: PlaceValue
   button: null
+  verification: VerificationValue | null
 }
 
 export type PropertyOf<T extends PropertyType = PropertyType> = {
@@ -209,6 +250,7 @@ export const VIEW_LAYOUTS = [
   'map',
   'form',
   'dashboard',
+  'feed',
 ] as const
 export type ViewLayout = (typeof VIEW_LAYOUTS)[number]
 
@@ -241,7 +283,7 @@ export type ActionStep =
 /** What starts an automation. A recurring trigger is run by the host's scheduler calling the engine. */
 export type AutomationTrigger =
   | { readonly type: 'rowAdded' }
-  | { readonly type: 'propertyEdited'; readonly property: string }
+  | { readonly type: 'propertyEdited'; readonly property: string; readonly value?: JsonValue }
   | { readonly type: 'recurring'; readonly every: 'day' | 'week' | 'month' | 'year' }
 
 export interface Automation {
@@ -263,6 +305,8 @@ export type RepeatInterval = (typeof REPEAT_INTERVALS)[number]
 export interface DatabaseTemplate {
   readonly id: string
   readonly name: string
+  readonly icon?: string | null
+  readonly isDefault?: boolean
   readonly values: Readonly<Record<string, unknown>>
   readonly repeat: RepeatInterval | null
   readonly lastRunAt?: number
@@ -275,8 +319,10 @@ export interface SortRule {
 
 export interface GroupRule {
   readonly property: string
-  /** For dates: group by day, week, month or year. */
+  /** For dates: group by day, week, month, year or relative buckets. */
   readonly by?: 'day' | 'week' | 'month' | 'year' | 'relative'
+  /** For status: group by individual option or by status group (To-do / In progress / Complete). */
+  readonly statusBy?: 'option' | 'group'
   readonly hideEmpty: boolean
   /** Manual group order (option ids or group keys). Groups not listed follow in natural order. */
   readonly order: readonly string[]
@@ -322,6 +368,7 @@ export interface ViewColumn {
 export interface ConditionalColor {
   readonly id: string
   readonly color: Color
+  readonly textColor?: Color
   readonly filter: FilterNode
   /** Color the whole row or only the matching property's cell. */
   readonly target: 'row' | { readonly property: string }
@@ -348,9 +395,27 @@ export interface View {
   readonly options: Readonly<Record<string, JsonValue>>
 }
 
+export interface PageLayoutTab {
+  readonly id: string
+  readonly label: string
+  readonly kind: 'content' | 'linked_view'
+  readonly databaseId?: string
+  readonly viewId?: string
+  readonly relationProperty?: string
+}
+
+export interface PageLayoutConfig {
+  readonly pinnedProperties?: readonly string[]
+  readonly tabs?: readonly PageLayoutTab[]
+}
+
 /** What a stored database holds apart from its rows. */
 export interface DatabaseSchema {
   readonly title: string
+  readonly description?: string
+  readonly icon?: string
+  readonly showTitle?: boolean
+  readonly pageLayout?: PageLayoutConfig
   /** Stable id of the data source behind this database. One per database in this version. */
   readonly dataSourceId: string
   readonly properties: readonly Property[]
@@ -378,8 +443,16 @@ export interface StoredRow {
   readonly databaseId: string
   /** A short glyph or emoji the row shows before its title, in the table and on its card. */
   readonly icon?: string | null
+  /** Safe cover image URL for cards, peek header, and feed entries. */
+  readonly cover?: string | null
   /** Stored values by property id. Missing means empty. */
   readonly values: Readonly<Record<string, PropertyValue>>
+  /** Author who created the row (defaults to host actor or LOCAL_AUTHOR when omitted). */
+  readonly createdBy?: PersonValue | null
+  /** Author who last edited the row. */
+  readonly lastEditedBy?: PersonValue | null
+  /** Emoji reactions mapped to actor ids/names who toggled each reaction. */
+  readonly reactions?: Readonly<Record<string, readonly string[]>>
   readonly revision: number
   /** Position in creation order within the database. Assigned on first write and never changed. */
   readonly seq: number
@@ -402,6 +475,13 @@ export interface RowWrite {
   readonly values: Readonly<Record<string, PropertyValue>>
   /** The row's icon; omit to keep the stored one, null to clear it. */
   readonly icon?: string | null
+  /** The row's cover image URL; omit to keep the stored one, null to clear it. */
+  readonly cover?: string | null
+  /** Author metadata; omit to keep stored. */
+  readonly createdBy?: PersonValue | null
+  readonly lastEditedBy?: PersonValue | null
+  /** Reactions map; omit to keep stored. */
+  readonly reactions?: Readonly<Record<string, readonly string[]>> | null
   /** Manual position; omit to keep the row's stored rank, null to clear it. */
   readonly rank?: number | null
   /** Optimistic concurrency, as for pages: a number, `null` (must not exist), or omitted (unconditional). */

@@ -1,6 +1,18 @@
+import { isHttpUrl, isIsoDate } from './properties'
 import { cellValue } from './query'
-import { makeProperty, newDatabaseSchema, valueToText } from './schema'
-import type { DatabaseSchema, DateValue, FileValue, PropertyValue, StoredRow } from './types'
+import { makeProperty, newDatabaseSchema, newId, valueToText } from './schema'
+import {
+  COLORS,
+  type DatabaseSchema,
+  type DateValue,
+  type FileValue,
+  type NumberFormat,
+  type Property,
+  type PropertyValue,
+  type SelectOption,
+  type StoredRow,
+} from './types'
+import type { DatabaseStep } from './engine'
 
 const needsQuotes = /[",\r\n]/
 
@@ -108,11 +120,133 @@ export interface CsvImport {
   readonly rows: readonly Record<string, PropertyValue>[]
 }
 
+const CSV_EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/
+const CSV_BOOL = /^(true|false|yes|no)$/i
+const CSV_TRUE = /^(true|yes|1|checked|x)$/i
+const SELECT_PALETTE = COLORS.filter((c) => c !== 'default')
+
+function parseNumericSample(raw: string): { value: number; format: NumberFormat } | null {
+  const s = raw.trim()
+  if (s === '') return null
+  let format: NumberFormat = 'number'
+  let cleaned = s
+  if (cleaned.endsWith('%')) {
+    format = 'percent'
+    cleaned = cleaned.slice(0, -1).trim()
+  } else if (cleaned.startsWith('$')) {
+    format = 'dollar'
+    cleaned = cleaned.slice(1).trim()
+  } else if (cleaned.startsWith('€')) {
+    format = 'euro'
+    cleaned = cleaned.slice(1).trim()
+  } else if (cleaned.startsWith('£')) {
+    format = 'pound'
+    cleaned = cleaned.slice(1).trim()
+  } else if (cleaned.startsWith('¥')) {
+    format = 'yen'
+    cleaned = cleaned.slice(1).trim()
+  } else if (cleaned.startsWith('₹')) {
+    format = 'rupee'
+    cleaned = cleaned.slice(1).trim()
+  }
+  if (cleaned.includes(',') && format === 'number') format = 'number_with_commas'
+  cleaned = cleaned.replace(/,/g, '')
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) return null
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? { value: n, format } : null
+}
+
+function inferColumn(
+  name: string,
+  samples: readonly string[],
+): {
+  property: Property
+  parse: (raw: string) => PropertyValue | undefined
+} {
+  const nonEmpty = samples.map((s) => s.trim()).filter(Boolean)
+  if (nonEmpty.length === 0) {
+    return { property: makeProperty(name, 'text'), parse: (raw) => (raw !== '' ? raw : undefined) }
+  }
+  if (nonEmpty.every((v) => CSV_BOOL.test(v))) {
+    return {
+      property: makeProperty(name, 'checkbox'),
+      parse: (raw) => (raw.trim() !== '' ? CSV_TRUE.test(raw.trim()) : undefined),
+    }
+  }
+  const nums = nonEmpty.map(parseNumericSample)
+  if (nums.every((n) => n !== null)) {
+    const firstFmt = nums.find((n) => n && n.format !== 'number')?.format ?? 'number'
+    return {
+      property: makeProperty(name, 'number', { format: firstFmt, showAs: 'number', divideBy: 100 }),
+      parse: (raw) => parseNumericSample(raw)?.value,
+    }
+  }
+  if (nonEmpty.every((v) => isIsoDate(v))) {
+    const includeTime = nonEmpty.some((v) => v.length > 10)
+    return {
+      property: makeProperty(name, 'date', { includeTime }),
+      parse: (raw) => {
+        const t = raw.trim()
+        return t !== '' && isIsoDate(t) ? ({ start: t } as DateValue) : undefined
+      },
+    }
+  }
+  if (nonEmpty.every((v) => isHttpUrl(v))) {
+    return {
+      property: makeProperty(name, 'url'),
+      parse: (raw) => {
+        const t = raw.trim()
+        return t !== '' && isHttpUrl(t) ? t : undefined
+      },
+    }
+  }
+  if (nonEmpty.every((v) => CSV_EMAIL.test(v))) {
+    return {
+      property: makeProperty(name, 'email'),
+      parse: (raw) => {
+        const t = raw.trim()
+        return t !== '' && CSV_EMAIL.test(t) ? t : undefined
+      },
+    }
+  }
+  const uniqueMap = new Map<string, string>()
+  for (const v of nonEmpty) {
+    const key = v.toLowerCase()
+    if (!uniqueMap.has(key)) uniqueMap.set(key, v)
+  }
+  const canBeSelect =
+    nonEmpty.length >= 2 &&
+    uniqueMap.size >= 1 &&
+    uniqueMap.size <= 15 &&
+    uniqueMap.size < nonEmpty.length &&
+    nonEmpty.every((v) => !v.includes(',') && v.length <= 60)
+  if (canBeSelect) {
+    const options: SelectOption[] = [...uniqueMap.values()].map((optName, idx) => ({
+      id: newId('opt'),
+      name: optName,
+      color: SELECT_PALETTE[idx % SELECT_PALETTE.length] ?? 'blue',
+    }))
+    const byLower = new Map(options.map((o) => [o.name.toLowerCase(), o.id]))
+    return {
+      property: makeProperty(name, 'select', { options }),
+      parse: (raw) => {
+        const t = raw.trim().toLowerCase()
+        return t ? byLower.get(t) : undefined
+      },
+    }
+  }
+  return { property: makeProperty(name, 'text'), parse: (raw) => (raw !== '' ? raw : undefined) }
+}
+
 /**
- * Turn CSV into a new database schema plus rows. The first column becomes the title property and the rest
- * become text properties; empty headers get "Column N". Users convert types afterwards.
+ * Turn CSV into a new database schema plus rows. The first column becomes the title property; remaining columns
+ * infer their type (`number`, `checkbox`, `date`, `url`, `email`, `select`, `text`) from non-empty cell samples.
  */
-export function importCsv(input: string, title = 'Imported'): CsvImport {
+export function importCsv(
+  input: string,
+  title = 'Imported',
+  options: { readonly inferTypes?: boolean } = {},
+): CsvImport {
   const [header, ...body] = parseCsv(input)
   const schema = newDatabaseSchema(title)
   if (!header || header.length === 0) return { schema, rows: [] }
@@ -126,14 +260,209 @@ export function importCsv(input: string, title = 'Imported'): CsvImport {
     used.add(name.toLowerCase())
     return name
   })
-  const props = names.map((name, i) => (i === 0 ? { ...titleProp, name } : makeProperty(name, 'text')))
+  const infer = options.inferTypes !== false
+  const cols = names.map((name, i) => {
+    if (i === 0) {
+      return {
+        property: { ...titleProp, name },
+        parse: (raw: string): PropertyValue | undefined => (raw !== '' ? raw : undefined),
+      }
+    }
+    if (!infer) {
+      return {
+        property: makeProperty(name, 'text'),
+        parse: (raw: string): PropertyValue | undefined => (raw !== '' ? raw : undefined),
+      }
+    }
+    const samples = body.map((r) => r[i] ?? '')
+    return inferColumn(name, samples)
+  })
   const rows = body.map((fields) => {
     const values: Record<string, PropertyValue> = {}
-    props.forEach((p, i) => {
-      const v = fields[i] ?? ''
-      if (v !== '') values[p.id] = v
+    cols.forEach((col, i) => {
+      const parsed = col.parse(fields[i] ?? '')
+      if (parsed !== undefined) values[col.property.id] = parsed
     })
     return values
   })
-  return { schema: { ...schema, properties: props }, rows }
+  return { schema: { ...schema, properties: cols.map((c) => c.property) }, rows }
+}
+
+/**
+ * Builds engine edit steps to append rows from a CSV string into an existing database schema.
+ * Matches headers to existing properties by name (case-insensitive) and creates inferred columns for unmatched headers.
+ */
+export function mapCsvRowsToSchema(
+  input: string,
+  schema: DatabaseSchema,
+): { readonly steps: readonly DatabaseStep[]; readonly rowCount: number; readonly addedColumns: readonly string[] } {
+  const [header, ...body] = parseCsv(input)
+  if (!header || header.length === 0 || body.length === 0) return { steps: [], rowCount: 0, addedColumns: [] }
+  const steps: DatabaseStep[] = []
+  const addedColumns: string[] = []
+  const byName = new Map(schema.properties.map((p) => [p.name.trim().toLowerCase(), p]))
+  const titleProp = schema.properties.find((p) => p.type === 'title')
+  const optionAdditions = new Map<string, SelectOption[]>()
+
+  interface MappedCol {
+    readonly index: number
+    readonly id: string
+    readonly type: Property['type']
+    readonly options?: SelectOption[]
+    readonly parse?: (raw: string) => PropertyValue | undefined
+  }
+  const mapped: MappedCol[] = []
+  const usedNames = new Set(schema.properties.map((p) => p.name.trim().toLowerCase()))
+
+  header.forEach((rawHeader, index) => {
+    const trimmed = rawHeader.trim()
+    const key = trimmed.toLowerCase()
+    const existing = byName.get(key) ?? (index === 0 ? titleProp : undefined)
+    if (existing) {
+      if (
+        existing.type === 'created_time' ||
+        existing.type === 'last_edited_time' ||
+        existing.type === 'created_by' ||
+        existing.type === 'last_edited_by' ||
+        existing.type === 'unique_id' ||
+        existing.type === 'formula' ||
+        existing.type === 'rollup' ||
+        existing.type === 'button' ||
+        existing.type === 'relation'
+      ) {
+        return
+      }
+      const opts =
+        existing.type === 'select' || existing.type === 'multi_select' || existing.type === 'status'
+          ? [...existing.config.options]
+          : undefined
+      if (opts) optionAdditions.set(existing.id, opts)
+      mapped.push({ index, id: existing.id, type: existing.type, ...(opts ? { options: opts } : {}) })
+      return
+    }
+    const base = trimmed || `Column ${String(index + 1)}`
+    let name = base
+    for (let n = 2; usedNames.has(name.toLowerCase()); n++) name = `${base} ${String(n)}`
+    usedNames.add(name.toLowerCase())
+    const inferred = inferColumn(
+      name,
+      body.map((r) => r[index] ?? ''),
+    )
+    steps.push({
+      op: 'addProperty',
+      id: inferred.property.id,
+      name: inferred.property.name,
+      type: inferred.property.type,
+      config: inferred.property.config as Record<string, unknown>,
+    })
+    addedColumns.push(inferred.property.name)
+    mapped.push({ index, id: inferred.property.id, type: inferred.property.type, parse: inferred.parse })
+  })
+
+  const rowValuesList: Record<string, unknown>[] = []
+  for (const fields of body) {
+    const values: Record<string, unknown> = {}
+    for (const col of mapped) {
+      const raw = (fields[col.index] ?? '').trim()
+      if (!raw) continue
+      if (col.parse) {
+        const parsed = col.parse(fields[col.index] ?? '')
+        if (parsed !== undefined) values[col.id] = parsed
+        continue
+      }
+      switch (col.type) {
+        case 'title':
+        case 'text':
+        case 'phone':
+          values[col.id] = fields[col.index] ?? ''
+          break
+        case 'url':
+          if (isHttpUrl(raw)) values[col.id] = raw
+          break
+        case 'email':
+          if (CSV_EMAIL.test(raw)) values[col.id] = raw
+          break
+        case 'number': {
+          const parsed = parseNumericSample(raw)
+          if (parsed) values[col.id] = parsed.value
+          break
+        }
+        case 'checkbox':
+          values[col.id] = CSV_TRUE.test(raw)
+          break
+        case 'date':
+          if (isIsoDate(raw)) values[col.id] = { start: raw }
+          break
+        case 'place':
+          values[col.id] = { name: raw }
+          break
+        case 'select':
+        case 'status': {
+          const opts = optionAdditions.get(col.id) ?? []
+          let opt = opts.find((o) => o.name.toLowerCase() === raw.toLowerCase())
+          if (!opt && !raw.includes(',')) {
+            opt = {
+              id: newId('opt'),
+              name: raw.slice(0, 100),
+              color: SELECT_PALETTE[opts.length % SELECT_PALETTE.length] ?? 'blue',
+            }
+            opts.push(opt)
+            optionAdditions.set(col.id, opts)
+          }
+          if (opt) values[col.id] = opt.id
+          break
+        }
+        case 'multi_select': {
+          const opts = optionAdditions.get(col.id) ?? []
+          const parts = raw
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean)
+          const ids: string[] = []
+          for (const part of parts) {
+            let opt = opts.find((o) => o.name.toLowerCase() === part.toLowerCase())
+            if (!opt) {
+              opt = {
+                id: newId('opt'),
+                name: part.slice(0, 100),
+                color: SELECT_PALETTE[opts.length % SELECT_PALETTE.length] ?? 'blue',
+              }
+              opts.push(opt)
+              optionAdditions.set(col.id, opts)
+            }
+            if (!ids.includes(opt.id)) ids.push(opt.id)
+          }
+          if (ids.length > 0) values[col.id] = ids
+          break
+        }
+        default:
+          break
+      }
+    }
+    if (Object.keys(values).length > 0) rowValuesList.push(values)
+  }
+
+  // Emit config updates for any existing select/multi_select/status properties that gained options.
+  for (const [propId, opts] of optionAdditions) {
+    const existing = schema.properties.find((p) => p.id === propId)
+    if (!existing) continue
+    if (existing.type === 'select' || existing.type === 'multi_select') {
+      if (opts.length > existing.config.options.length) {
+        steps.push({ op: 'setPropertyConfig', id: propId, config: { options: opts } })
+      }
+    } else if (existing.type === 'status') {
+      if (opts.length > existing.config.options.length) {
+        const addedIds = opts.slice(existing.config.options.length).map((o) => o.id)
+        const groups = existing.config.groups.map((g, idx) =>
+          idx === 0 ? { ...g, optionIds: [...g.optionIds, ...addedIds] } : g,
+        )
+        steps.push({ op: 'setPropertyConfig', id: propId, config: { ...existing.config, options: opts, groups } })
+      }
+    }
+  }
+
+  for (const values of rowValuesList) {
+    steps.push({ op: 'addRow', values })
+  }
+  return { steps, rowCount: rowValuesList.length, addedColumns }
 }

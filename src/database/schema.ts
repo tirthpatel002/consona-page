@@ -94,6 +94,12 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/
 export function validateSchema(schema: DatabaseSchema): DatabaseSchema {
   if (typeof schema.title !== 'string' || schema.title.length > 2_000)
     fail('invalid_title', 'The database title is too long.')
+  if (schema.description !== undefined && (typeof schema.description !== 'string' || schema.description.length > 4_000))
+    fail('invalid_title', 'The database description is too long.')
+  if (schema.icon !== undefined && (typeof schema.icon !== 'string' || schema.icon.length > 32))
+    fail('invalid_title', 'The database icon is too long.')
+  if (schema.showTitle !== undefined && typeof schema.showTitle !== 'boolean')
+    fail('invalid_title', 'showTitle must be a boolean.')
   if (!ID.test(schema.dataSourceId)) fail('invalid_data_source', 'The data source id is not valid.')
   if (schema.properties.length > MAX_PROPERTIES)
     fail('too_many_properties', `A database can have at most ${String(MAX_PROPERTIES)} properties.`)
@@ -322,6 +328,12 @@ export function convertValue(
     case 'relation':
     case 'rollup':
       return undefined
+    case 'verification':
+      return from.type === 'verification'
+        ? attempt(value)
+        : /^(verified|true|yes|1)$/i.test(text.trim())
+          ? attempt({ state: 'verified' })
+          : undefined
   }
 }
 
@@ -368,6 +380,15 @@ export function valueToText(property: Property, value: PropertyValue | undefined
     }
     case 'unique_id':
       return property.config.prefix === '' ? String(value) : `${property.config.prefix}-${String(value)}`
+    case 'verification': {
+      const v = value as PropertyValues['verification']
+      if (!v) return ''
+      if (v.state !== 'verified') return 'Unverified'
+      const parts = ['Verified']
+      if (v.owner?.name) parts.push(`by ${v.owner.name}`)
+      if (v.expiresAt) parts.push(`until ${v.expiresAt.slice(0, 10)}`)
+      return parts.join(' ')
+    }
     default:
       return String(value)
   }

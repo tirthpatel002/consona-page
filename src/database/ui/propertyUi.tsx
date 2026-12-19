@@ -4,20 +4,27 @@ import {
   ArrowRightToLine,
   ArrowUpAZ,
   AtSign,
+  BadgeCheck,
+  Calculator,
   Calendar,
   CheckSquare,
   ChevronDown,
   Clock,
+  Copy,
   EyeOff,
   File as FileIcon,
   Hash,
+  Layers,
   Link as LinkIcon,
   Link2,
   ListChecks,
+  ListFilter,
   ListTodo,
   MapPin,
   MousePointerClick,
+  Pencil,
   Phone,
+  Pin,
   Plus,
   Sigma,
   Trash2,
@@ -30,9 +37,11 @@ import {
 import { useState, type ReactNode } from 'react'
 import type { DatabaseStep } from '../engine'
 import { propertyType } from '../properties'
-import type { Property, PropertyType, SortRule, View } from '../types'
+import { calculationsFor } from '../query'
+import { PROPERTY_TYPES, type Calculation, type Property, type PropertyType, type SortRule, type View } from '../types'
 import { setColumnVisible, setColumnWrap, type ColumnState } from './model'
 import { Popover } from '../../editor/core'
+import { Select } from './select'
 
 const s = 15
 
@@ -61,6 +70,7 @@ export const PROPERTY_ICON: Readonly<Record<PropertyType, ReactNode>> = {
   rollup: <Sigma size={s} />,
   place: <MapPin size={s} />,
   button: <MousePointerClick size={s} />,
+  verification: <BadgeCheck size={s} />,
 }
 
 /** Everyday types offered straight from the "+" menu. The rest live under "More options". */
@@ -155,31 +165,46 @@ export function AddPropertyMenu({
   )
 }
 
-/** Click a column name to rename it, change its type, sort, hide, move or delete it. */
+/** Click a column name to rename, edit, change type, sort, filter, group, calculate, freeze, wrap, duplicate, hide or delete it. */
 export function PropertyHeaderMenu({
   column,
+  columnIndex,
   columns,
   allColumns,
   properties,
   view,
   locked,
   onEdit,
+  onEditProperty,
+  onFilterBy,
+  onGroupBy,
+  onCalculate,
   children,
 }: {
   readonly column: ColumnState
+  readonly columnIndex?: number
   readonly columns: readonly ColumnState[]
   readonly allColumns?: readonly ColumnState[]
   readonly properties: readonly Property[]
   readonly view: View
   readonly locked: boolean
   readonly onEdit: (steps: readonly DatabaseStep[]) => void
+  readonly onEditProperty?: (propertyId: string) => void
+  readonly onFilterBy?: (property: Property) => void
+  readonly onGroupBy?: (property: Property) => void
+  readonly onCalculate?: (propertyId: string, fn: Calculation) => void
   readonly children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const p = column.property
+  const p = column.source ?? column.property
   const baseColumns = allColumns ?? columns
   const wrapped = column.wrap ?? view.wrapCells
   const index = properties.findIndex((x) => x.id === p.id)
+  const visIndex = columnIndex ?? columns.findIndex((c) => c.property.id === p.id)
+  const frozenHere = visIndex >= 0 && view.frozenColumns === visIndex + 1
+  const changeableTypes = PROPERTY_TYPES.filter((t) => t !== 'title' && t !== 'relation' && t !== 'rollup')
+  const calcs = calculationsFor(column.property.type)
+  const currentCalc = view.calculations[p.id] ?? 'none'
   const sortBy = (direction: SortRule['direction']) => {
     setOpen(false)
     onEdit([{ op: 'updateView', id: view.id, changes: { sorts: [{ property: p.id, direction }] } }])
@@ -216,6 +241,31 @@ export function PropertyHeaderMenu({
       },
     ])
   }
+  const freezeUpTo = () => {
+    setOpen(false)
+    onEdit([
+      {
+        op: 'updateView',
+        id: view.id,
+        changes: { frozenColumns: frozenHere ? 0 : Math.max(0, visIndex + 1) },
+      },
+    ])
+  }
+  const duplicate = () => {
+    setOpen(false)
+    if (p.type === 'title') return
+    const id = newPropId()
+    onEdit([
+      {
+        op: 'addProperty',
+        id,
+        name: uniqueName(`${p.name} copy`, properties),
+        type: p.type,
+        config: p.config as Record<string, unknown>,
+      },
+      { op: 'reorderProperty', id, toIndex: index + 1 },
+    ])
+  }
   return (
     <Popover
       open={open}
@@ -246,7 +296,43 @@ export function PropertyHeaderMenu({
           if (next && next !== p.name) onEdit([{ op: 'renameProperty', id: p.id, name: next }])
         }}
       />
+      {!locked && p.type !== 'title' ? (
+        <div className="page-db__pop-row">
+          <span className="page-db__muted">Type</span>
+          <Select
+            aria-label={`Change type of ${p.name}`}
+            value={p.type}
+            onChange={(e) => {
+              const nextType = e.currentTarget.value as PropertyType
+              if (nextType !== p.type) {
+                setOpen(false)
+                onEdit([{ op: 'changePropertyType', id: p.id, type: nextType }])
+              }
+            }}
+          >
+            {changeableTypes.map((t) => (
+              <option key={t} value={t}>
+                {propertyType(t).label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : null}
       <ul className="page-db__menu" role="menu">
+        {!locked && onEditProperty ? (
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onEditProperty(p.id)
+              }}
+            >
+              <Pencil size={s} /> Edit property
+            </button>
+          </li>
+        ) : null}
         <li>
           <button
             type="button"
@@ -269,8 +355,82 @@ export function PropertyHeaderMenu({
             <ArrowDownAZ size={s} /> Sort descending
           </button>
         </li>
+        {onFilterBy ? (
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onFilterBy(column.property)
+              }}
+            >
+              <ListFilter size={s} /> Filter by column
+            </button>
+          </li>
+        ) : null}
+        {!locked && p.type !== 'files' ? (
+          <li>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                if (onGroupBy) onGroupBy(p)
+                else
+                  onEdit([
+                    {
+                      op: 'updateView',
+                      id: view.id,
+                      changes: { group: { property: p.id, hideEmpty: false, order: [], hidden: [] } },
+                    },
+                  ])
+              }}
+            >
+              <Layers size={s} /> Group by column
+            </button>
+          </li>
+        ) : null}
+        {!locked && calcs.length > 1 ? (
+          <li className="page-db__menu-inline">
+            <Calculator size={s} aria-hidden="true" />
+            <Select
+              aria-label={`Calculate ${p.name} from menu`}
+              value={currentCalc}
+              onChange={(e) => {
+                const fn = e.currentTarget.value as Calculation
+                setOpen(false)
+                if (onCalculate) onCalculate(p.id, fn)
+                else
+                  onEdit([
+                    {
+                      op: 'updateView',
+                      id: view.id,
+                      changes: { calculations: { ...view.calculations, [p.id]: fn } },
+                    },
+                  ])
+              }}
+            >
+              {calcs.map((fn) => (
+                <option key={fn} value={fn}>
+                  {fn === 'none' ? 'Calculate: None' : `Calculate: ${fn.replace(/_/g, ' ')}`}
+                </option>
+              ))}
+            </Select>
+          </li>
+        ) : null}
         {locked ? null : (
           <>
+            <li>
+              <button type="button" role="menuitem" onClick={freezeUpTo}>
+                <Pin size={s} /> {frozenHere ? 'Unfreeze columns' : 'Freeze up to this column'}
+              </button>
+            </li>
+            <li>
+              <button type="button" role="menuitem" onClick={toggleWrap}>
+                <WrapText size={s} /> {wrapped ? 'Stop wrapping column' : 'Wrap column'}
+              </button>
+            </li>
             <li>
               <button
                 type="button"
@@ -293,13 +453,15 @@ export function PropertyHeaderMenu({
                 <ArrowRightToLine size={s} /> Insert right
               </button>
             </li>
-            <li>
-              <button type="button" role="menuitem" onClick={toggleWrap}>
-                <WrapText size={s} /> {wrapped ? 'Stop wrapping column' : 'Wrap column'}
-              </button>
-            </li>
             {p.type === 'title' ? null : (
               <>
+                {p.type !== 'relation' && p.type !== 'rollup' ? (
+                  <li>
+                    <button type="button" role="menuitem" onClick={duplicate}>
+                      <Copy size={s} /> Duplicate property
+                    </button>
+                  </li>
+                ) : null}
                 <li>
                   <button type="button" role="menuitem" onClick={hide}>
                     <EyeOff size={s} /> Hide in view

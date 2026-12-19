@@ -7,6 +7,8 @@ import {
   COLORS,
   PROPERTY_TYPES,
   type Color,
+  type DateFormatOption,
+  type DateReminderOption,
   type DateValue,
   type FileValue,
   type NumberFormat,
@@ -19,6 +21,8 @@ import {
   type FilterNode,
   type SelectOption,
   type StatusGroup,
+  type StatusShowAs,
+  type VerificationValue,
 } from './types'
 import type { JsonValue } from '../editor/core/json'
 
@@ -70,7 +74,8 @@ function simple<
     | 'created_time'
     | 'last_edited_time'
     | 'created_by'
-    | 'last_edited_by',
+    | 'last_edited_by'
+    | 'verification',
 >(
   type: T,
   label: string,
@@ -181,7 +186,7 @@ export function isIsoDate(text: string): boolean {
   return check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d
 }
 
-const NUMBER_FORMATS: readonly NumberFormat[] = [
+export const NUMBER_FORMATS: readonly NumberFormat[] = [
   'number',
   'number_with_commas',
   'percent',
@@ -190,8 +195,15 @@ const NUMBER_FORMATS: readonly NumberFormat[] = [
   'pound',
   'yen',
   'rupee',
+  'cad',
+  'aud',
+  'chf',
+  'cny',
 ]
+export const DATE_FORMATS: readonly DateFormatOption[] = ['iso', 'us', 'eu', 'relative']
+export const DATE_REMINDERS: readonly DateReminderOption[] = ['none', 'on_day', '1_day_before', '1_week_before']
 const SHOW_AS: readonly NumberShowAs[] = ['number', 'bar', 'ring']
+const STATUS_SHOW_AS: readonly StatusShowAs[] = ['select', 'checkbox']
 
 function parseOptions(raw: unknown): Parsed<readonly SelectOption[]> {
   if (!Array.isArray(raw)) return bad('Options must be a list.')
@@ -251,7 +263,14 @@ function parseStatusConfig(raw: unknown): Parsed<PropertyConfigs['status']> {
   }
   if (new Set(groups.map((g) => g.id)).size !== groups.length) return bad('Duplicate status group id.')
   if (seen.size !== optionIds.size) return bad('Every status option must belong to exactly one group.')
-  return good({ options: options.value, groups })
+  const showAs = raw.showAs
+  if (showAs !== undefined && (typeof showAs !== 'string' || !(STATUS_SHOW_AS as readonly string[]).includes(showAs)))
+    return bad('Unknown status display.')
+  return good({
+    options: options.value,
+    groups,
+    ...(showAs !== undefined ? { showAs: showAs as StatusShowAs } : {}),
+  })
 }
 
 function parseDate(raw: unknown): Parsed<DateValue | null> {
@@ -356,7 +375,20 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
       if (typeof showAs !== 'string' || !(SHOW_AS as readonly string[]).includes(showAs)) return bad('Unknown display.')
       if (typeof divideBy !== 'number' || !Number.isFinite(divideBy) || divideBy <= 0)
         return bad('divideBy must be above zero.')
-      return good({ format: format as NumberFormat, showAs: showAs as NumberShowAs, divideBy })
+      if (
+        raw.color !== undefined &&
+        (typeof raw.color !== 'string' || !(COLORS as readonly string[]).includes(raw.color))
+      )
+        return bad('Unknown bar color.')
+      if (raw.showNumber !== undefined && typeof raw.showNumber !== 'boolean')
+        return bad('showNumber must be a boolean.')
+      return good({
+        format: format as NumberFormat,
+        showAs: showAs as NumberShowAs,
+        divideBy,
+        ...(raw.color !== undefined ? { color: raw.color as Color } : {}),
+        ...(raw.showNumber !== undefined ? { showNumber: raw.showNumber } : {}),
+      })
     },
     parseValue: (raw) =>
       raw === null || (typeof raw === 'number' && Number.isFinite(raw))
@@ -416,7 +448,32 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
       if (raw === undefined) return good({ includeTime: false })
       if (!isRecord(raw) || (raw.includeTime !== undefined && typeof raw.includeTime !== 'boolean'))
         return bad('Date settings: includeTime is true or false.')
-      return good({ includeTime: raw.includeTime === true })
+      if (
+        raw.dateFormat !== undefined &&
+        (typeof raw.dateFormat !== 'string' || !(DATE_FORMATS as readonly string[]).includes(raw.dateFormat))
+      )
+        return bad('Unknown date format.')
+      if (raw.timeZone !== undefined) {
+        if (typeof raw.timeZone !== 'string' || raw.timeZone.length > 64) return bad('Invalid time zone.')
+        if (raw.timeZone.trim() !== '') {
+          try {
+            new Intl.DateTimeFormat('en', { timeZone: raw.timeZone })
+          } catch {
+            return bad('Unknown time zone.')
+          }
+        }
+      }
+      if (
+        raw.reminder !== undefined &&
+        (typeof raw.reminder !== 'string' || !(DATE_REMINDERS as readonly string[]).includes(raw.reminder))
+      )
+        return bad('Unknown date reminder.')
+      return good({
+        includeTime: raw.includeTime === true,
+        ...(raw.dateFormat !== undefined ? { dateFormat: raw.dateFormat as DateFormatOption } : {}),
+        ...(typeof raw.timeZone === 'string' && raw.timeZone.trim() !== '' ? { timeZone: raw.timeZone.trim() } : {}),
+        ...(raw.reminder !== undefined ? { reminder: raw.reminder as DateReminderOption } : {}),
+      })
     },
     parseValue: (raw) => parseDate(raw),
     isEmpty: (v) => v === null || v === undefined,
@@ -578,14 +635,14 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
     label: 'Formula',
     computed: true,
     readOnly: true,
-    defaultConfig: () => ({ expression: '', resultType: 'text' }),
+    defaultConfig: () => ({ expression: '' }),
     parseConfig(raw) {
-      if (raw === undefined) return good({ expression: '', resultType: 'text' })
+      if (raw === undefined) return good({ expression: '' })
       if (!isRecord(raw)) return bad('Formula settings are missing.')
       const expression = raw.expression ?? ''
-      const resultType = raw.resultType ?? 'text'
+      const resultType = raw.resultType
       if (typeof expression !== 'string') return bad('A formula is text.')
-      if (!(FORMULA_RESULT_TYPES as readonly unknown[]).includes(resultType))
+      if (resultType !== undefined && !(FORMULA_RESULT_TYPES as readonly unknown[]).includes(resultType))
         return bad('A formula result is text, number, checkbox or date.')
       if (expression.trim() !== '') {
         try {
@@ -594,7 +651,10 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
           return bad(error instanceof Error ? error.message : 'The formula is not valid.')
         }
       }
-      return good({ expression, resultType: resultType as FormulaResultType })
+      return good({
+        expression,
+        ...(resultType !== undefined ? { resultType: resultType as FormulaResultType } : {}),
+      })
     },
     parseValue: () => bad('A formula is calculated.'),
     isEmpty: () => false,
@@ -665,6 +725,58 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
     parseValue: (raw) => (raw === null || raw === undefined ? good(null) : bad('A button holds no value.')),
     isEmpty: () => true,
   },
+  verification: simple('verification', 'Verification', {
+    parseValue(raw): Parsed<VerificationValue | null> {
+      if (raw === null) return good(null)
+      if (!isRecord(raw)) return bad('Verification must be an object or null.')
+      const state = raw.state
+      if (state !== 'verified' && state !== 'unverified')
+        return bad('Verification state must be "verified" or "unverified".')
+      let owner: PersonValue | null | undefined
+      if (raw.owner !== undefined && raw.owner !== null) {
+        if (!isRecord(raw.owner)) return bad('Verification owner must be a person.')
+        const id = typeof raw.owner.id === 'string' ? raw.owner.id.trim() : ''
+        const name = typeof raw.owner.name === 'string' ? raw.owner.name.trim() : ''
+        if (!id || !name) return bad('Verification owner needs an id and a name.')
+        let avatarUrl: string | undefined
+        if (raw.owner.avatarUrl !== undefined) {
+          if (typeof raw.owner.avatarUrl !== 'string') return bad('An avatar URL must be text.')
+          const trimmed = raw.owner.avatarUrl.trim()
+          if (trimmed !== '') {
+            if (trimmed.length > MAX_AVATAR_URL || !isSafeImageUrl(trimmed))
+              return bad('An avatar URL must be http(s) or a safe raster image data URL.')
+            avatarUrl = trimmed
+          }
+        }
+        owner = { id, name, ...(avatarUrl ? { avatarUrl } : {}) }
+      } else if (raw.owner === null) {
+        owner = null
+      }
+      let verifiedAt: string | null | undefined
+      if (raw.verifiedAt !== undefined && raw.verifiedAt !== null) {
+        if (typeof raw.verifiedAt !== 'string' || !isIsoDate(raw.verifiedAt))
+          return bad('verifiedAt must be an ISO date or date-time.')
+        verifiedAt = raw.verifiedAt
+      } else if (raw.verifiedAt === null) {
+        verifiedAt = null
+      }
+      let expiresAt: string | null | undefined
+      if (raw.expiresAt !== undefined && raw.expiresAt !== null) {
+        if (typeof raw.expiresAt !== 'string' || !isIsoDate(raw.expiresAt))
+          return bad('expiresAt must be an ISO date or date-time.')
+        expiresAt = raw.expiresAt
+      } else if (raw.expiresAt === null) {
+        expiresAt = null
+      }
+      return good({
+        state,
+        ...(owner !== undefined ? { owner } : {}),
+        ...(verifiedAt !== undefined ? { verifiedAt } : {}),
+        ...(expiresAt !== undefined ? { expiresAt } : {}),
+      })
+    },
+    isEmpty: (v) => v === null || v === undefined,
+  }),
 }
 
 export type AnyPropertyTypeDef = { [K in PropertyType]: PropertyTypeDef<K> }[PropertyType]

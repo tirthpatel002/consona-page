@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   List,
   Map as MapIcon,
+  Rss,
   Table2,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -33,4 +34,5 @@ export const VIEW_META: Readonly<Record<ViewLayout, ViewMeta>> = {
   map: { name: 'Map', blurb: 'Pins on a map from a place', icon: <MapIcon size={size} /> },
   form: { name: 'Form', blurb: 'Let people add rows by filling in a form', icon: <ClipboardList size={size} /> },
   dashboard: { name: 'Dashboard', blurb: 'Several views side by side', icon: <LayoutGrid size={size} /> },
+  feed: { name: 'Feed', blurb: 'Chronological stream of updates and posts', icon: <Rss size={size} /> },
 }

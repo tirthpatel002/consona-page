@@ -1,5 +1,5 @@
 import { matchesFilter, queryView, QueryError, validateFilter, type CalcResult, type RowGroup } from './query'
-import { propertyType, parseActionSteps } from './properties'
+import { isSafeImageUrl, propertyType, parseActionSteps } from './properties'
 import { runActionSteps, type ActionHooks } from './actions'
 import { ensureReverse, relationConfig, removeReverse, selfReverse, syncRelations } from './relations'
 import { resolveComputed } from './computed'
@@ -28,6 +28,8 @@ import type {
   DatabaseSchema,
   DatabaseTemplate,
   FilterNode,
+  PageLayoutConfig,
+  PersonValue,
   Property,
   PropertyConfigs,
   PropertyType,
@@ -43,6 +45,16 @@ import type {
 /** One small change. A batch of steps is applied whole or not at all. */
 export type DatabaseStep =
   | { readonly op: 'setTitle'; readonly title: string }
+  | {
+      readonly op: 'updateDatabase'
+      readonly changes: {
+        readonly title?: string
+        readonly description?: string
+        readonly icon?: string | null
+        readonly showTitle?: boolean
+        readonly pageLayout?: PageLayoutConfig | null
+      }
+    }
   | { readonly op: 'lock'; readonly locked: boolean }
   | {
       readonly op: 'addProperty'
@@ -66,6 +78,8 @@ export type DatabaseStep =
       readonly id?: string
       readonly values?: Readonly<Record<string, unknown>>
       readonly templateId?: string
+      readonly icon?: string | null
+      readonly cover?: string | null
     }
   | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
   /** Moves a row to the database's trash: its values and its page body stay, and it can be restored. */
@@ -75,6 +89,8 @@ export type DatabaseStep =
   /** Drops a trashed row for good. This is the only path that removes a row from storage. */
   | { readonly op: 'deleteRowForever'; readonly id: string }
   | { readonly op: 'setRowIcon'; readonly id: string; readonly icon: string | null }
+  | { readonly op: 'setRowCover'; readonly id: string; readonly cover: string | null }
+  | { readonly op: 'toggleReaction'; readonly id: string; readonly emoji: string; readonly actor?: string }
   /** Manual order: put row `id` immediately before row `before`, or last when `before` is null. */
   | { readonly op: 'moveRow'; readonly id: string; readonly before: string | null }
   /** Sets the same values on rows by id or by filter (all rows when neither is given). */
@@ -108,6 +124,8 @@ export type DatabaseStep =
       readonly op: 'addTemplate'
       readonly id?: string
       readonly name: string
+      readonly icon?: string | null
+      readonly isDefault?: boolean
       readonly values?: Readonly<Record<string, unknown>>
       readonly repeat?: RepeatInterval | null
     }
@@ -130,6 +148,7 @@ export type DatabaseEditErrorCode =
   | 'last_view'
   | 'store_failed'
   | 'nothing_to_undo'
+  | 'nothing_to_redo'
   | 'changed_since'
   | (string & {})
 
@@ -159,6 +178,8 @@ export interface DatabaseEditRequest {
   readonly requestId?: string
   /** Revision from the last read. A batch that changes the schema or views is refused when the database moved on. */
   readonly baseRevision?: number
+  /** Active actor stamping `createdBy` / `lastEditedBy` for this batch. */
+  readonly actor?: PersonValue
   readonly steps: readonly DatabaseStep[]
 }
 
@@ -200,6 +221,8 @@ export interface QueryResponse {
 export interface DatabaseEngineOptions {
   readonly store: DatabaseStore
   readonly now?: () => number
+  /** Default author identity for created_by / last_edited_by when not supplied per edit. */
+  readonly actor?: PersonValue
 }
 
 export interface DatabaseEngine {
@@ -217,6 +240,9 @@ export interface DatabaseEngine {
   query(id: string, request?: QueryRequest): Promise<QueryResponse>
   row(id: string, rowId: string): Promise<StoredRow | null>
   undo(id: string): Promise<DatabaseEditResult>
+  redo(id: string): Promise<DatabaseEditResult>
+  canUndo(id: string): boolean
+  canRedo(id: string): boolean
   /** Runs an automation's action (the host's scheduler calls this for recurring triggers). */
   runAutomation(id: string, automationId: string, hooks?: ActionHooks): Promise<ActionRunResult>
   /** Runs a button property's action for one row. */
@@ -228,6 +254,7 @@ export interface DatabaseEngine {
   instantiateTemplate(
     id: string,
     templateId: string,
+    actor?: PersonValue,
   ): Promise<{ readonly ok: boolean; readonly rowId?: string; readonly error?: string }>
 }
 
@@ -250,15 +277,104 @@ class Refusal extends Error {
 
 interface UndoEntry {
   readonly schemaBefore: StoredDatabase | null
+  readonly schemaAfter: StoredDatabase | null
   readonly schemaAfterRevision: number | null
   readonly rowsBefore: ReadonlyMap<string, StoredRow | null>
+  readonly rowsAfter: ReadonlyMap<string, StoredRow | null>
   readonly rowsAfterRevision: ReadonlyMap<string, number | null>
+}
+
+function resolveTemplateTokens(
+  schema: DatabaseSchema,
+  values: Readonly<Record<string, unknown>>,
+  nowMs: number,
+): Record<string, unknown> {
+  const isoFull = new Date(nowMs).toISOString().slice(0, 16)
+  const isoDay = isoFull.slice(0, 10)
+  const replaceInText = (text: string): string => text.replace(/@Today\b/gi, isoDay).replace(/@Now\b/gi, isoFull)
+  const out: Record<string, unknown> = {}
+  for (const [propId, raw] of Object.entries(values)) {
+    const prop = getProperty(schema, propId)
+    if (prop?.type === 'date') {
+      if (typeof raw === 'string') {
+        const lower = raw.trim().toLowerCase()
+        if (lower === '@today') {
+          out[propId] = { start: isoDay }
+          continue
+        }
+        if (lower === '@now') {
+          out[propId] = { start: isoFull }
+          continue
+        }
+      }
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const rec = raw as Record<string, unknown>
+        const next: Record<string, unknown> = { ...rec }
+        if (typeof rec.start === 'string') {
+          const lower = rec.start.trim().toLowerCase()
+          if (lower === '@today') next.start = isoDay
+          else if (lower === '@now') next.start = isoFull
+        }
+        if (typeof rec.end === 'string') {
+          const lower = rec.end.trim().toLowerCase()
+          if (lower === '@today') next.end = isoDay
+          else if (lower === '@now') next.end = isoFull
+        }
+        out[propId] = next
+        continue
+      }
+    }
+    if (typeof raw === 'string' && /@(?:today|now)\b/i.test(raw)) {
+      out[propId] = replaceInText(raw)
+      continue
+    }
+    out[propId] = raw
+  }
+  return out
+}
+
+const isDynamicDateToken = (v: unknown): boolean => typeof v === 'string' && /^@(?:today|now)$/i.test(v.trim())
+
+/**
+ * Validates template values like `parseRowValues`, while permitting dynamic `@Today` / `@Now` tokens
+ * in `date` properties (resolved at instantiation time by `resolveTemplateTokens`).
+ */
+function parseTemplateValues(
+  schema: DatabaseSchema,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, PropertyValue> {
+  const dynamicDates: Record<string, PropertyValue> = {}
+  const regular: Record<string, unknown> = {}
+  for (const [propId, raw] of Object.entries(values)) {
+    const prop = getProperty(schema, propId)
+    if (prop?.type === 'date') {
+      if (isDynamicDateToken(raw)) {
+        dynamicDates[propId] = { start: (raw as string).trim() }
+        continue
+      }
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const rec = raw as Record<string, unknown>
+        if (isDynamicDateToken(rec.start) || isDynamicDateToken(rec.end)) {
+          const start = typeof rec.start === 'string' ? rec.start.trim() : ''
+          const end = typeof rec.end === 'string' ? rec.end.trim() : undefined
+          if (start) {
+            dynamicDates[propId] = end ? { start, end } : { start }
+            continue
+          }
+        }
+      }
+    }
+    regular[propId] = raw
+  }
+  return { ...parseRowValues(schema, regular), ...dynamicDates }
 }
 
 export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEngine {
   const { store } = options
   const clock = options.now ?? Date.now
+  const defaultActor: PersonValue = options.actor ?? { id: 'local-author', name: LOCAL_AUTHOR }
   const undoStacks = new Map<string, UndoEntry[]>()
+  const redoStacks = new Map<string, UndoEntry[]>()
   const requestLogs = new Map<string, Map<string, DatabaseEditResult>>()
   // One batch at a time per database: batches read, compute and write, so they must not interleave.
   const queues = new Map<string, Promise<unknown>>()
@@ -306,6 +422,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const work = new Map<string, Record<string, PropertyValue> | null>()
       // A row's icon is not a property value, so it travels beside the values rather than inside them.
       const icons = new Map<string, string | null>()
+      const covers = new Map<string, string | null>()
+      const reactionsMap = new Map<string, Record<string, readonly string[]>>()
+      const activeActor: PersonValue = request.actor ?? defaultActor
       // Manual order changes, applied on top of the stored ranks when the batch commits.
       const ranks = new Map<string, number>()
       const added: string[] = []
@@ -385,6 +504,27 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             schema = validateSchema({ ...schema, title: s.title })
             touchedSchema.value = true
             break
+          case 'updateDatabase': {
+            schemaEditsLocked()
+            const next: Record<string, unknown> = { ...schema }
+            if (s.changes.title !== undefined) next.title = s.changes.title
+            if (s.changes.description !== undefined) {
+              if (s.changes.description === '') delete next.description
+              else next.description = s.changes.description
+            }
+            if (s.changes.icon !== undefined) {
+              if (s.changes.icon === null || s.changes.icon === '') delete next.icon
+              else next.icon = s.changes.icon
+            }
+            if (s.changes.showTitle !== undefined) next.showTitle = s.changes.showTitle
+            if (s.changes.pageLayout !== undefined) {
+              if (s.changes.pageLayout === null) delete next.pageLayout
+              else next.pageLayout = s.changes.pageLayout
+            }
+            schema = validateSchema(next as unknown as DatabaseSchema)
+            touchedSchema.value = true
+            break
+          }
           case 'lock':
             schema = { ...schema, locked: s.locked === true }
             touchedSchema.value = true
@@ -518,12 +658,20 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             if (currentValues(rid) !== null) throw new Refusal('duplicate_row', `Row "${rid}" already exists.`, index)
             const template = s.templateId ? schema.templates.find((t) => t.id === s.templateId) : undefined
             if (s.templateId && !template) throw new Refusal('invalid_step', `No template "${s.templateId}".`, index)
-            const parsed = parseRowValues(schema, { ...(template?.values ?? {}), ...(s.values ?? {}) })
+            const templateResolved = template ? resolveTemplateTokens(schema, template.values, clock()) : {}
+            const parsed = parseRowValues(schema, { ...templateResolved, ...(s.values ?? {}) })
             for (const property of schema.properties) {
               if (property.type === 'unique_id')
                 parsed[property.id] = (await store.allocateUniqueId(id, property.id)) as PropertyValue
             }
             touch(rid, parsed)
+            if (s.icon !== undefined) icons.set(rid, s.icon)
+            else if (template?.icon) icons.set(rid, template.icon)
+            if (s.cover !== undefined) {
+              if (s.cover !== null && !isSafeImageUrl(s.cover))
+                throw new Refusal('invalid_step', 'Cover must be a safe http(s) or raster image URL.', index)
+              covers.set(rid, s.cover)
+            }
             added.push(rid)
             break
           }
@@ -539,6 +687,28 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             if (s.icon !== null && (typeof s.icon !== 'string' || s.icon.length > 16))
               throw new Refusal('invalid_step', 'An icon is a short string or null.', index)
             icons.set(s.id, s.icon)
+            break
+          }
+          case 'setRowCover': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (s.cover !== null && (typeof s.cover !== 'string' || !isSafeImageUrl(s.cover)))
+              throw new Refusal('invalid_step', 'A cover must be an http(s) or raster image URL, or null.', index)
+            covers.set(s.id, s.cover)
+            break
+          }
+          case 'toggleReaction': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            const emoji = s.emoji.trim()
+            if (!emoji || emoji.length > 16) throw new Refusal('invalid_step', 'Invalid reaction emoji.', index)
+            const who = s.actor?.trim() || activeActor.id
+            const existing = reactionsMap.get(s.id) ?? { ...(rows.get(s.id)?.reactions ?? {}) }
+            const currentList = [...(existing[emoji] ?? [])]
+            const nextList = currentList.includes(who) ? currentList.filter((x) => x !== who) : [...currentList, who]
+            const nextReactions: Record<string, readonly string[]> = Object.fromEntries(
+              Object.entries(existing).filter(([k]) => k !== emoji),
+            )
+            if (nextList.length > 0) nextReactions[emoji] = nextList
+            reactionsMap.set(s.id, nextReactions)
             break
           }
           case 'deleteRow': {
@@ -692,10 +862,15 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             const template: DatabaseTemplate = {
               id: s.id ?? newId('tpl'),
               name: s.name,
-              values: parseRowValues(schema, s.values ?? {}),
+              ...(s.icon !== undefined ? { icon: s.icon } : {}),
+              ...(s.isDefault === true ? { isDefault: true } : {}),
+              values: parseTemplateValues(schema, s.values ?? {}),
               repeat: s.repeat ?? null,
             }
-            schema = validateSchema({ ...schema, templates: [...schema.templates, template] })
+            const existing = s.isDefault
+              ? schema.templates.map((t) => (t.isDefault ? { ...t, isDefault: false } : t))
+              : schema.templates
+            schema = validateSchema({ ...schema, templates: [...existing, template] })
             touchedSchema.value = true
             break
           }
@@ -703,6 +878,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             schemaEditsLocked()
             if (!schema.templates.some((t) => t.id === s.id))
               throw new Refusal('invalid_step', `No template "${s.id}".`, index)
+            const settingDefault = s.changes.isDefault === true
             schema = validateSchema({
               ...schema,
               templates: schema.templates.map((t) =>
@@ -710,9 +886,11 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
                   ? {
                       ...t,
                       ...s.changes,
-                      ...(s.changes.values ? { values: parseRowValues(schema, s.changes.values) } : {}),
+                      ...(s.changes.values ? { values: parseTemplateValues(schema, s.changes.values) } : {}),
                     }
-                  : t,
+                  : settingDefault && t.isDefault
+                    ? { ...t, isDefault: false }
+                    : t,
               ),
             })
             touchedSchema.value = true
@@ -736,8 +914,14 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const writes: RowWrite[] = []
       const deletes: string[] = []
       const rowsBefore = new Map<string, StoredRow | null>()
-      for (const rid of new Set([...work.keys(), ...icons.keys(), ...trash.keys()])) {
-        // A row can change only its icon, so the values come from the stored row when work has none for it.
+      for (const rid of new Set([
+        ...work.keys(),
+        ...icons.keys(),
+        ...covers.keys(),
+        ...reactionsMap.keys(),
+        ...trash.keys(),
+      ])) {
+        // A row can change only its icon, cover or reactions, so values come from the stored row when work has none for it.
         const values = work.has(rid) ? (work.get(rid) ?? null) : currentValues(rid)
         const stored = rows.get(rid)
         if (values === null) {
@@ -748,15 +932,29 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           continue
         }
         const iconChange = icons.has(rid) ? icons.get(rid) !== (stored?.icon ?? null) : false
+        const coverChange = covers.has(rid) ? covers.get(rid) !== (stored?.cover ?? null) : false
+        const reactionChange = reactionsMap.has(rid)
         const trashChange = trash.has(rid) ? (trash.get(rid) ?? null) !== (stored?.trashedAt ?? null) : false
-        if (stored && sameValues(stored.values, values) && !iconChange && !trashChange) continue
+        if (
+          stored &&
+          sameValues(stored.values, values) &&
+          !iconChange &&
+          !coverChange &&
+          !reactionChange &&
+          !trashChange
+        )
+          continue
         rowsBefore.set(rid, stored ?? null)
+        const isNew = !stored
         writes.push({
           id: rid,
           values,
           expectedRevision: stored ? stored.revision : null,
+          ...(isNew ? { createdBy: activeActor, lastEditedBy: activeActor } : { lastEditedBy: activeActor }),
           ...(ranks.has(rid) ? { rank: ranks.get(rid) } : {}),
           ...(icons.has(rid) ? { icon: icons.get(rid) ?? null } : {}),
+          ...(covers.has(rid) ? { cover: covers.get(rid) ?? null } : {}),
+          ...(reactionsMap.has(rid) ? { reactions: reactionsMap.get(rid) } : {}),
           ...(trash.has(rid) ? { trashedAt: trash.get(rid) ?? null } : {}),
         })
       }
@@ -802,8 +1000,15 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         // The partner side is repaired by the next edit; the batch itself has been applied.
       }
       const rowsAfterRevision = new Map<string, number | null>()
-      for (const row of written) rowsAfterRevision.set(row.id, row.revision)
-      for (const rid of deletes) rowsAfterRevision.set(rid, null)
+      const rowsAfter = new Map<string, StoredRow | null>()
+      for (const row of written) {
+        rowsAfterRevision.set(row.id, row.revision)
+        rowsAfter.set(row.id, row)
+      }
+      for (const rid of deletes) {
+        rowsAfterRevision.set(rid, null)
+        rowsAfter.set(rid, null)
+      }
       const result: DatabaseEditResult = {
         ok: true,
         revision,
@@ -820,12 +1025,15 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         const stack = undoStacks.get(id) ?? []
         stack.push({
           schemaBefore: afterSchema ? base : null,
+          schemaAfter: afterSchema,
           schemaAfterRevision: afterSchema ? afterSchema.revision : null,
           rowsBefore,
+          rowsAfter,
           rowsAfterRevision,
         })
         if (stack.length > LOG_LIMIT) stack.shift()
         undoStacks.set(id, stack)
+        redoStacks.delete(id)
         if (request.requestId !== undefined) {
           log.set(request.requestId, result)
           if (log.size > LOG_LIMIT) log.delete(log.keys().next().value as string)
@@ -912,9 +1120,11 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const text =
         property.type === 'created_time' || property.type === 'last_edited_time'
           ? new Date(property.type === 'created_time' ? row.createdAt : row.updatedAt).toISOString()
-          : property.type === 'created_by' || property.type === 'last_edited_by'
-            ? LOCAL_AUTHOR
-            : valueToText(property, row.values[property.id])
+          : property.type === 'created_by'
+            ? (row.createdBy?.name ?? defaultActor.name)
+            : property.type === 'last_edited_by'
+              ? (row.lastEditedBy?.name ?? row.createdBy?.name ?? defaultActor.name)
+              : valueToText(property, row.values[property.id])
       if (text !== '' && !(property.type === 'checkbox' && text === 'false')) values[property.name] = text
     }
     return { id: row.id, values }
@@ -947,6 +1157,10 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           for (const [rid, props] of Object.entries(result.editedProperties ?? {})) {
             if (!props.includes(automation.trigger.property)) continue
             const row = await store.getRow(id, rid)
+            if (automation.trigger.value !== undefined) {
+              const actual = row?.values[automation.trigger.property]
+              if (JSON.stringify(actual ?? null) !== JSON.stringify(automation.trigger.value)) continue
+            }
             await runActionSteps(api, automation.action, {
               databaseId: id,
               rowId: rid,
@@ -1014,7 +1228,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const db = await load(id)
       const stored = (await store.listRows(id)).filter((r) => r.trashedAt === undefined || r.trashedAt === null)
       const at = request.now ?? clock()
-      const computed = await resolveComputed(store, id, db.schema, stored, at)
+      const computed = await resolveComputed(store, id, db.schema, stored, at, 0, defaultActor)
       const rows = computed.rows
       const saved = request.viewId ? db.schema.views.find((v) => v.id === request.viewId) : db.schema.views[0]
       if (request.viewId && !saved) throw new Refusal('unknown_view', `No view "${request.viewId}".`)
@@ -1044,6 +1258,8 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         compact,
       }
     },
+    canUndo: (id) => (undoStacks.get(id)?.length ?? 0) > 0,
+    canRedo: (id) => (redoStacks.get(id)?.length ?? 0) > 0,
     undo: (id) =>
       serial(id, async () => {
         const stack = undoStacks.get(id) ?? []
@@ -1070,24 +1286,134 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           }
           const restore: RowWrite[] = []
           const drop: string[] = []
+          const redoBefore = new Map<string, StoredRow | null>()
           for (const [rid, before] of entry.rowsBefore) {
             const now = await store.getRow(id, rid)
+            redoBefore.set(rid, now)
             if (before)
               restore.push({
                 id: rid,
                 values: before.values,
                 rank: before.rank ?? null,
                 icon: before.icon ?? null,
+                cover: before.cover ?? null,
+                reactions: before.reactions ?? null,
                 trashedAt: before.trashedAt ?? null,
                 expectedRevision: now ? now.revision : null,
               })
             else if (now) drop.push(rid)
           }
+          let restoredSchema: StoredDatabase | null = null
           if (entry.schemaBefore)
-            await store.putDatabase(id, entry.schemaBefore.schema, { expectedRevision: db.revision })
-          if (restore.length) await store.putRows(id, restore)
+            restoredSchema = await store.putDatabase(id, entry.schemaBefore.schema, { expectedRevision: db.revision })
+          const written = restore.length ? await store.putRows(id, restore) : []
           if (drop.length) await store.removeRows(id, drop)
           stack.pop()
+          const redoAfterRev = new Map<string, number | null>()
+          const redoAfterRows = new Map<string, StoredRow | null>()
+          for (const row of written) {
+            redoAfterRev.set(row.id, row.revision)
+            redoAfterRows.set(row.id, row)
+          }
+          for (const rid of drop) {
+            redoAfterRev.set(rid, null)
+            redoAfterRows.set(rid, null)
+          }
+          const rstack = redoStacks.get(id) ?? []
+          rstack.push({
+            schemaBefore: restoredSchema ? db : null,
+            schemaAfter: restoredSchema,
+            schemaAfterRevision: restoredSchema ? restoredSchema.revision : null,
+            rowsBefore: redoBefore,
+            rowsAfter: redoAfterRows,
+            rowsAfterRevision: redoAfterRev,
+          })
+          if (rstack.length > LOG_LIMIT) rstack.shift()
+          redoStacks.set(id, rstack)
+          const after = await load(id)
+          return {
+            ok: true as const,
+            revision: after.revision,
+            rowsAdded: restore.filter((r) => !entry.rowsAfterRevision.get(r.id)).map((r) => r.id),
+            rowsChanged: restore.filter((r) => entry.rowsAfterRevision.get(r.id)).map((r) => r.id),
+            rowsDeleted: drop,
+            propertyIds: [],
+            viewIds: [],
+          }
+        } catch (error) {
+          return { ok: false as const, errors: [fromThrow(error)] }
+        }
+      }),
+    redo: (id) =>
+      serial(id, async () => {
+        const rstack = redoStacks.get(id) ?? []
+        const entry = rstack[rstack.length - 1]
+        if (!entry)
+          return {
+            ok: false,
+            errors: [{ code: 'nothing_to_redo', message: 'This engine has no undone batch to redo.' }],
+          }
+        try {
+          const db = await load(id)
+          if (entry.schemaAfterRevision !== null && db.revision !== entry.schemaAfterRevision)
+            throw new Refusal(
+              'changed_since',
+              'The database changed after that undo, so it cannot be redone without losing those changes.',
+            )
+          for (const [rid, rev] of entry.rowsAfterRevision) {
+            const now = await store.getRow(id, rid)
+            if ((now?.revision ?? null) !== rev)
+              throw new Refusal(
+                'changed_since',
+                'A row changed after that undo, so it cannot be redone without losing those changes.',
+              )
+          }
+          const restore: RowWrite[] = []
+          const drop: string[] = []
+          const undoBefore = new Map<string, StoredRow | null>()
+          for (const [rid, target] of entry.rowsBefore) {
+            const now = await store.getRow(id, rid)
+            undoBefore.set(rid, now)
+            if (target)
+              restore.push({
+                id: rid,
+                values: target.values,
+                rank: target.rank ?? null,
+                icon: target.icon ?? null,
+                cover: target.cover ?? null,
+                reactions: target.reactions ?? null,
+                trashedAt: target.trashedAt ?? null,
+                expectedRevision: now ? now.revision : null,
+              })
+            else if (now) drop.push(rid)
+          }
+          let redoneSchema: StoredDatabase | null = null
+          if (entry.schemaBefore)
+            redoneSchema = await store.putDatabase(id, entry.schemaBefore.schema, { expectedRevision: db.revision })
+          const written = restore.length ? await store.putRows(id, restore) : []
+          if (drop.length) await store.removeRows(id, drop)
+          rstack.pop()
+          const undoAfterRev = new Map<string, number | null>()
+          const undoAfterRows = new Map<string, StoredRow | null>()
+          for (const row of written) {
+            undoAfterRev.set(row.id, row.revision)
+            undoAfterRows.set(row.id, row)
+          }
+          for (const rid of drop) {
+            undoAfterRev.set(rid, null)
+            undoAfterRows.set(rid, null)
+          }
+          const ustack = undoStacks.get(id) ?? []
+          ustack.push({
+            schemaBefore: redoneSchema ? db : null,
+            schemaAfter: redoneSchema,
+            schemaAfterRevision: redoneSchema ? redoneSchema.revision : null,
+            rowsBefore: undoBefore,
+            rowsAfter: undoAfterRows,
+            rowsAfterRevision: undoAfterRev,
+          })
+          if (ustack.length > LOG_LIMIT) ustack.shift()
+          undoStacks.set(id, ustack)
           const after = await load(id)
           return {
             ok: true as const,
@@ -1122,11 +1448,11 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const config = property.config as PropertyConfigs['button']
       return runActionSteps(api, config.action, { databaseId: id, rowId, row }, hooks, config.confirm)
     },
-    instantiateTemplate: async (id, templateId) => {
+    instantiateTemplate: async (id, templateId, actor) => {
       const db = await store.getDatabase(id)
       if (!db?.schema.templates.some((t) => t.id === templateId))
         return { ok: false, error: `No template "${templateId}".` }
-      const added = await api.edit(id, { steps: [{ op: 'addRow', templateId }] })
+      const added = await api.edit(id, { steps: [{ op: 'addRow', templateId }], ...(actor ? { actor } : {}) })
       if (!added.ok) return { ok: false, error: added.errors.map((e) => e.message).join(' ') }
       const rowId = added.rowsAdded[0]
       if (!rowId) return { ok: false, error: 'No row was added.' }

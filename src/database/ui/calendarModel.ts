@@ -20,6 +20,12 @@ export function weekDays(iso: string, weekStart: 0 | 1 = 0): string[] {
   return Array.from({ length: 7 }, (_, i) => isoDay(ms - offset * DAY + i * DAY))
 }
 
+/** Whether an ISO date falls on Saturday (6) or Sunday (0). */
+export function isWeekendDay(iso: string): boolean {
+  const dow = new Date(dayMs(iso)).getUTCDay()
+  return dow === 0 || dow === 6
+}
+
 /** Rows by each day they cover (a date range covers every day from start to end, up to a year). */
 export function rowsByDay(
   rows: readonly StoredRow[],
@@ -43,6 +49,85 @@ export function rowsByDay(
   return out
 }
 
+export interface WeekSpanSegment {
+  readonly row: StoredRow
+  readonly startCol: number
+  readonly span: number
+  readonly lane: number
+  readonly continuesLeft: boolean
+  readonly continuesRight: boolean
+}
+
+/**
+ * Computes continuous horizontal multi-day bar segments for one week row (greedy interval packing into lanes).
+ * Only rows whose date range spans more than 1 day are returned as spanning bars; single-day rows stay in day cells.
+ */
+export function weekSpanSegments(
+  week: readonly string[],
+  rows: readonly StoredRow[],
+  propertyId: string,
+): {
+  readonly segments: readonly WeekSpanSegment[]
+  readonly laneCount: number
+  readonly multiDayIds: ReadonlySet<string>
+} {
+  if (week.length === 0) return { segments: [], laneCount: 0, multiDayIds: new Set() }
+  const firstDay = week[0] as string
+  const lastDay = week[week.length - 1] as string
+  const raw: { row: StoredRow; startCol: number; endCol: number; continuesLeft: boolean; continuesRight: boolean }[] =
+    []
+  const multiDayIds = new Set<string>()
+
+  for (const row of rows) {
+    const v = row.values[propertyId] as DateValue | undefined
+    if (!v?.start || !v.end) continue
+    const startIso = v.start.slice(0, 10)
+    const endIso = v.end.slice(0, 10)
+    if (endIso <= startIso) continue
+    multiDayIds.add(row.id)
+    if (endIso < firstDay || startIso > lastDay) continue
+    let startCol = -1
+    let endCol = -1
+    for (let i = 0; i < week.length; i++) {
+      const d = week[i] as string
+      if (d >= startIso && d <= endIso) {
+        if (startCol === -1) startCol = i
+        endCol = i
+      }
+    }
+    if (startCol === -1 || endCol === -1) continue
+    raw.push({
+      row,
+      startCol,
+      endCol,
+      continuesLeft: startIso < firstDay,
+      continuesRight: endIso > lastDay,
+    })
+  }
+
+  raw.sort((a, b) => a.startCol - b.startCol || b.endCol - b.startCol - (a.endCol - a.startCol))
+  const laneEnds: number[] = []
+  const segments: WeekSpanSegment[] = []
+  for (const item of raw) {
+    let lane = laneEnds.findIndex((endCol) => endCol < item.startCol)
+    if (lane === -1) {
+      lane = laneEnds.length
+      laneEnds.push(item.endCol)
+    } else {
+      laneEnds[lane] = item.endCol
+    }
+    segments.push({
+      row: item.row,
+      startCol: item.startCol,
+      span: item.endCol - item.startCol + 1,
+      lane,
+      continuesLeft: item.continuesLeft,
+      continuesRight: item.continuesRight,
+    })
+  }
+  return { segments, laneCount: laneEnds.length, multiDayIds }
+}
+
 /** The date value after moving a row's date so it starts on `day`; the length and any time of day stay. */
 export function moveDate(value: DateValue | undefined, day: string): DateValue {
   if (!value) return { start: day }
@@ -52,6 +137,19 @@ export function moveDate(value: DateValue | undefined, day: string): DateValue {
     ? isoDay(dayMs(value.end) + shift) + (value.end.length > 10 ? value.end.slice(10) : '')
     : undefined
   return { ...value, start: day + time, ...(end ? { end } : {}) }
+}
+
+/** Updates the end date of an event by dragging its right edge onto `endDay` (clamped to >= start). */
+export function resizeDateEnd(value: DateValue | undefined, endDay: string): DateValue | null {
+  if (!value) return null
+  const startDay = value.start.slice(0, 10)
+  if (endDay <= startDay) {
+    const { end: _drop, ...rest } = value
+    return rest
+  }
+  const timeSuffix =
+    value.start.length > 10 ? (value.end && value.end.length > 10 ? value.end.slice(10) : value.start.slice(10)) : ''
+  return { ...value, end: endDay + timeSuffix }
 }
 
 export function shiftMonth(year: number, month: number, by: number): { year: number; month: number } {

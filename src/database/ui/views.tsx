@@ -1,6 +1,7 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Popover } from '../../editor/core'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { ComputedResult } from '../computed'
 import { calculate, calculationsFor, type CalcResult } from '../query'
 import type { Calculation, DatabaseSchema, PersonValue, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, OneLineChips, RelationCell, type RelationOption } from './cells'
@@ -55,13 +56,16 @@ export interface ViewBodyProps {
   /** Schema edits from header menus (rename, sort, insert, hide, delete, add property). */
   readonly onEdit?: (steps: readonly DatabaseStep[]) => void
   readonly onMoreProperties?: () => void
-  /** Sub-items: depth per row, which rows have children, which are open, and the actions. */
+  /** Sub-items: depth per row, which rows have children, which are open, progress, and actions. */
   readonly nest?: {
     readonly depth: ReadonlyMap<string, number>
     readonly parents: ReadonlySet<string>
     readonly expanded: ReadonlySet<string>
+    readonly childCounts?: ReadonlyMap<string, number>
+    readonly progress?: ReadonlyMap<string, number>
     readonly toggle: (id: string) => void
     readonly addChild: (id: string) => void
+    readonly reparent?: (childId: string, parentId: string | null) => void
   }
   readonly onAddRowValues?: (values: Record<string, unknown>) => unknown
   /** Manual order: put a row before another, or last when `before` is null. */
@@ -69,11 +73,21 @@ export interface ViewBodyProps {
   readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
   /** Runs a button property's action for a row. */
   readonly onRunButton?: (rowId: string, property: Property) => void
-  /** Stored rows (relation ids), worked-out titles, candidates per relation and formula errors. */
+  /** Opens PropertiesPanel focused on one property from column header menu. */
+  readonly onEditProperty?: (propertyId: string) => void
+  /** Opens Filter panel with a condition for one column from header menu. */
+  readonly onFilterBy?: (property: Property) => void
+  /** Applies a quick drill-down filter (e.g. clicking a chart bar/slice). */
+  readonly onQuickFilter?: (propertyId: string, value: string) => void
+  /** Creates a new row in the target database of a relation property and returns its id. */
+  readonly onCreateRelated?: (relationProperty: Property, title: string) => Promise<string | null>
+  /** Stored rows (relation ids), worked-out titles, candidates per relation, formula errors, rich spans & rollups. */
   readonly stored?: ReadonlyMap<string, StoredRow>
   readonly titles?: ReadonlyMap<string, string>
   readonly candidates?: Readonly<Record<string, readonly RelationOption[]>>
   readonly errors?: Readonly<Record<string, Readonly<Record<string, string>>>>
+  readonly rich?: ComputedResult['rich']
+  readonly rollupOriginals?: ComputedResult['rollupOriginals']
 }
 
 /** One non-title cell: relation picker, read-only worked-out value, or the normal editor. */
@@ -98,6 +112,10 @@ function BodyCell({
         titles={props.titles ?? new Map()}
         options={props.candidates?.[source.id] ?? []}
         disabled={props.locked}
+        onOpenRelated={props.onOpen}
+        {...(props.onCreateRelated && !props.locked
+          ? { onCreateRelated: (title: string) => props.onCreateRelated?.(source, title) }
+          : {})}
         onCommit={(next) => {
           props.onCell(row.id, source, next)
         }}
@@ -112,7 +130,14 @@ function BodyCell({
           Error
         </span>
       )
-    return <CellDisplay property={column.property} row={row} />
+    return (
+      <CellDisplay
+        property={column.property}
+        row={row}
+        richSpans={props.rich?.[source.id]?.[row.id]}
+        rollupOriginal={props.rollupOriginals?.[source.id]?.[row.id]}
+      />
+    )
   }
   if (column.property.type === 'button') {
     const config = column.property.config
@@ -331,12 +356,16 @@ function Header({
       {props.onEdit ? (
         <PropertyHeaderMenu
           column={column}
+          columnIndex={index}
           columns={columns}
           allColumns={allColumns}
           properties={props.schema.properties}
           view={view}
           locked={locked}
           onEdit={props.onEdit}
+          onEditProperty={props.onEditProperty}
+          onFilterBy={props.onFilterBy}
+          onCalculate={props.onCalc}
         >
           <span className="page-db__th-icon" data-type={iconType} aria-hidden="true">
             {PROPERTY_ICON[iconType]}
@@ -531,6 +560,15 @@ export function TableView(props: ViewBodyProps) {
   // floats over the row the pointer is on instead. Wide frames keep the cell, where there is room.
   const narrow = useNarrowFrame()
   const [hovered, setHovered] = useState<{ id: string; top: number; right: number } | null>(null)
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
+  const toggleGroupCollapsed = (key: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
   const hoveredRow = hovered ? (rows.find((r) => r.id === hovered.id) ?? null) : null
   const shown = columns.filter((c) => c.visible)
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
@@ -620,10 +658,12 @@ export function TableView(props: ViewBodyProps) {
 
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
+    const childCount = props.nest?.childCounts?.get(r.id) ?? 0
+    const childProgress = props.nest?.progress?.get(r.id)
     return (
       <tr
         key={r.id}
-        className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
+        className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}${colors.rowText ? ` page-db__text--${colors.rowText}` : ''}`}
         data-row={r.id}
         onPointerEnter={(event) => {
           if (!narrow) return
@@ -640,27 +680,33 @@ export function TableView(props: ViewBodyProps) {
           if (narrow) setHovered(null)
         }}
         onDragOver={(event) => {
-          if (!manualOrder) return
+          if (!manualOrder && !props.nest?.reparent) return
           event.preventDefault()
           event.dataTransfer.dropEffect = 'move'
         }}
         onDrop={(event) => {
-          if (!manualOrder) return
           const dragged = event.dataTransfer.getData('text/plain')
-          if (!dragged) return
+          if (!dragged || dragged === r.id) return
           event.preventDefault()
           const box = event.currentTarget.getBoundingClientRect()
+          const relY = box.height > 0 ? (event.clientY - box.top) / box.height : 0.5
+          // When sub-items are active, dropping onto the middle band (or with Shift held) reparents under this row.
+          if (props.nest?.reparent && !locked && (event.shiftKey || (relY > 0.25 && relY < 0.75))) {
+            props.nest.reparent(dragged, r.id)
+            return
+          }
+          if (!manualOrder) return
           const target = moveTarget(order, dragged, r.id, event.clientY > box.top + box.height / 2)
           if (target) props.onMoveRow?.(target.id, target.before)
         }}
       >
         <td className="page-db__gutter">
-          {manualOrder ? (
+          {manualOrder || (props.nest?.reparent && !locked) ? (
             <button
               type="button"
               className="page-db__grip"
               aria-label="Drag to reorder row"
-              title="Drag to reorder"
+              title={props.nest?.reparent ? 'Drag to reorder or drop onto row to nest' : 'Drag to reorder'}
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData('text/plain', r.id)
@@ -682,6 +728,7 @@ export function TableView(props: ViewBodyProps) {
         {shown.map((c, i) => {
           const sticky = stickyLeft(shown, view, i)
           const cellColor = colors.cells[c.property.id]
+          const cellText = colors.cellTexts?.[c.property.id]
           const cellWrap = c.wrap ?? view.wrapCells
           const rowTitle = String(r.values[c.property.id] ?? '') || 'Untitled'
           return (
@@ -689,7 +736,7 @@ export function TableView(props: ViewBodyProps) {
               key={c.property.id}
               data-col-id={c.property.id}
               data-prop={c.property.name}
-              className={`page-db__td${cellWrap ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}`}
+              className={`page-db__td${cellWrap ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}${cellText ? ` page-db__text--${cellText}` : ''}`}
               style={{ width: c.width, minWidth: c.width, ...(sticky === undefined ? {} : { left: sticky }) }}
             >
               {c.property.type === 'title' ? (
@@ -732,6 +779,19 @@ export function TableView(props: ViewBodyProps) {
                       }}
                     />
                   </OneLineChips.Provider>
+                  {childCount > 0 ? (
+                    <span
+                      className="page-db__sub-badge"
+                      title={
+                        childProgress !== undefined
+                          ? `${String(childCount)} sub-items (${String(Math.round(childProgress * 100))}% done)`
+                          : `${String(childCount)} sub-items`
+                      }
+                    >
+                      {childCount}
+                      {childProgress !== undefined ? ` · ${String(Math.round(childProgress * 100))}%` : ''}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     className="page-db__open page-db__title-open"
@@ -839,40 +899,52 @@ export function TableView(props: ViewBodyProps) {
             <th className="page-db__fill" aria-hidden="true" />
           </tr>
         </thead>
-        {groupsOrAll.map((g) => (
-          <tbody key={g.key} className="page-db__group">
-            {groups ? (
-              <tr className="page-db__group-head">
-                <th colSpan={shown.length + 3} scope="colgroup">
-                  {/* The label sticks inside the cell: the cell itself spans the whole table, so pinning
-                      the cell does nothing once the columns scroll. */}
-                  <span className="page-db__group-label">
-                    {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
-                    {activeCalcs.length > 0 ? (
-                      <span className="page-db__group-calcs">
-                        {activeCalcs.map(({ column: col, fn }) => {
-                          const text = calcText(fn, calculate(col.property, g.rows, fn), col.property)
-                          if (!text) return null
-                          return (
-                            <span key={col.property.id} className="page-db__group-calc">
-                              <span className="page-db__group-calc-name">{CALC_LABEL[fn] ?? fn}</span>{' '}
-                              <span className="page-db__group-calc-val">{text}</span>
-                            </span>
-                          )
-                        })}
-                      </span>
-                    ) : null}
-                  </span>
-                </th>
-              </tr>
-            ) : null}
-            {windowed ? (
-              <WindowedRows rows={g.rows} frame={frame} span={shown.length + 3} render={row} />
-            ) : (
-              g.rows.map(row)
-            )}
-          </tbody>
-        ))}
+        {groupsOrAll.map((g) => {
+          const isCollapsed = Boolean(groups && collapsedGroups.has(g.key))
+          return (
+            <tbody key={g.key} className="page-db__group">
+              {groups ? (
+                <tr className="page-db__group-head">
+                  <th colSpan={shown.length + 3} scope="colgroup">
+                    {/* The label sticks inside the cell: the cell itself spans the whole table, so pinning
+                        the cell does nothing once the columns scroll. */}
+                    <span className="page-db__group-label">
+                      <button
+                        type="button"
+                        className="page-db__icon-btn page-db__group-toggle"
+                        aria-expanded={!isCollapsed}
+                        aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} group ${g.label || 'No value'}`}
+                        onClick={() => toggleGroupCollapsed(g.key)}
+                      >
+                        {isCollapsed ? '▸' : '▾'}
+                      </button>
+                      {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                      {activeCalcs.length > 0 ? (
+                        <span className="page-db__group-calcs">
+                          {activeCalcs.map(({ column: col, fn }) => {
+                            const text = calcText(fn, calculate(col.property, g.rows, fn), col.property)
+                            if (!text) return null
+                            return (
+                              <span key={col.property.id} className="page-db__group-calc">
+                                <span className="page-db__group-calc-name">{CALC_LABEL[fn] ?? fn}</span>{' '}
+                                <span className="page-db__group-calc-val">{text}</span>
+                              </span>
+                            )
+                          })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </th>
+                </tr>
+              ) : null}
+              {isCollapsed ? null : windowed ? (
+                <WindowedRows rows={g.rows} frame={frame} span={shown.length + 3} render={row} />
+              ) : (
+                g.rows.map(row)
+              )}
+            </tbody>
+          )
+        })}
         {rows.length === 0 && props.empty ? (
           <tbody className="page-db__emptyrow">
             <tr>
@@ -962,96 +1034,192 @@ export function TableView(props: ViewBodyProps) {
 }
 
 export function ListView(props: ViewBodyProps) {
-  const { view, columns, groups, rows, schema, now } = props
+  const { view, columns, groups, rows, schema, now, locked } = props
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
+  const toggleGroupCollapsed = (key: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
   const title = columns.find((c) => c.property.type === 'title')
-  // The view's own order is the reading order: people, then the status chips, tags, the date and the numbers,
-  // then the description, then the identifiers, as the reference's list carries them. The block wraps to fit
-  // whatever the row holds, so no value needs a column of its own.
   const extras = columns.filter((c) => c.visible && c.property.type !== 'title')
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
+  const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
+  const order = rows.map((r) => r.id)
+
   return (
     <div className="page-db__list" role="list" aria-label="Database list">
-      {groupsOrAll.map((g) => (
-        <div key={g.key} className="page-db__group">
-          {groups ? (
-            <div className="page-db__group-head">
-              {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
-            </div>
-          ) : null}
-          {g.rows.map((r) => {
-            const colors = colorsFor(schema, view, r, now)
-            const style: CSSProperties = {}
-            return (
-              <div
-                key={r.id}
-                role="listitem"
-                className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
-                data-row={r.id}
-                style={style}
-              >
-                <input
-                  type="checkbox"
-                  aria-label="Select row"
-                  checked={props.selected.has(r.id)}
-                  onChange={(e) => {
-                    props.onSelect(r.id, e.currentTarget.checked)
-                  }}
-                />
-                {title ? (
-                  <span className="page-db__list-title">
-                    <CellEditor
-                      property={title.property}
-                      row={r}
-                      disabled={props.locked}
-                      onCommit={(v) => {
-                        props.onCell(r.id, title.property, v)
-                      }}
-                    />
-                  </span>
-                ) : null}
-                <span className="page-db__list-props">
-                  {extras.map((c) => {
-                    // Every visible property keeps its cell, empty or not: a row that skipped its empty
-                    // values shifted the rest left and the columns stopped lining up down the page.
-                    const tint = colors.cells[c.property.id]
-                    return (
-                      <span
-                        key={c.property.id}
-                        className={`page-db__list-prop${tint ? ` page-db__tint--${tint}` : ''}`}
-                        title={c.property.name}
-                      >
-                        <CellDisplay property={c.property} row={r} />
-                      </span>
-                    )
-                  })}
-                </span>
+      {groupsOrAll.map((g) => {
+        const isCollapsed = Boolean(groups && collapsedGroups.has(g.key))
+        return (
+          <div key={g.key} className="page-db__group">
+            {groups ? (
+              <div className="page-db__group-head">
                 <button
                   type="button"
-                  className="page-db__open"
-                  aria-label="Open row"
-                  onClick={() => {
-                    props.onOpen(r.id)
-                  }}
+                  className="page-db__icon-btn page-db__group-toggle"
+                  aria-expanded={!isCollapsed}
+                  aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} group ${g.label || 'No value'}`}
+                  onClick={() => toggleGroupCollapsed(g.key)}
                 >
-                  Open
+                  {isCollapsed ? '▸' : '▾'}
                 </button>
-                {props.locked ? null : (
-                  <button
-                    type="button"
-                    className="page-db__icon-btn page-db__row-x"
-                    aria-label="Delete row"
-                    onClick={() => {
-                      props.onDelete(r.id)
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
+                {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
               </div>
-            )
-          })}
-        </div>
-      ))}
+            ) : null}
+            {isCollapsed
+              ? null
+              : g.rows.map((r) => {
+                  const colors = colorsFor(schema, view, r, now)
+                  const depth = props.nest?.depth.get(r.id) ?? 0
+                  const childCount = props.nest?.childCounts?.get(r.id) ?? 0
+                  const childProgress = props.nest?.progress?.get(r.id)
+                  const style: CSSProperties = depth > 0 ? { paddingLeft: `${String(depth * 1.25 + 0.5)}rem` } : {}
+                  return (
+                    <div
+                      key={r.id}
+                      role="listitem"
+                      className={`page-db__list-row${colors.row ? ` page-db__tint--${colors.row}` : ''}${colors.rowText ? ` page-db__text--${colors.rowText}` : ''}`}
+                      data-row={r.id}
+                      style={style}
+                      onDragOver={(event) => {
+                        if (!manualOrder) return
+                        event.preventDefault()
+                        event.dataTransfer.dropEffect = 'move'
+                      }}
+                      onDrop={(event) => {
+                        if (!manualOrder) return
+                        const dragged = event.dataTransfer.getData('text/plain')
+                        if (!dragged) return
+                        event.preventDefault()
+                        const box = event.currentTarget.getBoundingClientRect()
+                        const target = moveTarget(order, dragged, r.id, event.clientY > box.top + box.height / 2)
+                        if (target) props.onMoveRow?.(target.id, target.before)
+                      }}
+                    >
+                      {manualOrder ? (
+                        <button
+                          type="button"
+                          className="page-db__grip"
+                          aria-label="Drag to reorder row"
+                          title="Drag to reorder"
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData('text/plain', r.id)
+                            event.dataTransfer.effectAllowed = 'move'
+                          }}
+                        >
+                          ⠿
+                        </button>
+                      ) : null}
+                      {props.nest ? (
+                        props.nest.parents.has(r.id) ? (
+                          <button
+                            type="button"
+                            className="page-db__icon-btn page-db__expand"
+                            aria-expanded={props.nest.expanded.has(r.id)}
+                            aria-label={`${props.nest.expanded.has(r.id) ? 'Collapse' : 'Expand'} sub-items`}
+                            onClick={() => props.nest?.toggle(r.id)}
+                          >
+                            {props.nest.expanded.has(r.id) ? '▾' : '▸'}
+                          </button>
+                        ) : (
+                          <span className="page-db__expand-gap" />
+                        )
+                      ) : null}
+                      <input
+                        type="checkbox"
+                        aria-label="Select row"
+                        checked={props.selected.has(r.id)}
+                        onChange={(e) => {
+                          props.onSelect(r.id, e.currentTarget.checked)
+                        }}
+                      />
+                      {r.icon ? (
+                        <span className="page-db__row-icon" aria-hidden="true">
+                          {rowIconNode(r.icon)}
+                        </span>
+                      ) : null}
+                      {title ? (
+                        <span className="page-db__list-title">
+                          <CellEditor
+                            property={title.property}
+                            row={r}
+                            disabled={props.locked}
+                            onCommit={(v) => {
+                              props.onCell(r.id, title.property, v)
+                            }}
+                          />
+                          {childCount > 0 ? (
+                            <span className="page-db__sub-badge">
+                              {childCount}
+                              {childProgress !== undefined ? ` · ${String(Math.round(childProgress * 100))}%` : ''}
+                            </span>
+                          ) : null}
+                        </span>
+                      ) : null}
+                      <span className="page-db__list-props">
+                        {extras.map((c) => {
+                          const tint = colors.cells[c.property.id]
+                          const cellText = colors.cellTexts?.[c.property.id]
+                          return (
+                            <span
+                              key={c.property.id}
+                              className={`page-db__list-prop${tint ? ` page-db__tint--${tint}` : ''}${cellText ? ` page-db__text--${cellText}` : ''}`}
+                              title={c.property.name}
+                            >
+                              <CellDisplay
+                                property={c.property}
+                                row={r}
+                                richSpans={props.rich?.[c.property.id]?.[r.id]}
+                                rollupOriginal={props.rollupOriginals?.[c.property.id]?.[r.id]}
+                              />
+                            </span>
+                          )
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        className="page-db__open"
+                        aria-label="Open row"
+                        onClick={() => {
+                          props.onOpen(r.id)
+                        }}
+                      >
+                        Open
+                      </button>
+                      {props.locked ? null : (
+                        <button
+                          type="button"
+                          className="page-db__icon-btn page-db__row-x"
+                          aria-label="Delete row"
+                          onClick={() => {
+                            props.onDelete(r.id)
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+          </div>
+        )
+      })}
+      {locked ? null : (
+        <button
+          type="button"
+          className="page-db__newrow-btn page-db__list-new"
+          onClick={() => {
+            props.onAddRow()
+          }}
+        >
+          <Plus size={15} aria-hidden="true" /> New page
+        </button>
+      )}
     </div>
   )
 }

@@ -1,4 +1,6 @@
 export { DatabaseView, DRAWN_LAYOUTS } from './DatabaseView'
+export { FeedView } from './feed'
+export { AutomationsPanel } from './automations'
 export {
   DatabaseHostProvider,
   setDefaultDatabaseHost,

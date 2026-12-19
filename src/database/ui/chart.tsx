@@ -1,17 +1,31 @@
 import { useState, type ReactNode } from 'react'
-import { CHART_TYPES, chartData, donutSlices, type ChartType } from './chartModel'
-import type { Calculation } from '../types'
+import { CHART_TYPES, chartData, donutSlices, niceMax, type ChartSort, type ChartType } from './chartModel'
+import type { Calculation, Color, Property } from '../types'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
 import { formatNumber } from './model'
 
 const AGGREGATES: readonly Calculation[] = ['count', 'sum', 'average', 'median', 'min', 'max']
+const PALETTES = ['default', 'ocean', 'warm', 'forest', 'mono'] as const
 const W = 560
 const H = 260
 // Left padding fits a formatted currency tick ($500,000) without clipping it.
-const PAD = { l: 68, r: 12, t: 22, b: 40 }
+const PAD = { l: 68, r: 16, t: 24, b: 42 }
 
 const plain = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
+
+function optionColorFor(property: Property | undefined, key: string): Color | null {
+  if (!property || !key) return null
+  if (property.type === 'select' || property.type === 'multi_select' || property.type === 'status') {
+    const opt = property.config.options.find((o) => o.id === key || o.name === key)
+    if (opt && opt.color !== 'default') return opt.color
+    if (property.type === 'status') {
+      const grp = property.config.groups.find((g) => g.id === key || g.name === key)
+      if (grp && grp.color !== 'default') return grp.color
+    }
+  }
+  return null
+}
 
 /** Shows a bubble next to the pointer with the text of the hovered mark's <title> (kept for screen readers). */
 function Tip({ children }: { readonly children: ReactNode }) {
@@ -47,16 +61,66 @@ export function ChartView(props: ViewBodyProps) {
   const fn = (AGGREGATES as readonly unknown[]).includes(view.options['aggregate'])
     ? (view.options['aggregate'] as Calculation)
     : 'count'
+  const stacked = view.options['stacked'] === true && (type === 'bar' || type === 'hbar')
+  const showDataLabels = view.options['showDataLabels'] === true
+  const sortAxis: ChartSort =
+    view.options['sortAxis'] === 'label' ||
+    view.options['sortAxis'] === 'value_desc' ||
+    view.options['sortAxis'] === 'value_asc'
+      ? view.options['sortAxis']
+      : 'none'
+  const palette =
+    typeof view.options['palette'] === 'string' && (PALETTES as readonly string[]).includes(view.options['palette'])
+      ? view.options['palette']
+      : 'default'
+  const refLine =
+    typeof view.options['referenceLine'] === 'number' && Number.isFinite(view.options['referenceLine'])
+      ? view.options['referenceLine']
+      : null
+
   const valueProp = schema.properties.find((p) => p.id === view.options['valueProperty'] && p.type === 'number')
   const numbers = schema.properties.filter((p) => p.type === 'number')
-  const data = chartData(groups, rows, { ...(valueProp ? { property: valueProp } : {}), fn: valueProp ? fn : 'count' })
-  const setOpt = (patch: Record<string, string>) => {
-    props.onViewOptions?.({ ...view.options, ...patch })
+  const groupProp = view.group ? schema.properties.find((p) => p.id === view.group?.property) : undefined
+  const subGroupProp = view.subGroup ? schema.properties.find((p) => p.id === view.subGroup?.property) : undefined
+
+  const data = chartData(
+    groups,
+    rows,
+    { ...(valueProp ? { property: valueProp } : {}), fn: valueProp ? fn : 'count' },
+    { stacked, sortBy: sortAxis },
+  )
+  const axisMax = refLine !== null && refLine > data.max ? niceMax(refLine) : data.max
+  const setOpt = (patch: Record<string, string | boolean | number | null>) => {
+    const next: Record<string, unknown> = Object.fromEntries(
+      Object.entries(view.options).filter(([k]) => patch[k] !== null),
+    )
+    for (const [k, v] of Object.entries(patch)) {
+      if (v !== null) next[k] = v
+    }
+    props.onViewOptions?.(next as Record<string, ViewBodyProps['view']['options'][string]>)
   }
   const label = `${fn.slice(0, 1).toUpperCase()}${fn.slice(1)}`
   const unit = valueProp && fn !== 'count' ? `${label} of ${valueProp.name}` : 'Rows'
-  // Axis and tooltip numbers read the way the column itself reads them (currency, commas, percent).
   const num = (n: number) => (valueProp ? formatNumber(n, valueProp) : plain(n))
+
+  const drillDown = (categoryIndex: number) => {
+    if (!view.group || !props.onQuickFilter) return
+    const key = data.categoryKeys[categoryIndex]
+    if (key !== undefined && key !== '') props.onQuickFilter(view.group.property, key)
+  }
+
+  const seriesClass = (si: number, seriesKey: string, catKey?: string): string => {
+    if (palette === 'default') {
+      const optColor =
+        data.series.length > 1
+          ? optionColorFor(subGroupProp, seriesKey)
+          : catKey !== undefined
+            ? optionColorFor(groupProp, catKey)
+            : null
+      if (optColor) return `page-db__opt-${optColor}`
+    }
+    return `page-db__s${String(si % 8)}`
+  }
 
   let body
   if (type === 'number') {
@@ -75,13 +139,22 @@ export function ChartView(props: ViewBodyProps) {
     body = (
       <svg viewBox="0 0 400 220" className="page-db__chart-svg" role="img" aria-label={`Donut chart of ${unit}`}>
         {slices.length === 1 && slices[0] ? (
-          <circle cx="130" cy="110" r={(R + r) / 2} className={`page-db__s0`} fill="none" strokeWidth={R - r} />
+          <circle
+            cx="130"
+            cy="110"
+            r={(R + r) / 2}
+            className={`${seriesClass(0, 'all', data.categoryKeys[0])} page-db__slice`}
+            fill="none"
+            strokeWidth={R - r}
+            onClick={() => drillDown(0)}
+          />
         ) : (
           slices.map((s) => (
             <path
               key={s.index}
-              className={`page-db__s${String(s.index % 8)} page-db__slice`}
+              className={`${seriesClass(s.index, 'all', data.categoryKeys[s.index])} page-db__slice`}
               d={`M${pt(s.start, R)} A${String(R)} ${String(R)} 0 ${s.end - s.start > Math.PI ? 1 : 0} 1 ${pt(s.end, R)} L${pt(s.end, r)} A${String(r)} ${String(r)} 0 ${s.end - s.start > Math.PI ? 1 : 0} 0 ${pt(s.start, r)} Z`}
+              onClick={() => drillDown(s.index)}
             >
               <title>{`${data.categories[s.index] ?? ''}: ${num(totals[s.index] ?? 0)}`}</title>
             </path>
@@ -89,8 +162,13 @@ export function ChartView(props: ViewBodyProps) {
         )}
         <g className="page-db__legend">
           {data.categories.slice(0, 12).map((c, i) => (
-            <g key={c + String(i)} transform={`translate(250 ${String(20 + i * 16)})`}>
-              <rect width="10" height="10" className={`page-db__s${String(i % 8)}`} />
+            <g
+              key={c + String(i)}
+              transform={`translate(250 ${String(20 + i * 16)})`}
+              onClick={() => drillDown(i)}
+              style={{ cursor: view.group ? 'pointer' : undefined }}
+            >
+              <rect width="10" height="10" className={seriesClass(i, 'all', data.categoryKeys[i])} />
               <text x="16" y="9">{`${c} (${num(totals[i] ?? 0)})`}</text>
             </g>
           ))}
@@ -102,94 +180,218 @@ export function ChartView(props: ViewBodyProps) {
     const n = Math.max(1, data.categories.length)
     const plotW = W - PAD.l - PAD.r
     const plotH = H - PAD.t - PAD.b
-    const scale = (v: number) => (v / data.max) * (horizontal ? plotW : plotH)
+    const scale = (v: number) => (v / axisMax) * (horizontal ? plotW : plotH)
     const band = (horizontal ? plotH : plotW) / n
     const sc = data.series.length
-    const barSize = Math.max(2, (band * 0.7) / sc)
-    const ticks = [0, 0.5, 1].map((f) => f * data.max)
+    const barSize = stacked ? Math.max(4, band * 0.68) : Math.max(2, (band * 0.7) / sc)
+    const ticks = [0, 0.5, 1].map((f) => f * axisMax)
     body = (
-      <svg
-        viewBox={`0 0 ${String(W)} ${String(H)}`}
-        className="page-db__chart-svg"
-        role="img"
-        aria-label={`${type} chart of ${unit}`}
-      >
-        <text className="page-db__axis-label" x={PAD.l + plotW} y={12} textAnchor="end">
-          {unit}
-        </text>
-        {ticks.map((t) => {
-          const p = horizontal ? PAD.l + scale(t) : PAD.t + plotH - scale(t)
-          return (
-            <g key={t}>
-              <line
-                className="page-db__grid"
-                x1={horizontal ? p : PAD.l}
-                x2={horizontal ? p : PAD.l + plotW}
-                y1={horizontal ? PAD.t : p}
-                y2={horizontal ? PAD.t + plotH : p}
-              />
-              <text
-                className="page-db__tick"
-                x={horizontal ? p : PAD.l - 4}
-                y={horizontal ? H - PAD.b + 14 : p + 3}
-                textAnchor={horizontal ? 'middle' : 'end'}
-              >
-                {num(t)}
-              </text>
-            </g>
-          )
-        })}
-        {type === 'line'
-          ? data.series.map((s, si) => {
-              const pts = s.values.map(
-                (v, i) => `${String(PAD.l + band * (i + 0.5))},${String(PAD.t + plotH - scale(v))}`,
-              )
-              return (
-                <g key={s.label} className={`page-db__line page-db__s${String(si % 8)}`}>
-                  <polyline points={pts.join(' ')} fill="none" />
-                  {s.values.map((v, i) => (
-                    <circle key={i} cx={PAD.l + band * (i + 0.5)} cy={PAD.t + plotH - scale(v)} r="3">
-                      <title>{`${data.categories[i] ?? ''}: ${num(v)}`}</title>
-                    </circle>
-                  ))}
-                </g>
-              )
-            })
-          : data.series.map((s, si) =>
-              s.values.map((v, i) => {
-                const off = band * 0.15 + si * barSize
-                const len = scale(Math.max(0, v))
-                return (
-                  <rect
-                    key={`${s.label}${String(i)}`}
-                    className={`page-db__bar page-db__s${String(si % 8)}`}
-                    x={horizontal ? PAD.l : PAD.l + band * i + off}
-                    y={horizontal ? PAD.t + band * i + off : PAD.t + plotH - len}
-                    width={horizontal ? len : barSize}
-                    height={horizontal ? barSize : len}
-                  >
-                    <title>{`${data.categories[i] ?? ''}${sc > 1 ? ` / ${s.label}` : ''}: ${num(v)}`}</title>
-                  </rect>
-                )
-              }),
-            )}
-        {data.categories.map((c, i) => (
-          <text
-            key={c + String(i)}
-            className="page-db__tick"
-            x={horizontal ? PAD.l - 4 : PAD.l + band * (i + 0.5)}
-            y={horizontal ? PAD.t + band * (i + 0.5) + 3 : H - PAD.b + 14}
-            textAnchor={horizontal ? 'end' : 'middle'}
-          >
-            {c.length > 12 ? `${c.slice(0, 11)}…` : c}
+      <>
+        <svg
+          viewBox={`0 0 ${String(W)} ${String(H)}`}
+          className="page-db__chart-svg"
+          role="img"
+          aria-label={`${type} chart of ${unit}`}
+        >
+          <text className="page-db__axis-label" x={PAD.l + plotW} y={12} textAnchor="end">
+            {unit}
           </text>
-        ))}
-      </svg>
+          {ticks.map((t) => {
+            const p = horizontal ? PAD.l + scale(t) : PAD.t + plotH - scale(t)
+            return (
+              <g key={t}>
+                <line
+                  className="page-db__grid"
+                  x1={horizontal ? p : PAD.l}
+                  x2={horizontal ? p : PAD.l + plotW}
+                  y1={horizontal ? PAD.t : p}
+                  y2={horizontal ? PAD.t + plotH : p}
+                />
+                <text
+                  className="page-db__tick"
+                  x={horizontal ? p : PAD.l - 4}
+                  y={horizontal ? H - PAD.b + 14 : p + 3}
+                  textAnchor={horizontal ? 'middle' : 'end'}
+                >
+                  {num(t)}
+                </text>
+              </g>
+            )
+          })}
+          {refLine !== null ? (
+            <g className="page-db__chart-refline">
+              {horizontal ? (
+                <>
+                  <line
+                    x1={PAD.l + scale(refLine)}
+                    x2={PAD.l + scale(refLine)}
+                    y1={PAD.t}
+                    y2={PAD.t + plotH}
+                    strokeDasharray="4 3"
+                  />
+                  <text x={PAD.l + scale(refLine) + 3} y={PAD.t + 10} className="page-db__tick">
+                    Target: {num(refLine)}
+                  </text>
+                </>
+              ) : (
+                <>
+                  <line
+                    x1={PAD.l}
+                    x2={PAD.l + plotW}
+                    y1={PAD.t + plotH - scale(refLine)}
+                    y2={PAD.t + plotH - scale(refLine)}
+                    strokeDasharray="4 3"
+                  />
+                  <text
+                    x={PAD.l + plotW}
+                    y={PAD.t + plotH - scale(refLine) - 4}
+                    textAnchor="end"
+                    className="page-db__tick"
+                  >
+                    Target: {num(refLine)}
+                  </text>
+                </>
+              )}
+            </g>
+          ) : null}
+          {type === 'line' || type === 'area'
+            ? data.series.map((s, si) => {
+                const coords = s.values.map((v, i) => ({
+                  x: PAD.l + band * (i + 0.5),
+                  y: PAD.t + plotH - scale(v),
+                  v,
+                }))
+                const pts = coords.map((pt) => `${String(pt.x)},${String(pt.y)}`)
+                const areaPath =
+                  type === 'area' && coords.length > 0
+                    ? `M${String(coords[0]?.x ?? PAD.l)},${String(PAD.t + plotH)} ` +
+                      coords.map((pt) => `L${String(pt.x)},${String(pt.y)}`).join(' ') +
+                      ` L${String(coords[coords.length - 1]?.x ?? PAD.l)},${String(PAD.t + plotH)} Z`
+                    : null
+                return (
+                  <g key={s.label} className={`page-db__line ${seriesClass(si, s.key)}`}>
+                    {areaPath ? <path className="page-db__area" d={areaPath} /> : null}
+                    <polyline points={pts.join(' ')} fill="none" />
+                    {coords.map((pt, i) => (
+                      <g key={i}>
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r="3.5"
+                          onClick={() => drillDown(i)}
+                          style={{ cursor: view.group ? 'pointer' : undefined }}
+                        >
+                          <title>{`${data.categories[i] ?? ''}${sc > 1 ? ` / ${s.label}` : ''}: ${num(pt.v)}`}</title>
+                        </circle>
+                        {showDataLabels ? (
+                          <text className="page-db__data-label" x={pt.x} y={pt.y - 6} textAnchor="middle">
+                            {num(pt.v)}
+                          </text>
+                        ) : null}
+                      </g>
+                    ))}
+                  </g>
+                )
+              })
+            : stacked
+              ? data.categories.map((_, i) => {
+                  let acc = 0
+                  return data.series.map((s, si) => {
+                    const v = Math.max(0, s.values[i] ?? 0)
+                    const start = acc
+                    acc += v
+                    const len = scale(v)
+                    const off = band * 0.16
+                    const x = horizontal ? PAD.l + scale(start) : PAD.l + band * i + off
+                    const y = horizontal ? PAD.t + band * i + off : PAD.t + plotH - scale(acc)
+                    return (
+                      <g key={`${s.label}${String(i)}`}>
+                        <rect
+                          className={`page-db__bar ${seriesClass(si, s.key, data.categoryKeys[i])}`}
+                          x={x}
+                          y={y}
+                          width={horizontal ? len : barSize}
+                          height={horizontal ? barSize : len}
+                          onClick={() => drillDown(i)}
+                          style={{ cursor: view.group ? 'pointer' : undefined }}
+                        >
+                          <title>{`${data.categories[i] ?? ''}${sc > 1 ? ` / ${s.label}` : ''}: ${num(v)}`}</title>
+                        </rect>
+                        {showDataLabels && si === data.series.length - 1 && acc > 0 ? (
+                          <text
+                            className="page-db__data-label"
+                            x={horizontal ? PAD.l + scale(acc) + 4 : x + barSize / 2}
+                            y={horizontal ? y + barSize / 2 + 3 : y - 4}
+                            textAnchor={horizontal ? 'start' : 'middle'}
+                          >
+                            {num(acc)}
+                          </text>
+                        ) : null}
+                      </g>
+                    )
+                  })
+                })
+              : data.series.map((s, si) =>
+                  s.values.map((v, i) => {
+                    const off = band * 0.15 + si * barSize
+                    const len = scale(Math.max(0, v))
+                    const x = horizontal ? PAD.l : PAD.l + band * i + off
+                    const y = horizontal ? PAD.t + band * i + off : PAD.t + plotH - len
+                    return (
+                      <g key={`${s.label}${String(i)}`}>
+                        <rect
+                          className={`page-db__bar ${seriesClass(si, s.key, data.categoryKeys[i])}`}
+                          x={x}
+                          y={y}
+                          width={horizontal ? len : barSize}
+                          height={horizontal ? barSize : len}
+                          onClick={() => drillDown(i)}
+                          style={{ cursor: view.group ? 'pointer' : undefined }}
+                        >
+                          <title>{`${data.categories[i] ?? ''}${sc > 1 ? ` / ${s.label}` : ''}: ${num(v)}`}</title>
+                        </rect>
+                        {showDataLabels && v > 0 ? (
+                          <text
+                            className="page-db__data-label"
+                            x={horizontal ? x + len + 4 : x + barSize / 2}
+                            y={horizontal ? y + barSize / 2 + 3 : y - 4}
+                            textAnchor={horizontal ? 'start' : 'middle'}
+                          >
+                            {num(v)}
+                          </text>
+                        ) : null}
+                      </g>
+                    )
+                  }),
+                )}
+          {data.categories.map((c, i) => (
+            <text
+              key={c + String(i)}
+              className="page-db__tick"
+              x={horizontal ? PAD.l - 4 : PAD.l + band * (i + 0.5)}
+              y={horizontal ? PAD.t + band * (i + 0.5) + 3 : H - PAD.b + 14}
+              textAnchor={horizontal ? 'end' : 'middle'}
+            >
+              {c.length > 12 ? `${c.slice(0, 11)}…` : c}
+            </text>
+          ))}
+        </svg>
+        {data.series.length > 1 ? (
+          <div className="page-db__chart-legend" role="list" aria-label="Chart legend">
+            {data.series.map((s, si) => (
+              <span key={s.key} className="page-db__chart-legend-item" role="listitem">
+                <span className={`page-db__chart-swatch ${seriesClass(si, s.key)}`} aria-hidden="true" />
+                <span>{s.label}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </>
     )
   }
 
   return (
-    <div className="page-db__chart" data-type={type}>
+    <div className="page-db__chart" data-type={type} data-palette={palette}>
       <div className="page-db__cal-head">
         <Select
           aria-label="Chart type"
@@ -234,6 +436,66 @@ export function ChartView(props: ViewBodyProps) {
               </option>
             ))}
           </Select>
+        ) : null}
+        {(type === 'bar' || type === 'hbar') && data.series.length > 1 && !locked ? (
+          <button
+            type="button"
+            className={`page-db__btn${stacked ? ' is-active' : ''}`}
+            aria-pressed={stacked}
+            onClick={() => setOpt({ stacked: !stacked })}
+          >
+            {stacked ? 'Stacked' : 'Grouped'}
+          </button>
+        ) : null}
+        {type !== 'number' && !locked ? (
+          <>
+            <Select
+              aria-label="Chart axis sort"
+              value={sortAxis}
+              onChange={(e) => setOpt({ sortAxis: e.currentTarget.value })}
+            >
+              <option value="none">Group order</option>
+              <option value="label">A → Z</option>
+              <option value="value_desc">High → Low</option>
+              <option value="value_asc">Low → High</option>
+            </Select>
+            <Select
+              aria-label="Chart palette"
+              value={palette}
+              onChange={(e) => setOpt({ palette: e.currentTarget.value })}
+            >
+              {PALETTES.map((p) => (
+                <option key={p} value={p}>
+                  Palette: {p}
+                </option>
+              ))}
+            </Select>
+            {type !== 'donut' ? (
+              <>
+                <label className="page-db__check">
+                  <input
+                    type="checkbox"
+                    aria-label="Show data labels"
+                    checked={showDataLabels}
+                    onChange={(e) => setOpt({ showDataLabels: e.currentTarget.checked })}
+                  />
+                  <span>Labels</span>
+                </label>
+                <input
+                  type="number"
+                  className="page-db__input page-db__chart-refinput"
+                  aria-label="Reference target line"
+                  placeholder="Target line"
+                  defaultValue={refLine ?? ''}
+                  onBlur={(e) => {
+                    const raw = e.currentTarget.value.trim()
+                    if (raw === '') setOpt({ referenceLine: null })
+                    else if (Number.isFinite(Number(raw))) setOpt({ referenceLine: Number(raw) })
+                  }}
+                />
+              </>
+            ) : null}
+          </>
         ) : null}
         {!view.group ? (
           <span className="page-db__muted">Group by a property (Group tab) to split the chart.</span>

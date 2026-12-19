@@ -961,6 +961,25 @@
             }
           ]
         }
+      },
+      {
+        "id": "v_feed",
+        "name": "Programme feed",
+        "layout": "feed",
+        "filter": null,
+        "sorts": [],
+        "group": null,
+        "subGroup": null,
+        "columns": [],
+        "calculations": {},
+        "colors": [],
+        "openPagesIn": "side",
+        "wrapCells": false,
+        "frozenColumns": 1,
+        "showVerticalLines": true,
+        "options": {
+          "cardProperties": ["stage", "status", "owner", "target"]
+        }
       }
     ],
     "automations": [],

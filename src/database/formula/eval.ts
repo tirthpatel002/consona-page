@@ -6,7 +6,36 @@ export interface FDate {
   readonly ms: number
   readonly time: boolean
 }
-export type FValue = number | string | boolean | FDate | readonly FValue[] | null
+
+/** A related page/row object exposed to Formulas 2.0 (`current.prop("Hours")`). */
+export interface FPage {
+  readonly kind: 'page'
+  readonly id: string
+  readonly title: string
+  readonly prop: (name: string) => FValue
+}
+
+/** One styled text run produced by `style()` or `link()`. */
+export interface FStyleSpan {
+  readonly text: string
+  readonly styles?: readonly string[]
+  readonly url?: string
+}
+
+/** Rich formatted text value returned by `style()` or span concatenation. */
+export interface FStyled {
+  readonly kind: 'styled'
+  readonly spans: readonly FStyleSpan[]
+}
+
+/** A validated hyperlink returned by `link(label, url)`. */
+export interface FLink {
+  readonly kind: 'link'
+  readonly label: string
+  readonly url: string
+}
+
+export type FValue = number | string | boolean | FDate | FPage | FStyled | FLink | readonly FValue[] | null
 
 export class FormulaRuntimeError extends Error {
   constructor(message: string) {
@@ -30,10 +59,87 @@ const DAY = 86_400_000
 
 const isDate = (v: unknown): v is FDate =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && (v as FDate).kind === 'date'
+export const isPage = (v: unknown): v is FPage =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && (v as FPage).kind === 'page'
+export const isStyled = (v: unknown): v is FStyled =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && (v as FStyled).kind === 'styled'
+export const isLink = (v: unknown): v is FLink =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && (v as FLink).kind === 'link'
 const isList = (v: unknown): v is readonly FValue[] => Array.isArray(v)
 
+const VALID_STYLES = new Set([
+  'b',
+  'bold',
+  'i',
+  'italic',
+  'u',
+  'underline',
+  's',
+  'strikethrough',
+  'c',
+  'code',
+  'gray',
+  'brown',
+  'orange',
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+  'pink',
+  'red',
+  'gray_background',
+  'brown_background',
+  'orange_background',
+  'yellow_background',
+  'green_background',
+  'blue_background',
+  'purple_background',
+  'pink_background',
+  'red_background',
+])
+
+const normalizeStyleToken = (raw: string): string | null => {
+  const token = raw.trim().toLowerCase()
+  if (!VALID_STYLES.has(token)) return null
+  if (token === 'bold') return 'b'
+  if (token === 'italic') return 'i'
+  if (token === 'underline') return 'u'
+  if (token === 'strikethrough') return 's'
+  if (token === 'code') return 'c'
+  return token
+}
+
+const safeLinkUrl = (raw: string): string | null => {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? trimmed : null
+  } catch {
+    return null
+  }
+}
+
+export function toSpans(v: FValue): readonly FStyleSpan[] {
+  if (v === null) return []
+  if (isStyled(v)) return v.spans
+  if (isLink(v)) return [{ text: v.label, ...(v.url ? { url: v.url } : {}) }]
+  const text = toText(v)
+  return text ? [{ text }] : []
+}
+
 export const typeName = (v: FValue): string =>
-  v === null ? 'empty' : isList(v) ? 'list' : isDate(v) ? 'date' : typeof v
+  v === null
+    ? 'empty'
+    : isList(v)
+      ? 'list'
+      : isDate(v)
+        ? 'date'
+        : isPage(v)
+          ? 'page'
+          : isStyled(v) || isLink(v)
+            ? 'string'
+            : typeof v
 
 const fail = (message: string): never => {
   throw new FormulaRuntimeError(message)
@@ -48,13 +154,20 @@ export const truthy = (v: FValue): boolean =>
         ? v !== 0
         : typeof v === 'string'
           ? v !== ''
-          : true
+          : isStyled(v)
+            ? toText(v) !== ''
+            : isLink(v)
+              ? v.label !== '' || v.url !== ''
+              : true
 
 export const toText = (v: FValue): string => {
   if (v === null) return ''
   if (typeof v === 'string') return v
   if (typeof v === 'number') return Number.isFinite(v) ? String(Math.round(v * 1e12) / 1e12) : 'NaN'
   if (typeof v === 'boolean') return String(v)
+  if (isPage(v)) return v.title
+  if (isStyled(v)) return v.spans.map((s) => s.text).join('')
+  if (isLink(v)) return v.url ? `${v.label} (${v.url})` : v.label
   if (isDate(v))
     return new Date(v.ms)
       .toISOString()
@@ -87,6 +200,10 @@ const date = (v: FValue): FDate => {
 export function equal(a: FValue, b: FValue): boolean {
   if (a === null || b === null) return a === b
   if (isDate(a) && isDate(b)) return a.ms === b.ms
+  if (isPage(a) && isPage(b)) return a.id === b.id
+  if (isPage(a) && typeof b === 'string') return a.title === b
+  if (typeof a === 'string' && isPage(b)) return a === b.title
+  if (isStyled(a) || isStyled(b) || isLink(a) || isLink(b)) return toText(a) === toText(b)
   if (isList(a) && isList(b)) return a.length === b.length && a.every((x, i) => equal(x, b[i] as FValue))
   return a === b
 }
@@ -94,7 +211,12 @@ export function equal(a: FValue, b: FValue): boolean {
 export function compare(a: FValue, b: FValue): number {
   if (isDate(a) && isDate(b)) return a.ms - b.ms
   if (typeof a === 'number' && typeof b === 'number') return a - b
-  if (typeof a === 'string' && typeof b === 'string') return a < b ? -1 : a > b ? 1 : 0
+  if (isPage(a) && isPage(b)) return a.title < b.title ? -1 : a.title > b.title ? 1 : 0
+  if ((typeof a === 'string' || isStyled(a) || isLink(a)) && (typeof b === 'string' || isStyled(b) || isLink(b))) {
+    const sa = toText(a)
+    const sb = toText(b)
+    return sa < sb ? -1 : sa > sb ? 1 : 0
+  }
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b)
   if (a === null && b === null) return 0
   if (a === null) return 1
@@ -259,9 +381,38 @@ export const FUNCTIONS: Readonly<Record<string, Spec>> = {
   count: f(1, 1, ([xs]) => list(xs as FValue).length),
   padStart: f(3, 3, ([a, n, p]) => str(a as FValue).padStart(checkLen(num(n as FValue)), str(p as FValue))),
   padEnd: f(3, 3, ([a, n, p]) => str(a as FValue).padEnd(checkLen(num(n as FValue)), str(p as FValue))),
-  link: f(2, 2, ([label, url]) => `${str(label as FValue)} (${str(url as FValue)})`),
-  style: f(1, many, ([a]) => str(a as FValue)),
-  unstyle: f(1, 2, ([a]) => str(a as FValue)),
+  link: f(2, 2, ([label, url]) => {
+    const labelText = str(label as FValue)
+    const rawUrl = str(url as FValue)
+    const valid = safeLinkUrl(rawUrl)
+    return { kind: 'link', label: labelText, url: valid ?? '' }
+  }),
+  style: f(1, many, ([a, ...rest]) => {
+    const tokens = rest.map((t) => normalizeStyleToken(str(t))).filter((t): t is string => t !== null)
+    const base = toSpans(a as FValue)
+    if (tokens.length === 0) return { kind: 'styled', spans: base }
+    return {
+      kind: 'styled',
+      spans: base.map((span) => ({
+        ...span,
+        styles: [...new Set([...(span.styles ?? []), ...tokens])],
+      })),
+    }
+  }),
+  unstyle: f(1, 2, ([a, target]) => {
+    if (!isStyled(a)) return toText(a as FValue)
+    if (target === undefined) return toText(a)
+    const drop = normalizeStyleToken(str(target))
+    if (!drop) return a
+    return {
+      kind: 'styled',
+      spans: a.spans.map((span) => ({
+        ...span,
+        styles: (span.styles ?? []).filter((s) => s !== drop),
+      })),
+    }
+  }),
+  id: f(0, 1, ([a]) => (isPage(a) ? a.id : '')),
   test: f(2, 2, ([a, p]) => safeRegex(str(p as FValue)).test(str(a as FValue).slice(0, 10_000))),
   replaceRegex: f(3, 3, ([a, p, y]) =>
     str(a as FValue)
@@ -314,9 +465,11 @@ export const FUNCTIONS: Readonly<Record<string, Spec>> = {
       .map(toText)
       .join(str(sep as FValue)),
   ),
-  concat: f(1, many, (a) =>
-    a.every(isList) ? a.flatMap((x) => [...(x as readonly FValue[])]) : a.map(toText).join(''),
-  ),
+  concat: f(1, many, (a) => {
+    if (a.every(isList)) return a.flatMap((x) => [...(x as readonly FValue[])])
+    if (a.some((x) => isStyled(x) || isLink(x))) return { kind: 'styled', spans: a.flatMap((x) => toSpans(x)) }
+    return a.map(toText).join('')
+  }),
   contains: f(2, 2, ([a, b]) =>
     isList(a) ? a.some((x) => equal(x, b as FValue)) : str(a as FValue).includes(str(b as FValue)),
   ),
@@ -419,6 +572,8 @@ class Run {
     const b = this.eval(r, scope)
     switch (op) {
       case '+':
+        if (isStyled(a) || isStyled(b) || isLink(a) || isLink(b))
+          return { kind: 'styled', spans: [...toSpans(a), ...toSpans(b)] }
         if (typeof a === 'string' || typeof b === 'string') return toText(a) + toText(b)
         return num(a) + num(b)
       case '-':
@@ -458,7 +613,14 @@ class Run {
     }
     switch (name) {
       case 'prop': {
-        arity(1, 1)
+        arity(1, 2)
+        if (args.length === 2) {
+          const recv = this.eval(args[0] as Expr, scope)
+          const nameArg = str(this.eval(args[1] as Expr, scope))
+          if (recv === null) return null
+          if (!isPage(recv)) fail(`Cannot read prop("${nameArg}") from ${typeName(recv)}.`)
+          return (recv as FPage).prop(nameArg)
+        }
         return this.ctx.prop(str(this.eval(args[0] as Expr, scope)))
       }
       case 'if': {
@@ -563,4 +725,107 @@ export function evaluateFormula(source: string, ctx: FormulaContext): FormulaRes
     return { ok: false, message: error instanceof Error ? error.message : 'Invalid formula.' }
   }
   return evaluateExpr(expr, ctx)
+}
+
+/** Infers the database FormulaResultType from a sample evaluated formula value. */
+export function inferResultTypeFromValue(value: FValue): 'text' | 'number' | 'checkbox' | 'date' {
+  if (typeof value === 'number') return 'number'
+  if (typeof value === 'boolean') return 'checkbox'
+  if (isDate(value)) return 'date'
+  return 'text'
+}
+
+/** Best-effort static/dynamic inference of formula result type from expression text and optional sample result. */
+export function inferFormulaResultType(
+  expression: string,
+  sampleValue?: FValue,
+): 'text' | 'number' | 'checkbox' | 'date' {
+  if (sampleValue !== undefined && sampleValue !== null) return inferResultTypeFromValue(sampleValue)
+  const trimmed = expression.trim()
+  if (!trimmed) return 'text'
+  try {
+    const ast = parseFormula(trimmed)
+    switch (ast.kind) {
+      case 'num':
+        return 'number'
+      case 'bool':
+        return 'checkbox'
+      case 'str':
+        return 'text'
+      case 'unary':
+        return ast.op === '-' ? 'number' : 'checkbox'
+      case 'binary':
+        if (['==', '!=', '<', '>', '<=', '>=', '&&', '||'].includes(ast.op)) return 'checkbox'
+        if (['-', '*', '/', '%', '^'].includes(ast.op)) return 'number'
+        return 'text'
+      case 'call':
+        if (
+          [
+            'abs',
+            'ceil',
+            'floor',
+            'round',
+            'sqrt',
+            'cbrt',
+            'exp',
+            'log10',
+            'log2',
+            'ln',
+            'sign',
+            'pow',
+            'mod',
+            'pi',
+            'e',
+            'add',
+            'subtract',
+            'multiply',
+            'divide',
+            'min',
+            'max',
+            'sum',
+            'mean',
+            'median',
+            'count',
+            'length',
+            'toNumber',
+            'dateBetween',
+            'timestamp',
+            'year',
+            'month',
+            'date',
+            'day',
+            'hour',
+            'minute',
+            'findIndex',
+          ].includes(ast.name)
+        )
+          return 'number'
+        if (
+          ['not', 'empty', 'equal', 'unequal', 'and', 'or', 'contains', 'includes', 'some', 'every', 'test'].includes(
+            ast.name,
+          )
+        )
+          return 'checkbox'
+        if (
+          [
+            'now',
+            'today',
+            'parseDate',
+            'fromTimestamp',
+            'dateAdd',
+            'dateSubtract',
+            'dateStart',
+            'dateEnd',
+            'start',
+            'end',
+          ].includes(ast.name)
+        )
+          return 'date'
+        return 'text'
+      default:
+        return 'text'
+    }
+  } catch {
+    return 'text'
+  }
 }
