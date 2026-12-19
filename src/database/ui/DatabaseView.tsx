@@ -1238,16 +1238,42 @@ function Loaded({
             />
           </span>
           {readOnly ? null : (
-            <button
-              type="button"
-              className="page-db__btn"
-              onClick={() => {
-                edit([{ op: 'lock', locked: !locked }])
-                setMoreOpen(false)
-              }}
-            >
-              {locked ? 'Unlock this database' : 'Lock this database'}
-            </button>
+            <>
+              <div className="page-db__more-row">
+                <button
+                  type="button"
+                  className="page-db__btn"
+                  disabled={!handle.canUndo}
+                  onClick={() => {
+                    void handle.undo()
+                    setMoreOpen(false)
+                  }}
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  className="page-db__btn"
+                  disabled={!handle.canRedo}
+                  onClick={() => {
+                    void handle.redo()
+                    setMoreOpen(false)
+                  }}
+                >
+                  Redo
+                </button>
+              </div>
+              <button
+                type="button"
+                className="page-db__btn"
+                onClick={() => {
+                  edit([{ op: 'lock', locked: !locked }])
+                  setMoreOpen(false)
+                }}
+              >
+                {locked ? 'Unlock this database' : 'Lock this database'}
+              </button>
+            </>
           )}
         </Popover>
         {readOnly ? null : (

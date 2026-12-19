@@ -30,8 +30,8 @@
 .native-table__table {
   width: 100%;
   /* Four columns of real text stop being readable before this width; below it the shell scrolls sideways
-     instead of squeezing every word onto its own line. */
-  min-width: 30rem;
+     instead of squeezing words into mid-word breaks. */
+  min-width: 36rem;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
