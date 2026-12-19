@@ -172,15 +172,30 @@
   border-left: 1px solid color-mix(in oklab, currentColor 12%, transparent);
 }
 
-/* Document typography. Zero-specificity reset first, so the rules below (and block styles) win. */
-.ProseMirror :where(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, pre, figure, hr) {
+/* Document typography. True zero-specificity reset first, and :where(.ProseMirror) on tag rules (0,0,1)
+   so document prose always styles bare tags while NEVER overriding classed UI inside embedded blocks/databases. */
+:where(
+  .ProseMirror h1,
+  .ProseMirror h2,
+  .ProseMirror h3,
+  .ProseMirror h4,
+  .ProseMirror h5,
+  .ProseMirror h6,
+  .ProseMirror p,
+  .ProseMirror ul,
+  .ProseMirror ol,
+  .ProseMirror blockquote,
+  .ProseMirror pre,
+  .ProseMirror figure,
+  .ProseMirror hr
+) {
   margin: 0;
 }
-.ProseMirror :where(h1, h2, h3, h4, h5, h6) {
+:where(.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6) {
   font-size: inherit;
   font-weight: inherit;
 }
-.ProseMirror :where(ul, ol) {
+:where(.ProseMirror ul, .ProseMirror ol) {
   padding: 0;
 }
 .ProseMirror {
@@ -190,21 +205,21 @@
 .ProseMirror > * + * {
   margin-top: 0.6em;
 }
-.ProseMirror h1 {
+:where(.ProseMirror) h1 {
   font-size: var(--page-h1-size);
   line-height: var(--page-h1-line);
   letter-spacing: var(--page-h1-tracking);
   font-weight: 700;
   margin-bottom: 0.4em;
 }
-.ProseMirror h2 {
+:where(.ProseMirror) h2 {
   font-size: var(--page-h2-size);
   line-height: var(--page-h2-line);
   letter-spacing: var(--page-h2-tracking);
   font-weight: 600;
   margin-top: 1.4em;
 }
-.ProseMirror h3 {
+:where(.ProseMirror) h3 {
   font-size: var(--page-h3-size);
   line-height: var(--page-h3-line);
   font-weight: 600;
@@ -219,24 +234,24 @@
   font-weight: 700;
   margin: 0 0 0.5em;
 }
-.ProseMirror p {
+:where(.ProseMirror) p {
   font-size: var(--page-body-size);
   line-height: var(--page-body-line);
 }
-.ProseMirror ul {
+:where(.ProseMirror) ul {
   list-style: disc;
   padding-left: 1.4em;
 }
-.ProseMirror ol {
+:where(.ProseMirror) ol {
   list-style: decimal;
   padding-left: 1.4em;
 }
-.ProseMirror blockquote {
+:where(.ProseMirror) blockquote {
   border-left: 3px solid color-mix(in oklab, currentColor 25%, transparent);
   padding-left: 1em;
   opacity: 0.85;
 }
-.ProseMirror code {
+:where(.ProseMirror) code {
   font-family: ui-monospace, monospace;
   font-size: 0.9em;
   padding: 0.1em 0.3em;
@@ -882,7 +897,7 @@
   font: inherit;
   cursor: pointer;
 }
-.ProseMirror a {
+:where(.ProseMirror) a {
   color: var(--page-info);
   text-decoration: underline;
   cursor: pointer;

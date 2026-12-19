@@ -2,8 +2,8 @@
 .page-db {
   --db-gutter: 32px;
   --db-row-h: var(--page-row-height);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  font-size: var(--page-ui-md);
+  line-height: 1.45;
   color: var(--page-fg);
   display: flex;
   flex-direction: column;
@@ -15,11 +15,21 @@
   padding: 1rem;
   color: var(--page-muted-fg);
 }
-.page-db button,
-.page-db select,
-.page-db input {
+/* Isolate database UI chrome from ProseMirror document prose & browser form defaults at (0,1,0) so every
+   classed rule below wins cleanly without specificity wars. */
+.page-db :where(button, select, input, textarea) {
   font: inherit;
   color: inherit;
+}
+.page-db :where(p, h1, h2, h3, h4) {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.page-db :where(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .page-db__head {
   display: flex;
@@ -43,12 +53,24 @@
   outline: none;
 }
 .page-db__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  box-sizing: border-box;
+  height: 26px;
   border: var(--page-border-width) solid var(--page-border);
-  background: transparent;
-  border-radius: var(--page-r-2);
-  padding: 0.125rem 0.5rem;
+  background: var(--page-bg);
+  border-radius: var(--page-r-control);
+  padding: 0 0.55rem;
+  font-size: var(--page-ui-md);
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  color: var(--page-muted-fg);
+  color: var(--page-fg);
+  transition:
+    background 0.1s ease,
+    border-color 0.1s ease;
 }
 /* A button inside a table cell is a 20px control like a chip: anything taller sets
    the row height and breaks the 32px rhythm. */
@@ -419,8 +441,11 @@
 .page-db__empty,
 .page-db__count {
   margin: 0;
+  padding-top: 0.25rem;
   color: var(--page-muted-fg);
-  font-size: 0.8125rem;
+  font-size: var(--page-ui-sm);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 /* table */
@@ -458,7 +483,7 @@
   white-space: nowrap;
   text-align: left;
   font-weight: 500;
-  font-size: 0.8125rem;
+  font-size: var(--page-ui-sm);
   color: var(--page-muted-fg);
   height: var(--page-header-row-height);
   padding: 0;
@@ -2087,10 +2112,10 @@ tfoot .page-db__td.is-frozen {
   height: 20px;
   padding: 0 7px;
   border: var(--page-border-width) solid var(--page-border);
-  border-radius: var(--page-r-2);
+  border-radius: var(--page-r-control);
   background: var(--page-bg);
   color: var(--page-fg);
-  font-size: 0.72rem;
+  font-size: var(--page-ui-sm);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -2397,7 +2422,7 @@ tfoot .page-db__td.is-frozen {
 }
 .page-db__tick,
 .page-db__legend text {
-  font-size: 10px;
+  font-size: var(--page-ui-xs);
   fill: var(--page-muted-fg);
 }
 .page-db__s0 {
@@ -2793,9 +2818,10 @@ tfoot .page-db__td.is-frozen {
   padding-top: 0.25rem;
 }
 .page-db__title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 .page-db__title::placeholder {
   color: color-mix(in oklab, var(--page-muted-fg) 55%, transparent);
@@ -2819,8 +2845,9 @@ tfoot .page-db__td.is-frozen {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+  font-size: var(--page-ui-md);
   font-weight: 500;
-  padding: 0.375rem 0.5rem;
+  padding: 0.35rem 0.5rem;
 }
 .page-db__tab-icon {
   display: inline-flex;
@@ -2841,7 +2868,7 @@ tfoot .page-db__td.is-frozen {
   align-items: center;
   gap: 0.25rem;
   opacity: 1;
-  font-size: 0.8125rem;
+  font-size: var(--page-ui-md);
 }
 .page-db__toolbar {
   gap: 0.125rem;
@@ -2910,8 +2937,10 @@ tfoot .page-db__td.is-frozen {
 }
 .page-db__new .page-db__btn--primary {
   margin-left: 0;
-  border-radius: var(--page-r-2);
-  padding: 0.25rem 0.75rem;
+  border-radius: var(--page-r-control);
+  padding: 0 0.7rem;
+  height: 26px;
+  font-size: var(--page-ui-md);
   font-weight: 600;
 }
 .page-db__new .page-db__btn--primary:not(:only-child):first-child {
@@ -3534,21 +3563,24 @@ tfoot .page-db__td.is-frozen {
   color: rgba(55, 53, 47, 0.6);
 }
 
-/* Styled select (replaces native dropdowns) */
+/* Styled select (replaces native dropdowns) — shares exact height, border, radius, and type scale with .page-db__btn */
 .page-db__sel {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  box-sizing: border-box;
+  height: 26px;
   min-width: 0;
   max-width: 100%;
-  padding: 3px 8px;
+  padding: 0 8px;
   font: inherit;
-  font-size: 13px;
-  color: inherit;
-  background: rgba(55, 53, 47, 0.05);
-  border: 1px solid transparent;
-  border-radius: 6px;
+  font-size: var(--page-ui-md);
+  line-height: 1;
+  color: var(--page-fg);
+  background: var(--page-bg);
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-control);
   cursor: pointer;
   text-align: left;
   transition:
@@ -3556,13 +3588,13 @@ tfoot .page-db__td.is-frozen {
     border-color 0.1s ease;
 }
 .page-db__sel:hover:not(:disabled) {
-  background: rgba(55, 53, 47, 0.1);
+  background: var(--page-hover-fill);
 }
 .page-db__sel:focus-visible,
 .page-db__sel[aria-expanded='true'] {
   outline: none;
-  background: rgba(35, 131, 226, 0.08);
-  border-color: rgba(35, 131, 226, 0.5);
+  background: var(--page-focus-fill);
+  border-color: var(--page-selection);
 }
 .page-db__sel:disabled {
   opacity: 0.5;
@@ -3574,7 +3606,7 @@ tfoot .page-db__td.is-frozen {
   white-space: nowrap;
 }
 .page-db__sel-empty {
-  color: rgba(55, 53, 47, 0.4);
+  color: var(--page-muted-fg);
 }
 .page-db__sel-chev {
   flex: none;
@@ -3595,18 +3627,18 @@ tfoot .page-db__td.is-frozen {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 5px 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--page-ui-md);
   text-align: left;
   color: inherit;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--page-r-control);
   cursor: pointer;
 }
 .page-db__sel-item.is-active {
-  background: rgba(55, 53, 47, 0.08);
+  background: var(--page-hover-fill);
 }
 .page-db__sel-item[aria-selected='true'] {
   font-weight: 600;
@@ -4521,9 +4553,10 @@ tfoot .page-db__td.is-frozen {
   width: 100%;
   border: 0;
   background: transparent;
-  padding: 0.1rem 0;
+  padding: 0 0.25rem;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--page-ui-sm);
+  line-height: 1.4;
   color: var(--page-muted-fg);
 }
 .page-db__description:focus-visible {
@@ -4930,12 +4963,12 @@ tfoot .page-db__td.is-frozen {
   align-items: center;
   gap: 0.45rem;
   min-width: 0;
-  font-size: 0.8125rem;
+  font-size: var(--page-ui-md);
   font-weight: 600;
   color: var(--page-fg);
 }
 .page-db__feed-time {
-  font-size: 0.75rem;
+  font-size: var(--page-ui-sm);
   color: var(--page-muted-fg);
 }
 .page-db__feed-title {
@@ -4943,7 +4976,7 @@ tfoot .page-db__td.is-frozen {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 1rem;
+  font-size: var(--page-ui-lg);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -4956,7 +4989,7 @@ tfoot .page-db__td.is-frozen {
   padding: 0;
   text-align: left;
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--page-ui-lg);
   font-weight: 600;
   color: var(--page-fg);
   cursor: pointer;
@@ -4974,7 +5007,7 @@ tfoot .page-db__td.is-frozen {
 }
 .page-db__feed-summary {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--page-ui-md);
   line-height: 1.5;
   color: var(--page-fg);
 }
@@ -5531,13 +5564,15 @@ tfoot .page-db__td.is-frozen {
 
 /* Chart legend, area fill, reference line, option colors & palettes */
 .page-db__chart-refinput {
+  box-sizing: border-box;
+  height: 26px;
   width: 6.75rem;
   flex: none;
-  padding: 0.2rem 0.45rem;
+  padding: 0 8px;
   border: var(--page-border-width) solid var(--page-border);
-  border-radius: var(--page-r-2);
+  border-radius: var(--page-r-control);
   background: var(--page-bg);
-  font-size: 0.8125rem;
+  font-size: var(--page-ui-md);
 }
 .page-db__chart-legend {
   display: flex;

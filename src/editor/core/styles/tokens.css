@@ -31,6 +31,7 @@
   --page-r-0: var(--page-radius);
   --page-r-1: calc(var(--page-r-0) - var(--page-radius-step));
   --page-r-2: max(2px, calc(var(--page-r-1) - var(--page-radius-step)));
+  --page-r-control: 5px;
   --page-r-atom: max(2px, calc(var(--page-r-2) - 2px));
 
   --page-surface-pad-x: 0.625rem;
@@ -65,6 +66,15 @@
   --page-h3-line: 28px;
   --page-body-size: 16px;
   --page-body-line: 26.4px;
+
+  /*
+   * Strict 4-step UI chrome type scale shared by toolbars, databases, popovers, cards, and block controls
+   * so every surface outside document prose speaks one consistent visual hierarchy.
+   */
+  --page-ui-xs: 11px;
+  --page-ui-sm: 12px;
+  --page-ui-md: 13px;
+  --page-ui-lg: 16px;
 
   /*
    * Density, as tokens: one place for the numbers a reader feels (row heights, paddings, control sizes) so the
