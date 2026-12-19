@@ -1,7 +1,19 @@
 import type { Editor } from '@tiptap/core'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 import { moveBlocksTo } from '../operations/operations'
-import { autoScrollDelta, dropSlot, isNoopMove, slotY } from './dropTarget'
+import { nestedConfig } from './blockEntries'
+import {
+  autoScrollDelta,
+  dropSlot,
+  isNoopMove,
+  NESTABLE_DROP_CONTAINERS,
+  planContainerDrop,
+  slotY,
+  type ContainerDropCandidate,
+  type ContainerDropChild,
+} from './dropTarget'
 
 const THRESHOLD = 4
 
@@ -50,6 +62,74 @@ function topLevelBlocks(view: EditorView): Block[] {
   return blocks
 }
 
+const COLUMN_CONTAINERS = new Set(['columnList', 'column'])
+
+function canMoveSliceTo(doc: PMNode, from: number, to: number, target: number): boolean {
+  if (to <= from || to > doc.content.size) return false
+  if (target >= from && target <= to) return false
+  try {
+    const scratch = new Transform(doc).delete(from, to)
+    const insertPos = scratch.mapping.map(target)
+    const $insert = scratch.doc.resolve(insertPos)
+    return $insert.parent.canReplace($insert.index(), $insert.index(), doc.slice(from, to).content)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Resolves a drop target inside nested block containers (`toggleBlock`, `calloutBlock`, `card`, `tabPanel`,
+ * and any container declared via `NESTED_BLOCKS_STORAGE` outside columns/lists).
+ */
+export function resolveContainerDropTarget(
+  editor: Editor,
+  context: { readonly x: number; readonly y: number; readonly from: number; readonly to: number },
+): DropProposal | null {
+  const { view } = editor
+  const cfg = nestedConfig(editor.storage)
+  const owners = new Set(cfg.owners)
+  const allowed = new Set<string>([...NESTABLE_DROP_CONTAINERS, ...cfg.containers])
+  for (const col of COLUMN_CONTAINERS) allowed.delete(col)
+  for (const owner of owners) allowed.delete(owner)
+
+  const candidates: ContainerDropCandidate[] = []
+  const doc = view.state.doc
+  doc.descendants((node, pos) => {
+    if (!allowed.has(node.type.name)) return true
+    const dom = view.nodeDOM(pos)
+    if (!(dom instanceof HTMLElement)) return true
+    const rect = dom.getBoundingClientRect()
+    const innerEl = dom.querySelector<HTMLElement>('.page-container__children') ?? dom
+    const innerRect = innerEl.getBoundingClientRect()
+    const children: ContainerDropChild[] = []
+    node.forEach((child, offset) => {
+      const childPos = pos + 1 + offset
+      const childDom = view.nodeDOM(childPos)
+      if (childDom instanceof HTMLElement) {
+        children.push({ pos: childPos, nodeSize: child.nodeSize, rect: childDom.getBoundingClientRect() })
+      }
+    })
+    candidates.push({
+      pos,
+      nodeSize: node.nodeSize,
+      depth: doc.resolve(pos).depth,
+      rect,
+      innerRect,
+      children,
+    })
+    return true
+  })
+
+  const plan = planContainerDrop(candidates, { x: context.x, y: context.y }, { from: context.from, to: context.to })
+  if (!plan) return null
+  if (!canMoveSliceTo(doc, context.from, context.to, plan.insertPos)) return null
+
+  return {
+    rect: plan.rect,
+    commit: () => void moveBlocksTo.run(editor, context.from, context.to, plan.insertPos),
+  }
+}
+
 export interface PointerDragHooks {
   /** Called once the pointer has moved far enough to count as a drag (not a click). */
   readonly onDragStart: () => void
@@ -93,6 +173,9 @@ export function startPointerDrag(
       if (!name.startsWith(DROP_TARGET_STORAGE)) continue
       proposal = custom.resolve({ x: pointerX, y: pointerY, from: range.from, to: range.to })
       if (proposal) break
+    }
+    if (!proposal) {
+      proposal = resolveContainerDropTarget(editor, { x: pointerX, y: pointerY, from: range.from, to: range.to })
     }
     const frame0 = container.getBoundingClientRect()
     if (proposal) {

@@ -417,3 +417,219 @@
   border-bottom: 1px dashed var(--page-muted-fg);
   cursor: default;
 }
+
+/* Emoji reactions on comment messages */
+.page-comments__reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.page-comments__reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 999px;
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.page-comments__reaction:hover {
+  background: var(--page-hover-fill);
+}
+
+.page-comments__reaction.is-reacted {
+  border-color: color-mix(in oklab, var(--page-selection) 45%, var(--page-border));
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+}
+
+.page-comments__reaction-count {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.page-comments__react-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.page-comments__react-add {
+  padding: 1px 6px;
+  border: var(--page-border-width) solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.page-comments__react-add:hover {
+  border-color: var(--page-border);
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+
+.page-comments__react-palette {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  z-index: var(--page-z-popover);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px 4px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-1);
+  background: var(--page-overlay);
+  box-shadow: var(--page-shadow);
+}
+
+.page-comments__react-palette button {
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.page-comments__react-palette button:hover {
+  background: var(--page-hover-fill);
+}
+
+/* Inline margin comment triggers beside commented blocks */
+.page-comments__margin-layer {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  bottom: 0;
+  width: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.page-comments__margin-trigger {
+  position: absolute;
+  right: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 6px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 999px;
+  background: var(--page-bg);
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.page-comments__margin-trigger:hover,
+.page-comments__margin-trigger.is-active {
+  border-color: color-mix(in oklab, var(--page-selection) 45%, var(--page-border));
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+}
+
+.page-comments__margin-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 280px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.page-comments__margin-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-comments__margin-thread + .page-comments__margin-thread {
+  padding-top: 8px;
+  border-top: var(--page-border-width) solid var(--page-border);
+}
+
+.page-comments__margin-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-comments__margin-reply {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.page-comments__margin-reply input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-r-2);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.page-comments__margin-reply button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--page-r-2);
+  background: var(--page-selection);
+  color: var(--page-bg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.page-comments__margin-reply button:disabled {
+  background: var(--page-muted);
+  color: var(--page-muted-fg);
+  cursor: default;
+}
+
+.page-comments__margin-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: var(--page-border-width) solid var(--page-border);
+}
+
+.page-comments__margin-footer button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.page-comments__margin-footer button:hover {
+  color: var(--page-fg);
+}

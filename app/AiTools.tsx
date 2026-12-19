@@ -219,7 +219,13 @@ export const AiTools = forwardRef<
         <Settings2 size={16} aria-hidden="true" />
       </button>
       {settingsOpen && (
-        <PageSettingsModal key={pageId} pageId={pageId} settings={settings} close={() => setSettingsOpen(false)} />
+        <PageSettingsModal
+          key={pageId}
+          pageId={pageId}
+          settings={settings}
+          editor={editor}
+          close={() => setSettingsOpen(false)}
+        />
       )}
       {actionsOpen && (
         <AiDialog title="AI actions" close={close} busy={state.phase === 'applying' || undoBusy}>

@@ -2,7 +2,28 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { getSidecarStorage } from '../../editor/core'
 import { collectDescendantIds } from './messageTree'
-import { COMMENT_AUTHOR, COMMENTS_FORMAT, type CommentThread } from './types'
+import { COMMENT_AUTHOR, COMMENTS_FORMAT, type CommentsPluginOptions, type CommentThread } from './types'
+
+let activeCommentsHost: CommentsPluginOptions | null = null
+
+/** Sets host defaults for comments (such as `currentActor` and `inlineMargin`). Returns cleanup function. */
+export function setCommentsHost(options: CommentsPluginOptions | null): () => void {
+  const previous = activeCommentsHost
+  activeCommentsHost = options
+  return () => {
+    if (activeCommentsHost === options) activeCommentsHost = previous
+  }
+}
+
+export function getCommentsHost(): CommentsPluginOptions | null {
+  return activeCommentsHost
+}
+
+function resolveActorValue(source?: string | (() => string)): string {
+  const raw = typeof source === 'function' ? source() : source
+  const trimmed = raw?.trim()
+  return trimmed && trimmed.length > 0 ? trimmed : COMMENT_AUTHOR
+}
 
 const isThread = (value: unknown): value is CommentThread =>
   typeof value === 'object' &&
@@ -49,6 +70,7 @@ const markedThreadIds = (
 export class CommentStore {
   private readonly storageKey: string
   private readonly now: () => number
+  private currentActor?: string | (() => string)
   private threads: CommentThread[]
   /** Deleted this session: undo of the anchor removal restores the thread, messages intact.
    *  Never persisted - a deleted thread is truly gone after reload. */
@@ -64,12 +86,22 @@ export class CommentStore {
   /** True when the last persist failed: threads are memory-only until it succeeds again. */
   private persistenceDegraded = false
 
-  constructor(storageKey: string, options: { now?: () => number } = {}) {
+  constructor(storageKey: string, options: { now?: () => number; currentActor?: string | (() => string) } = {}) {
     this.storageKey = storageKey
     this.now = options.now ?? Date.now
+    this.currentActor = options.currentActor
     const stored = load(storageKey)
     this.threads = stored.threads
     this.droppedCorrupt = stored.dropped
+  }
+
+  /** Active author name for newly created threads, replies, and emoji reactions. */
+  getActor(): string {
+    return resolveActorValue(this.currentActor ?? activeCommentsHost?.currentActor)
+  }
+
+  setActor(actor?: string | (() => string)): void {
+    this.currentActor = actor
   }
 
   isPersistenceDegraded(): boolean {
@@ -113,7 +145,7 @@ export class CommentStore {
     const thread: CommentThread = {
       id: this.nextId('thread'),
       anchorKind,
-      messages: [{ id: this.nextId('msg'), author: COMMENT_AUTHOR, text, createdAt: this.now() }],
+      messages: [{ id: this.nextId('msg'), author: this.getActor(), text, createdAt: this.now() }],
       status: 'open',
       createdAt: this.now(),
     }
@@ -130,12 +162,41 @@ export class CommentStore {
         ...thread.messages,
         {
           id: this.nextId('msg'),
-          author: COMMENT_AUTHOR,
+          author: this.getActor(),
           text,
           createdAt: this.now(),
           ...(parentId ? { parentId } : {}),
         },
       ],
+    }))
+  }
+
+  /** Toggles an emoji reaction by the current (or specified) actor on a message. */
+  toggleReaction(threadId: string, messageId: string, emoji: string, actor?: string): void {
+    const who = actor?.trim() || this.getActor()
+    if (!emoji) return
+    this.update(threadId, (thread) => ({
+      ...thread,
+      messages: thread.messages.map((message) => {
+        if (message.id !== messageId) return message
+        const map = new Map<string, string[]>()
+        for (const [key, actors] of Object.entries(message.reactions ?? {})) {
+          if (Array.isArray(actors) && actors.length > 0) map.set(key, [...actors])
+        }
+        const current = map.get(emoji) ?? []
+        if (current.includes(who)) {
+          const filtered = current.filter((entry) => entry !== who)
+          if (filtered.length > 0) map.set(emoji, filtered)
+          else map.delete(emoji)
+        } else {
+          map.set(emoji, [...current, who])
+        }
+        if (map.size === 0) {
+          const { reactions: _removed, ...rest } = message
+          return rest
+        }
+        return { ...message, reactions: Object.fromEntries(map) }
+      }),
     }))
   }
 
@@ -240,11 +301,19 @@ export class CommentStore {
 const storeCache = new WeakMap<Editor, CommentStore>()
 
 /** The CommentStore for this editor's document (identity shared with the version history). */
-export const getCommentStore = (editor: Editor): CommentStore => {
+export const getCommentStore = (
+  editor: Editor,
+  options?: { readonly currentActor?: string | (() => string) },
+): CommentStore => {
   const existing = storeCache.get(editor)
-  if (existing) return existing
+  if (existing) {
+    if (options?.currentActor !== undefined) existing.setActor(options.currentActor)
+    return existing
+  }
   const documentId = editor.storage.documentIdentity?.documentId ?? 'default'
-  const store = new CommentStore(`page:comments:${documentId}`)
+  const store = new CommentStore(`page:comments:${documentId}`, {
+    currentActor: options?.currentActor,
+  })
   storeCache.set(editor, store)
   return store
 }

@@ -6,3 +6,20 @@ export { PanelStore } from '../editor/core/plugin/panelStore'
 export { SlashStore } from '../editor/core/slash/slashStore'
 export { createInterfaceGanttRenderer, type InterfaceGanttOptions } from '../database/ui/interfaceGanttSlot'
 export type { TimelineSlotProps } from '../database/ui/host'
+export {
+  createMentionsPlugin,
+  formatRelativeDate,
+  getMentionsHost,
+  insertMention,
+  MentionNode,
+  mentionsPlugin,
+  parseIsoDate,
+  setMentionsHost,
+  suggestDateMentions,
+  type MentionAttrs,
+  type MentionKind,
+  type MentionPage,
+  type MentionPerson,
+  type MentionsHost,
+  type MentionSuggestionItem,
+} from '../plugins/mentions'

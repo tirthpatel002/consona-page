@@ -2,6 +2,7 @@ import type { ChainedCommands, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
 import { NodeSelection } from '@tiptap/pm/state'
 import { Transform } from '@tiptap/pm/transform'
+import { isBlockColor, type BlockColorName } from '../blockColor'
 import type { JsonObject } from '../json'
 import { BLOCK_NODE_NAME } from '../block/blockNodeOptions'
 import { blockPlainText, canReplaceBlockAt, replaceBlockAt } from '../block/turnIntoContent'
@@ -178,4 +179,28 @@ export const convertPartialSelectionToSpec = defineOperation(
 export const restoreVersion = defineOperation('restoreVersion', (chain, doc: JSONContent) =>
   // Emit the update so listeners (autosave, comments) see the restored document, not only the screen.
   chain.setContent(doc, { emitUpdate: true }),
+)
+
+/**
+ * Applies whole-block text or background color (`blockTextColor` / `blockBackgroundColor`) to one or more
+ * block positions in a single undoable transaction. Pass `null` to reset to the default color.
+ */
+export const setBlockColor = defineOperation(
+  'setBlockColor',
+  (chain, positions: readonly number[], kind: 'text' | 'background', color: BlockColorName | null) =>
+    chain.command(({ tr, dispatch }) => {
+      const attr = kind === 'text' ? 'blockTextColor' : 'blockBackgroundColor'
+      const normalized = color === null ? null : isBlockColor(color) ? color : null
+      if (color !== null && normalized === null) return false
+      let applied = false
+      const unique = [...new Set(positions)]
+      for (const pos of unique) {
+        if (pos < 0 || pos >= tr.doc.content.size) continue
+        const node = tr.doc.nodeAt(pos)
+        if (!node || !node.type.spec.attrs || !(attr in node.type.spec.attrs)) continue
+        applied = true
+        if (dispatch) tr.setNodeAttribute(pos, attr, normalized)
+      }
+      return applied
+    }),
 )

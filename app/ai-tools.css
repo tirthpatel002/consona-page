@@ -257,3 +257,48 @@
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--page-checkbox-on) 40%, transparent);
 }
+
+.page-settings-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--page-border);
+}
+.page-settings-section h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--page-muted-fg);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.page-settings-fonts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.page-settings-fonts__btn {
+  cursor: pointer;
+}
+.page-settings-fonts__btn[data-font-preview='serif'] {
+  font-family: var(--page-font-serif);
+}
+.page-settings-fonts__btn[data-font-preview='mono'] {
+  font-family: var(--page-font-mono);
+}
+.page-settings-fonts__btn.is-active {
+  border-color: var(--page-selection);
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+  font-weight: 600;
+}
+.page-settings-stats {
+  margin-top: 14px;
+  padding: 8px 10px;
+  border-radius: var(--page-r-1);
+  background: var(--page-muted);
+  font-size: 13px;
+  color: var(--page-muted-fg);
+}
+.page-settings-stats strong {
+  color: var(--page-fg);
+}

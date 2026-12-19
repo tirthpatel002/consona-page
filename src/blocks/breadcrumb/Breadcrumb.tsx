@@ -1,18 +1,65 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react'
 import { isSafeUrl } from '../../editor/core'
 import { EditableText } from '../callout/EditableText'
+import {
+  getBreadcrumbHost,
+  getBreadcrumbHostTick,
+  resolveWorkspaceBreadcrumb,
+  subscribeBreadcrumbHost,
+  type BreadcrumbHost,
+  type BreadcrumbPageNode,
+} from './host'
 import { joinLabels, splitLabels, type BreadcrumbItem } from './model'
 
 export interface BreadcrumbViewProps {
   readonly items: readonly BreadcrumbItem[]
   /** Set when the trail can be edited in place; commits " / "-separated labels as one update. */
   readonly onEdit?: (next: readonly BreadcrumbItem[]) => boolean
+  /** Optional workspace host override; when omitted, falls back to `setBreadcrumbHost(...)` if attached. */
+  readonly host?: BreadcrumbHost | null
 }
 
-/** Nav trail by default; click to edit labels as " / "-separated text (no duplicate field + trail). */
-export function Breadcrumb({ items, onEdit }: BreadcrumbViewProps) {
+interface RenderCrumb {
+  readonly key: string
+  readonly label: string
+  readonly href?: string
+  readonly pageId?: string
+}
+
+/**
+ * Workspace-aware nav trail: when a hierarchy host is attached and resolves an ancestor path,
+ * automatically shows `Root › Parent › Current Page` with clickable ancestor navigation.
+ * Standalone (no host or unknown page) falls back cleanly to manual inline-editable segments.
+ */
+export function Breadcrumb({ items, onEdit, host }: BreadcrumbViewProps) {
   const [editing, setEditing] = useState(false)
-  if (onEdit && editing) {
+  const hostTick = useSyncExternalStore(subscribeBreadcrumbHost, getBreadcrumbHostTick)
+  const effectiveHost = host !== undefined ? host : getBreadcrumbHost()
+  const [resolved, setResolved] = useState<{
+    readonly host: BreadcrumbHost
+    readonly nodes: readonly BreadcrumbPageNode[] | null
+  } | null>(null)
+  const [subTick, setSubTick] = useState(0)
+
+  useEffect(() => {
+    if (!effectiveHost?.subscribe) return
+    return effectiveHost.subscribe(() => setSubTick((n) => n + 1))
+  }, [effectiveHost])
+
+  useEffect(() => {
+    if (!effectiveHost) return
+    let cancelled = false
+    void resolveWorkspaceBreadcrumb(effectiveHost).then((nodes) => {
+      if (!cancelled) setResolved({ host: effectiveHost, nodes })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [effectiveHost, hostTick, subTick])
+
+  const workspaceNodes = effectiveHost && resolved?.host === effectiveHost ? resolved.nodes : null
+  const liveActive = workspaceNodes !== null && workspaceNodes.length > 0
+  if (!liveActive && onEdit && editing) {
     return (
       <nav className="page-edit-shell page-breadcrumb page-breadcrumb--editing" aria-label="Breadcrumb">
         <EditableText
@@ -27,20 +74,36 @@ export function Breadcrumb({ items, onEdit }: BreadcrumbViewProps) {
       </nav>
     )
   }
-  return <BreadcrumbTrail items={items} onEditActivate={onEdit && !editing ? () => setEditing(true) : undefined} />
+
+  const crumbs: readonly RenderCrumb[] = liveActive
+    ? workspaceNodes.map((node) => ({ key: `page:${node.id}`, label: node.title, pageId: node.id }))
+    : items.map((item, index) => ({ key: `${index}:${item.label}`, label: item.label, href: item.href }))
+
+  return (
+    <BreadcrumbTrail
+      crumbs={crumbs}
+      workspace={liveActive}
+      onNavigate={effectiveHost?.onNavigate}
+      onEditActivate={!liveActive && onEdit && !editing ? () => setEditing(true) : undefined}
+    />
+  )
 }
 
 function BreadcrumbTrail({
-  items,
+  crumbs,
+  workspace,
+  onNavigate,
   onEditActivate,
 }: {
-  readonly items: readonly BreadcrumbItem[]
+  readonly crumbs: readonly RenderCrumb[]
+  readonly workspace: boolean
+  readonly onNavigate?: (pageId: string) => void
   /** Clicking the trail (not a link) opens inline edit. */
   readonly onEditActivate?: () => void
 }) {
   const activateEdit = (event: MouseEvent) => {
     if (!onEditActivate) return
-    if (event.target instanceof Element && event.target.closest('a.page-breadcrumb__link')) return
+    if (event.target instanceof Element && event.target.closest('.page-breadcrumb__link')) return
     onEditActivate()
   }
   // A trail that does not fit becomes "… › the page you are on": cutting every crumb down to a letter tells a
@@ -67,7 +130,7 @@ function BreadcrumbTrail({
     const observer = new ResizeObserver(measure)
     observer.observe(list)
     return () => observer.disconnect()
-  }, [items, collapsed])
+  }, [crumbs, collapsed])
 
   /** The breadcrumb is a press target, so it answers Enter and Space as well as a click. */
   const activateOnKey = (event: KeyboardEvent) => {
@@ -77,7 +140,7 @@ function BreadcrumbTrail({
     onEditActivate()
   }
 
-  if (items.length === 0) {
+  if (crumbs.length === 0) {
     // "Click to add" is an instruction to the person editing; a reader gets an empty trail, which draws nothing.
     if (!onEditActivate) return null
     return (
@@ -98,7 +161,11 @@ function BreadcrumbTrail({
 
   return (
     <nav
-      className={['page-breadcrumb', onEditActivate && 'page-breadcrumb--interactive page-interactive-target']
+      className={[
+        'page-breadcrumb',
+        workspace && 'page-breadcrumb--workspace',
+        onEditActivate && 'page-breadcrumb--interactive page-interactive-target',
+      ]
         .filter(Boolean)
         .join(' ')}
       aria-label="Breadcrumb"
@@ -113,20 +180,35 @@ function BreadcrumbTrail({
             …
           </li>
         ) : null}
-        {(collapsed ? items.slice(-1) : items).map((item, position) => {
-          const index = collapsed ? items.length - 1 : position
-          const last = index === items.length - 1
+        {(collapsed ? crumbs.slice(-1) : crumbs).map((item, position) => {
+          const index = collapsed ? crumbs.length - 1 : position
+          const last = index === crumbs.length - 1
           return (
-            <li key={`${index}:${item.label}`}>
+            <li key={item.key}>
               {index > 0 && (
                 <span className="page-breadcrumb__separator" aria-hidden="true">
                   ›
                 </span>
               )}
-              {last || !item.href || !isSafeUrl(item.href) ? (
-                <span className="page-breadcrumb__label" aria-current={last ? 'page' : undefined}>
+              {last ? (
+                <span className="page-breadcrumb__label" aria-current="page">
                   {item.label}
                 </span>
+              ) : item.pageId && onNavigate ? (
+                <button
+                  type="button"
+                  className="page-breadcrumb__link page-breadcrumb__nav"
+                  data-page-id={item.pageId}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onNavigate(item.pageId as string)
+                  }}
+                  onMouseDown={(event) => event.stopPropagation()}
+                >
+                  {item.label}
+                </button>
+              ) : !item.href || !isSafeUrl(item.href) ? (
+                <span className="page-breadcrumb__label">{item.label}</span>
               ) : (
                 <a
                   className="page-breadcrumb__link"

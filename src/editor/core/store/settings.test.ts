@@ -7,6 +7,7 @@ import {
   createSettingsStore,
   DEFAULT_PAGE_SETTINGS,
   normalizeSettings,
+  resolvePageLayout,
 } from './settings'
 
 describe('page settings', () => {
@@ -62,5 +63,25 @@ describe('page settings', () => {
     await registry.moveToTrash(page.id)
     await registry.deleteForever(page.id)
     expect(await settings.get(page.id)).toEqual(DEFAULT_PAGE_SETTINGS)
+  })
+
+  it('persists optional layout settings (fullWidth, smallText, fontStyle) and resolves defaults cleanly', async () => {
+    const settings = createSettingsStore(createMemorySettingsStorage())
+    expect(resolvePageLayout(await settings.get('p'))).toEqual({
+      fullWidth: false,
+      smallText: false,
+      fontStyle: 'sans',
+    })
+    await settings.set('p', { fullWidth: true, smallText: true, fontStyle: 'serif' })
+    const saved = await settings.get('p')
+    expect(saved).toEqual({ locked: false, aiReview: 'ask', fullWidth: true, smallText: true, fontStyle: 'serif' })
+    expect(resolvePageLayout(saved)).toEqual({ fullWidth: true, smallText: true, fontStyle: 'serif' })
+
+    // Invalid layout values fall back cleanly to defaults.
+    expect(normalizeSettings({ fullWidth: 'yes', smallText: 1, fontStyle: 'comic' })).toEqual(DEFAULT_PAGE_SETTINGS)
+
+    // Resetting back to defaults restores clean canonical shape.
+    await settings.set('p', { fullWidth: false, smallText: false, fontStyle: 'sans' })
+    expect(await settings.get('p')).toEqual(DEFAULT_PAGE_SETTINGS)
   })
 })

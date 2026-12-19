@@ -45,6 +45,7 @@ export function containerSlashItem(block: ContainerBlock): SlashItem {
     group: BLOCK_SLASH_GROUP,
     description: block.description,
     keywords: block.keywords,
+    ...(block.icon !== undefined ? { icon: block.icon } : {}),
     run: (editor) => {
       insertContainer(editor, block)
     },
@@ -58,6 +59,7 @@ export function blockSlashItem(block: BlockModule): SlashItem {
     group: BLOCK_SLASH_GROUP,
     description: block.description,
     keywords: block.keywords,
+    ...(block.icon !== undefined ? { icon: block.icon } : {}),
     run: (editor) => {
       insertBlock.run(editor, block.type)
     },

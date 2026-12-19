@@ -1,3 +1,5 @@
+import { isSafeMediaSource, type IconName } from '../../editor/core'
+
 export interface BannerPoint {
   readonly x: number
   readonly y: number
@@ -13,6 +15,65 @@ export interface BannerRecord {
   readonly hidden: boolean
   readonly emoji: string | null
   readonly icon: string | null
+}
+
+/** Optional persistence hook for banner & icon metadata (falls back to localStorage when unset). */
+export interface PageBannerStore {
+  load(documentId: string): BannerRecord
+  save(documentId: string, record: BannerRecord): void
+}
+
+export const BANNER_ICON_PREFIX = 'icon:'
+
+export const BANNER_ICON_CHOICES: readonly { readonly name: IconName; readonly label: string }[] = [
+  { name: 'file-text', label: 'Document' },
+  { name: 'book-open', label: 'Book' },
+  { name: 'folder', label: 'Folder' },
+  { name: 'rocket', label: 'Rocket' },
+  { name: 'star', label: 'Star' },
+  { name: 'heart', label: 'Heart' },
+  { name: 'zap', label: 'Lightning' },
+  { name: 'compass', label: 'Compass' },
+  { name: 'terminal', label: 'Terminal' },
+  { name: 'database', label: 'Database' },
+  { name: 'layers', label: 'Layers' },
+  { name: 'target', label: 'Target' },
+  { name: 'bookmark', label: 'Bookmark' },
+  { name: 'sparkles', label: 'Sparkles' },
+  { name: 'calendar', label: 'Calendar' },
+  { name: 'presentation', label: 'Slides' },
+]
+
+const ICON_SET: ReadonlySet<string> = new Set(BANNER_ICON_CHOICES.map((choice) => choice.name))
+
+/** Extracts the built-in Lucide icon name from a stored `icon:<name>` value, or null. */
+export function parseBuiltinBannerIcon(value: string | null): IconName | null {
+  if (!value || !value.startsWith(BANNER_ICON_PREFIX)) return null
+  const name = value.slice(BANNER_ICON_PREFIX.length)
+  return ICON_SET.has(name) ? (name as IconName) : null
+}
+
+/** Validates a custom image icon URL (allows http/https/safe raster data image URLs, blocks javascript:/svg/unsafe schemes). */
+export function isSafeBannerIconUrl(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed) return false
+  if (trimmed.startsWith(BANNER_ICON_PREFIX)) return parseBuiltinBannerIcon(trimmed) !== null
+  return isSafeMediaSource('image', trimmed)
+}
+
+let activeBannerStore: PageBannerStore | null = null
+
+/** Registers an optional custom store for page banners/icons; returns cleanup restoring the previous store. */
+export function setBannerStore(store: PageBannerStore | null): () => void {
+  const previous = activeBannerStore
+  activeBannerStore = store
+  return () => {
+    if (activeBannerStore === store) activeBannerStore = previous
+  }
+}
+
+export function getBannerStore(): PageBannerStore | null {
+  return activeBannerStore
 }
 
 export const DEFAULT_BANNER_POSITION: BannerPoint = { x: 0, y: 50 }
@@ -83,7 +144,15 @@ export const parseBannerRecord = (raw: string | null): BannerRecord => {
 
 export const bannerStorageKey = (documentId: string): string => `page:banner:${documentId}`
 
-export const loadBannerRecord = (documentId: string): BannerRecord => {
+export const loadBannerRecord = (documentId: string, store?: PageBannerStore): BannerRecord => {
+  const target = store ?? activeBannerStore
+  if (target) {
+    try {
+      return target.load(documentId)
+    } catch {
+      return EMPTY_BANNER
+    }
+  }
   try {
     return parseBannerRecord(localStorage.getItem(bannerStorageKey(documentId)))
   } catch {
@@ -91,7 +160,17 @@ export const loadBannerRecord = (documentId: string): BannerRecord => {
   }
 }
 
-export const saveBannerRecord = (documentId: string, record: BannerRecord): void => {
+export const saveBannerRecord = (documentId: string, record: BannerRecord, store?: PageBannerStore): void => {
+  const target = store ?? activeBannerStore
+  if (target) {
+    try {
+      target.save(documentId, record)
+    } catch {
+      // Custom store failure leaves in-memory state intact.
+    }
+    notifyBannerChange(documentId)
+    return
+  }
   try {
     localStorage.setItem(bannerStorageKey(documentId), JSON.stringify(record))
   } catch {

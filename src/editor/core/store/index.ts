@@ -55,11 +55,16 @@ export {
   createLocalStorageSettingsStorage,
   createMemorySettingsStorage,
   createSettingsStore,
+  DEFAULT_PAGE_LAYOUT,
   DEFAULT_PAGE_SETTINGS,
   normalizeSettings,
+  onPageSettingsChange,
+  resolvePageLayout,
   type AiReviewMode,
+  type PageFontStyle,
   type PageSettings,
   type PageSettingsStore,
+  type ResolvedPageLayout,
   type SettingsStorage,
 } from './settings'
 export { duplicatePage } from './duplicate'

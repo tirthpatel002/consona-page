@@ -24,6 +24,7 @@ import { collectPageReferenceIds } from './pageRefs'
 import { BacklinksSection } from './Backlinks'
 import { AiTools, type AiToolsHandle } from './AiTools'
 import { PageToolbar } from './PageToolbar'
+import { PresentationMode } from './PresentationMode'
 import { SelectionHostBridge } from './selectionHost'
 import { inStack, SaveStatus } from './SaveStatus'
 import { SidecarStatus } from './SidecarStatus'
@@ -32,6 +33,7 @@ import { ToastHost } from './ToastHost'
 import { seedExamplePage } from './example/seed'
 import { demoPagesEngine } from './pagesEngine'
 import { openPageById, setOpenPageHandler } from './navigation'
+import { notifyBreadcrumbChanged } from '../src/blocks/breadcrumb'
 import { ChildPagePreviews } from '../src/blocks/page-preview'
 import { startTabResponder } from './tabCoordination'
 import { pagePlugins } from './plugins'
@@ -106,13 +108,49 @@ function Page({
   }, [openEditor, documentId])
   // Errors from every status component gather in one fixed stack, so two at once never cover each other.
   const [errorHost, setErrorHost] = useState<HTMLElement | null>(null)
+  const [presenting, setPresenting] = useState(false)
   const aiTools = useRef<AiToolsHandle>(null)
+
+  // Cmd/Ctrl+Alt+P toggles Presentation Mode.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.altKey && event.key.toLowerCase() === 'p') {
+        event.preventDefault()
+        setPresenting((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Support scrolling to `#block-<blockId>` links copied from the block handle menu.
+  useEffect(() => {
+    if (!openEditor) return
+    const scrollToBlockHash = () => {
+      const hash = window.location.hash
+      if (!hash.startsWith('#block-')) return
+      const blockId = hash.slice('#block-'.length)
+      if (!blockId) return
+      const el = openEditor.view.dom.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`)
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }
+    }
+    const timer = window.setTimeout(scrollToBlockHash, 50)
+    window.addEventListener('hashchange', scrollToBlockHash)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('hashchange', scrollToBlockHash)
+    }
+  }, [openEditor])
+
   return (
     <div className="app-frame">
       <div className="app-error-stack" ref={setErrorHost} />
       <PageBanner documentId={documentId} title={title} />
       <PageToolbar
         page={page}
+        onPresent={() => setPresenting(true)}
         end={
           page.editor ? (
             <AiTools
@@ -125,6 +163,9 @@ function Page({
           ) : null
         }
       />
+      {presenting && page.editor && (
+        <PresentationMode doc={page.editor.getJSON()} fallbackTitle={title} onClose={() => setPresenting(false)} />
+      )}
       {page.editor && <SaveStatus editor={page.editor} errorHost={errorHost} settingsFailed={page.lockSaveFailed} />}
       <SidecarStatus errorHost={errorHost} />
       {page.lockSaveFailed &&
@@ -300,6 +341,7 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false
+    notifyBreadcrumbChanged()
     void demoRegistry.get(currentId).then(
       (record) => !cancelled && record && setTitles((prev) => ({ ...prev, [currentId]: record.title })),
       () => undefined,

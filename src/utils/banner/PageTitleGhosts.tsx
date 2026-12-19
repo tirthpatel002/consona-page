@@ -1,36 +1,59 @@
 import { useEffect, useState } from 'react'
 import { Popover } from '../../editor/core'
-import { EmojiPicker } from '../../plugins/emoji/EmojiPicker'
 import { BannerPicker } from './BannerPicker'
-import { loadBannerRecord, onBannerChange, saveBannerRecord, type BannerFill } from './bannerModel'
+import { IconPicker } from './IconPicker'
+import {
+  loadBannerRecord,
+  onBannerChange,
+  saveBannerRecord,
+  type BannerFill,
+  type PageBannerStore,
+} from './bannerModel'
 
 /**
  * Cover and icon controls in the page itself, immediately above the title, ghost buttons revealed on hover.
  *
  * They write the same record the banner chrome reads, and signal the change so the cover appears without a reload.
  */
-export function PageTitleGhosts({ documentId }: { readonly documentId: string }) {
-  return <PageTitleGhostsInner key={documentId} documentId={documentId} />
+export function PageTitleGhosts({
+  documentId,
+  store,
+}: {
+  readonly documentId: string
+  readonly store?: PageBannerStore
+}) {
+  return <PageTitleGhostsInner key={documentId} documentId={documentId} store={store} />
 }
 
-function PageTitleGhostsInner({ documentId }: { readonly documentId: string }) {
-  const [record, setRecord] = useState(() => loadBannerRecord(documentId))
+function PageTitleGhostsInner({
+  documentId,
+  store,
+}: {
+  readonly documentId: string
+  readonly store?: PageBannerStore
+}) {
+  const [record, setRecord] = useState(() => loadBannerRecord(documentId, store))
   const [coverAnchor, setCoverAnchor] = useState<DOMRect | null>(null)
   const [iconAnchor, setIconAnchor] = useState<DOMRect | null>(null)
 
   useEffect(() => {
     return onBannerChange(documentId, () => {
-      setRecord(loadBannerRecord(documentId))
+      setRecord(loadBannerRecord(documentId, store))
     })
-  }, [documentId])
+  }, [documentId, store])
 
-  const write = (next: { banner?: BannerFill | null; emoji?: string | null }) => {
-    saveBannerRecord(documentId, {
-      ...record,
-      ...(next.banner === undefined ? {} : { banner: next.banner }),
-      ...(next.emoji === undefined ? {} : { emoji: next.emoji }),
-    })
-    setRecord(loadBannerRecord(documentId))
+  const write = (next: { banner?: BannerFill | null; emoji?: string | null; icon?: string | null }) => {
+    saveBannerRecord(
+      documentId,
+      {
+        ...record,
+        ...(next.banner === undefined ? {} : { banner: next.banner }),
+        ...(next.emoji === undefined ? {} : { emoji: next.emoji }),
+        ...(next.icon === undefined ? {} : { icon: next.icon }),
+      },
+      store,
+    )
+    setRecord(loadBannerRecord(documentId, store))
   }
 
   return (
@@ -51,7 +74,7 @@ function PageTitleGhostsInner({ documentId }: { readonly documentId: string }) {
           setIconAnchor(event.currentTarget.getBoundingClientRect())
         }}
       >
-        {record.emoji ? 'Change icon' : 'Add icon'}
+        {record.emoji || record.icon ? 'Change icon' : 'Add icon'}
       </button>
       {coverAnchor && (
         <BannerPicker
@@ -73,13 +96,20 @@ function PageTitleGhostsInner({ documentId }: { readonly documentId: string }) {
           }}
           label="Icon"
         >
-          <EmojiPicker
+          <IconPicker
+            currentEmoji={record.emoji}
+            currentIcon={record.icon}
             close={() => {
               setIconAnchor(null)
             }}
-            onSelect={(emoji) => {
-              write({ emoji })
-              setIconAnchor(null)
+            onSelectEmoji={(emoji) => {
+              write({ emoji, icon: null })
+            }}
+            onSelectIcon={(icon) => {
+              write({ icon, emoji: null })
+            }}
+            onRemove={() => {
+              write({ emoji: null, icon: null })
             }}
           />
         </Popover>

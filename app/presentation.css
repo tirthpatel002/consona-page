@@ -1,0 +1,220 @@
+/* Fullscreen-style Presentation Mode overlay */
+
+.app-presentation {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--page-z-modal) + 10);
+  display: flex;
+  flex-direction: column;
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font-family: var(--page-font-body, var(--page-font-sans));
+}
+
+.app-presentation__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--page-border);
+}
+
+.app-presentation__deck-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--page-muted-fg);
+}
+
+.app-presentation__close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-1);
+  background: transparent;
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.app-presentation__close:hover {
+  background: var(--page-hover-fill);
+}
+
+.app-presentation__stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 48px;
+}
+
+.app-presentation__slide {
+  width: min(920px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.app-presentation__slide.is-cover {
+  text-align: center;
+  align-items: center;
+}
+
+.app-presentation__slide-title {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 48px);
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+.app-presentation__slide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: clamp(17px, 1.8vw, 22px);
+  line-height: 1.55;
+}
+
+.app-presentation__slide-body p,
+.app-presentation__slide-body ul,
+.app-presentation__slide-body ol,
+.app-presentation__slide-body blockquote,
+.app-presentation__slide-body pre {
+  margin: 0;
+}
+
+.app-presentation__slide-body ul,
+.app-presentation__slide-body ol {
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-presentation__tasks {
+  list-style: none;
+  padding-left: 0 !important;
+}
+
+.app-presentation__check {
+  margin-right: 8px;
+}
+
+.app-presentation__slide-body blockquote {
+  border-left: 4px solid var(--page-selection);
+  padding-left: 18px;
+  color: var(--page-muted-fg);
+}
+
+.app-presentation__slide-body pre {
+  padding: 16px 20px;
+  border-radius: var(--page-radius);
+  background: var(--page-code-bg);
+  font-family: var(--page-font-mono);
+  font-size: 0.78em;
+  overflow-x: auto;
+}
+
+.app-presentation__card {
+  padding: 16px 20px;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-radius);
+  background: var(--page-muted);
+}
+
+.app-presentation__columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.app-presentation__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+.app-presentation__table th,
+.app-presentation__table td {
+  border: 1px solid var(--page-border);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.app-presentation__table th {
+  background: var(--page-header-bg);
+}
+
+.app-presentation__img {
+  max-width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  border-radius: var(--page-radius);
+}
+
+.app-presentation__chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--page-r-2);
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+  font-size: 0.9em;
+}
+
+.app-presentation__footer {
+  border-top: 1px solid var(--page-border);
+}
+
+.app-presentation__progress {
+  height: 3px;
+  background: var(--page-muted);
+}
+
+.app-presentation__progress-fill {
+  height: 100%;
+  background: var(--page-selection);
+  transition: width 160ms ease;
+}
+
+.app-presentation__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 24px;
+}
+
+.app-presentation__controls button {
+  padding: 6px 14px;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-1);
+  background: transparent;
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.app-presentation__controls button:hover:not(:disabled) {
+  background: var(--page-hover-fill);
+}
+
+.app-presentation__controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.app-presentation__counter {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--page-muted-fg);
+  min-width: 60px;
+  text-align: center;
+}

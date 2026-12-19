@@ -85,4 +85,27 @@ describe('Page Settings modal', () => {
     root = null
     expect(document.activeElement).toBe(trigger)
   })
+
+  it('saves Font style, Small text, and Full width layout preferences', async () => {
+    const settings = createSettingsStore(createMemorySettingsStorage())
+    const close = vi.fn()
+    await mount(<PageSettingsModal pageId="layout-page" settings={settings} close={close} />)
+
+    await act(async () => button('Serif').click())
+    const checkboxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    expect(checkboxes).toHaveLength(3)
+    await act(async () => checkboxes[1]?.click()) // Small text
+    await act(async () => checkboxes[2]?.click()) // Full width
+    await act(async () => button('Save settings').click())
+
+    const saved = await settings.get('layout-page')
+    expect(saved).toEqual({
+      locked: false,
+      aiReview: 'ask',
+      fontStyle: 'serif',
+      smallText: true,
+      fullWidth: true,
+    })
+    expect(close).toHaveBeenCalledOnce()
+  })
 })
