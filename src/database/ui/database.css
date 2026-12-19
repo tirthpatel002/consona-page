@@ -776,25 +776,42 @@
 /* A table row is a grid of one-line rows: chips never stack there, so a cell with eight tags cannot make its
    row three times as tall as its neighbours. The overflow is counted as a "+N" chip instead. */
 .page-db__td .page-db__tagpicker {
-  /* The picker is an inline wrapper sized to its content, so it was the chip's real ceiling: the cell's width
-     never reached the chip, and a long tag ran past the cell and was cut whole with no dot. As a block it takes
-     the cell's width, the chip shrinks to it, and the label's own ellipsis paints. */
+  /* The chain that sizes a chip is cell, then picker, then trigger, then chip, and each link was sized to its
+     content, so the cell's width never reached the chip. Every link takes the cell's width, and the chip caps
+     itself there. */
   display: block;
   width: 100%;
   min-width: 0;
+}
+.page-db__td .page-db__tag-trigger {
+  /* The trigger was a shrink-to-fit inline-block button, so it grew to its chip's content and the cell never
+     reached the chip. At the picker's width the chip has a box to fit into and its label ellipsizes there. */
+  display: block;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
 }
 .page-db__td .page-db__chip {
   /* The chip takes the width its content needs, up to the cell, and stops clipping: it used to carry
      overflow: hidden, which cut a long word at the chip's edge with no ellipsis at all. The label inside keeps
      its own overflow, so the cut happens there and paints a dot. */
   min-width: 0;
+  /* fit-content: the chip asks for the width its whole label needs and stops at the cell, where the label's
+     own ellipsis paints. A share of the trigger collapsed every chip to min-content and cut words with room. */
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
   flex: 0 1 auto;
   overflow: visible;
 }
 .page-db__td .page-db__chip-text {
-  /* The label takes the room the chip has left and is the only thing that clips. */
-  flex: 1 1 auto;
+  /* The label is the only thing that clips: it shrinks from its content width inside the chip and paints the
+     dot at the chip's edge. */
+  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .page-db__td .page-db__chips {
   flex-wrap: nowrap;
