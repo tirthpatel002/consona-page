@@ -11,9 +11,12 @@ describe('the breadcrumb trail', () => {
     expect(css).toMatch(/\.page-breadcrumb ol \{[^}]*flex-wrap: nowrap/)
   })
 
-  it('cuts leading crumbs with an ellipsis', () => {
-    expect(css).toMatch(/li:not\(:last-child\)[^{]*\{[^}]*overflow: hidden/)
-    expect(css).toMatch(/li:not\(:last-child\)[^{]*\{[^}]*text-overflow: ellipsis/)
+  it('keeps leading crumbs at their natural width, so overflow can be measured', () => {
+    expect(css).toMatch(/li:not\(:last-child\) \{[^}]*flex: 0 0 auto/)
+  })
+
+  it('draws one leading ellipsis in place of the crumbs that did not fit', () => {
+    expect(css).toMatch(/\.page-breadcrumb__more \{/)
   })
 
   it('keeps the last crumb whole', () => {

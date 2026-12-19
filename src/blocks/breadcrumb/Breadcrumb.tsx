@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { isSafeUrl } from '../../editor/core'
 import { EditableText } from '../callout/EditableText'
 import { joinLabels, splitLabels, type BreadcrumbItem } from './model'
@@ -43,6 +43,32 @@ function BreadcrumbTrail({
     if (event.target instanceof Element && event.target.closest('a.page-breadcrumb__link')) return
     onEditActivate()
   }
+  // A trail that does not fit becomes "… › the page you are on": cutting every crumb down to a letter tells a
+  // reader nothing. The natural width is measured with the whole trail drawn, so collapsing cannot feed back
+  // into the measurement and flip the trail back and forth.
+  const listRef = useRef<HTMLOListElement>(null)
+  const naturalWidth = useRef(0)
+  const [collapsed, setCollapsed] = useState(false)
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const available = list.clientWidth
+      if (available <= 0) return
+      if (!collapsed) {
+        naturalWidth.current = list.scrollWidth
+        if (naturalWidth.current > available + 1) setCollapsed(true)
+        return
+      }
+      if (naturalWidth.current > 0 && naturalWidth.current <= available + 1) setCollapsed(false)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [items, collapsed])
+
   /** The breadcrumb is a press target, so it answers Enter and Space as well as a click. */
   const activateOnKey = (event: KeyboardEvent) => {
     if (!onEditActivate) return
@@ -85,8 +111,14 @@ function BreadcrumbTrail({
       tabIndex={onEditActivate ? 0 : undefined}
       onKeyDown={activateOnKey}
     >
-      <ol>
-        {items.map((item, index) => {
+      <ol ref={listRef}>
+        {collapsed ? (
+          <li className="page-breadcrumb__more" aria-hidden="true">
+            …
+          </li>
+        ) : null}
+        {(collapsed ? items.slice(-1) : items).map((item, position) => {
+          const index = collapsed ? items.length - 1 : position
           const last = index === items.length - 1
           return (
             <li key={`${index}:${item.label}`}>
