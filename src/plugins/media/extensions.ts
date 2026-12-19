@@ -468,7 +468,9 @@ export const Media = Node.create({
         ...chips,
         ...(resizable ? [handle('left'), handle('right')] : []),
       ],
-      ['figcaption', { class: 'page-media__caption' }, 0],
+      // A bookmark card carries its own title and address, so an empty caption line under it is a placeholder
+      // for something the block does not have. Every other kind keeps its caption.
+      ...(kind === 'bookmark' ? [] : [['figcaption', { class: 'page-media__caption' }, 0] as const]),
     ]
   },
 })
