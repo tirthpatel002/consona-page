@@ -55,6 +55,9 @@ export function CalendarView(props: ViewBodyProps) {
   const [over, setOver] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
   const [rooms, setRooms] = useState<Record<string, number>>({})
+  // A phone month cell is about 45px wide: too narrow for a title, wide enough for a count. The cell's own width
+  // decides, not a media query, so a narrow block on a wide screen behaves the same as a phone.
+  const [dense, setDense] = useState(false)
   // A day shows as many records as its cell holds and counts the rest: a cell that ran out of room used to drop
   // them with nothing said. The pitch comes from CSS, so the same arithmetic holds for a chip and for a dot.
   useLayoutEffect(() => {
@@ -62,6 +65,9 @@ export function CalendarView(props: ViewBodyProps) {
     if (!grid) return
     const measure = () => {
       const next: Record<string, number> = {}
+      const first = grid.querySelector<HTMLElement>('.page-db__cal-day')
+      const cellW = first?.clientWidth ?? 0
+      setDense(cellW > 0 && cellW < 64)
       for (const cell of grid.querySelectorAll<HTMLElement>('.page-db__cal-day')) {
         const key = cell.dataset['day'] ?? ''
         const cs = getComputedStyle(cell)
@@ -175,7 +181,12 @@ export function CalendarView(props: ViewBodyProps) {
           </Select>
         ) : null}
       </div>
-      <div className="page-db__cal-grid" role="grid" aria-label={label} ref={gridRef}>
+      <div
+        className={`page-db__cal-grid${dense ? ' is-dense' : ''}`}
+        role="grid"
+        aria-label={label}
+        ref={gridRef}
+      >
         {ordered.map((d) => (
           <div key={d} className="page-db__cal-dow" role="columnheader">
             {d}
@@ -207,6 +218,13 @@ export function CalendarView(props: ViewBodyProps) {
             >
               <div className="page-db__cal-num">
                 <span>{Number(day.slice(8, 10))}</span>
+                {/* A dot per record says a day has something in it and nothing else. At this width the day
+                    carries its count, so the reader knows how much without opening it. */}
+                {dense && list.length > 0 ? (
+                  <span className="page-db__cal-count" aria-label={`${String(list.length)} on this day`}>
+                    {list.length}
+                  </span>
+                ) : null}
                 {locked ? null : (
                   <button
                     type="button"

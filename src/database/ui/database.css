@@ -1630,7 +1630,16 @@
   text-overflow: ellipsis;
 }
 /* Phone: a month cell is about 45px wide, so a chip showed "W…" and nothing else. A dot per record
-   keeps the day legible and the count readable; the record's name stays in the button for assistive tech. */
+   keeps the day legible and the count readable; the record's name stays in the button for assistive tech.
+   The dot rules hang off the grid's measured is-dense class rather than a media query: a cell too narrow for a
+   few characters behaves the same in a narrow block on a wide screen. */
+.page-db__cal-count {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--page-muted-fg);
+  padding: 0 0.125rem;
+}
 @media (max-width: 600px) {
   /* A 6px dot with the text zeroed was not a phone affordance: the target has to be tappable. The dot stays
      the same size, painted on the content box, inside a 1.5rem hit area of its own. */
@@ -1643,7 +1652,8 @@
     row-gap: 0.375rem;
     --cal-pitch: 0.875rem;
   }
-  .page-db__cal-item {
+}
+.page-db__cal-grid.is-dense .page-db__cal-item {
     /* A dot per record, packed: an 8px dot on a 14px pitch, so a normal day fits nine and a busy one counts
        what is left rather than losing it. */
     width: 0.5rem;
@@ -1662,12 +1672,11 @@
        the finger gets 1.5rem. */
     position: relative;
   }
-  .page-db__cal-item::after {
+.page-db__cal-grid.is-dense .page-db__cal-item::after {
     content: '';
     position: absolute;
     inset: -0.5rem;
     border-radius: 50%;
-  }
 }
 .page-db__cal-undated {
   margin-top: 0.5rem;
