@@ -1,4 +1,4 @@
-import { containerPlugin, pageTitlePlugin, type PagePlugin } from '../src/editor/core'
+import { containerPlugin, pageTitlePlugin, type JsonObject, type PagePlugin } from '../src/editor/core'
 import {
   breadcrumbPlugin,
   calloutContainer,
@@ -15,6 +15,7 @@ import {
   tocPlugin,
   togglePlugin,
 } from '../src/blocks'
+import { setBreadcrumbHost } from '../src/blocks/breadcrumb'
 import { blockSelectionPlugin } from '../src/plugins/block-selection'
 import { commentsPlugin } from '../src/plugins/comments'
 import { createPersistencePlugin } from '../src/plugins/persistence'
@@ -26,7 +27,8 @@ import { pageBlockActions } from './pageHost'
 import { createSyncedPlugin } from '../src/blocks/synced'
 import { templateButtonPlugin } from '../src/blocks/template-button'
 import { emojiPlugin } from '../src/plugins/emoji'
-import { blockActionsPlugin } from '../src/plugins/block-actions'
+import { blockActionsPlugin, setBlockActionsHost } from '../src/plugins/block-actions'
+import { mentionsPlugin, setMentionsHost } from '../src/plugins/mentions'
 import { jsonViewPlugin } from '../src/plugins/json-view'
 import { propsEditorPlugin } from '../src/plugins/props-editor'
 import { formattingPlugin } from '../src/plugins/formatting'
@@ -35,12 +37,50 @@ import { exportPlugin } from '../src/plugins/export'
 import { createMediaPlugin, inlineStoredFiles } from '../src/plugins/media'
 import { setExportHost } from '../src/plugins/export/host'
 import { showExportOmitted } from './exportOmitted'
+import { showToast } from './toast'
 import { listsPlugin } from '../src/plugins/lists'
 import { textPlugin } from '../src/plugins/text'
+
+const DEMO_PEOPLE = [
+  { id: 'person-maya', name: 'Maya Chen', subtitle: 'Design lead' },
+  { id: 'person-dev', name: 'Dev Patel', subtitle: 'Engineering' },
+  { id: 'person-alex', name: 'Alex Rivera', subtitle: 'Product' },
+  { id: 'person-sam', name: 'Samira Okafor', subtitle: 'Operations' },
+] as const
 
 setExportHost({
   prepare: (doc) => inlineStoredFiles(doc, demoBlobs),
   onOmitted: showExportOmitted,
+})
+
+setBreadcrumbHost({
+  registry: demoRegistry,
+  getCurrentPageId,
+  onNavigate: openPageById,
+})
+
+setMentionsHost({
+  pageRegistry: demoRegistry,
+  getPeople: () => DEMO_PEOPLE,
+  onOpenPage: openPageById,
+  onCreatePage: async (title) => {
+    const id = await pageBlockActions.createPage(getCurrentPageId())
+    if (!id) return null
+    if (title) await pageBlockActions.rename(id, title)
+    return { id, title: title || 'Untitled' }
+  },
+})
+
+setBlockActionsHost({
+  onNotify: (message, tone) => showToast(message, tone ? { tone } : undefined),
+  getCurrentPageId,
+  turnIntoPage: async ({ title, content, parentPageId }) => {
+    const id = await pageBlockActions.createPage(parentPageId)
+    if (!id) return null
+    if (title) await pageBlockActions.rename(id, title)
+    await demoPages.put(id, content as unknown as JsonObject)
+    return id
+  },
 })
 
 /** The page's plugin list. Order = toolbar / slash-menu order. Add new plugins here. */
@@ -56,11 +96,13 @@ export const pagePlugins: readonly PagePlugin[] = [
   blockActionsPlugin,
   blockSelectionPlugin,
   emojiPlugin,
+  mentionsPlugin,
   commentsPlugin,
   createPersistencePlugin(demoSessionFor),
   breadcrumbPlugin,
   containerPlugin(calloutContainer),
   containerPlugin(toggleContainer),
+  // Legacy callout/toggle plugins keep `legacy: true` so they never duplicate container slash items while opening saved docs.
   calloutPlugin,
   equationPlugin,
   mermaidPlugin,

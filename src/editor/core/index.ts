@@ -3,10 +3,19 @@ export type { JsonObject, JsonPrimitive, JsonValue } from './json'
 export { isJsonObject, toJsonObject } from './json'
 export { isSafeMediaSource, isSafeUrl, type MediaSourceKind } from './safeUrl'
 export { assignBlockIds, ensureBlockIds, isBlockId, newBlockId } from './blockId'
+export {
+  BLOCK_COLOR_NAMES,
+  BLOCK_COLOR_OPTIONS,
+  blockColorExtension,
+  isBlockColor,
+  type BlockColorName,
+  type BlockColorOption,
+} from './blockColor'
 export * from './store'
 export type {
   BlockAction,
   BlockActionContext,
+  BlockActionSwatch,
   BlockDefinition,
   BlockHost,
   BlockMeta,
@@ -55,6 +64,14 @@ export { blockPlugin } from './plugin/blockPlugin'
 export { containerPlugin } from './plugin/containerPlugin'
 export type { SlashItem } from './slash/types'
 export { filterSlashItems } from './slash/filterSlashItems'
+export {
+  clearSlashRecents,
+  getSlashRecents,
+  MAX_SLASH_RECENTS,
+  recordSlashRecent,
+  SLASH_RECENT_GROUP,
+  withRecentSlashItems,
+} from './slash/recents'
 export type { ToolbarItem, ToolbarItemContext } from './toolbar/types'
 export type {
   BlockToolbarAction,
@@ -79,6 +96,7 @@ export {
 export {
   DRAG_RANGE_STORAGE,
   DROP_TARGET_STORAGE,
+  resolveContainerDropTarget,
   type DragRangeStorage,
   type DropProposal,
   type DropTargetStorage,
@@ -95,13 +113,22 @@ export { documentIdentityExtension } from './identity'
 export type { EditorUiStores } from './registry/createExtensions'
 export { KEEP_PLUGIN_SELECTION_META } from './gutter/BlockGutter'
 export {
+  COLOR_SECTION,
   composeBlockMenu,
+  filterBlockMenuSections,
   type BlockMenuItem,
   type BlockMenuSection,
   type ComposeBlockMenuInput,
 } from './gutter/composeBlockMenu'
-export { BLOCK_REMOVAL_META, moveBlocksTo, restoreVersion } from './operations/operations'
-export { autoScrollDelta } from './gutter/dropTarget'
+export { BLOCK_REMOVAL_META, moveBlocksTo, restoreVersion, setBlockColor } from './operations/operations'
+export {
+  autoScrollDelta,
+  NESTABLE_DROP_CONTAINERS,
+  planContainerDrop,
+  type ContainerDropCandidate,
+  type ContainerDropChild,
+  type ContainerDropPlan,
+} from './gutter/dropTarget'
 export { Icon, lucideStrokeForSize, type IconName } from './ui/Icon'
 export { Popover, type PopoverProps } from './ui/Popover'
 export { Menu, type MenuEntry } from './ui/Menu'

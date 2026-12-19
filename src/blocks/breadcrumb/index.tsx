@@ -26,3 +26,11 @@ export const breadcrumbBlock = defineBlock<BreadcrumbProps>({
 })
 
 export const breadcrumbPlugin = blockPlugin(breadcrumbBlock)
+export {
+  getBreadcrumbHost,
+  notifyBreadcrumbChanged,
+  resolveWorkspaceBreadcrumb,
+  setBreadcrumbHost,
+  type BreadcrumbHost,
+  type BreadcrumbPageNode,
+} from './host'

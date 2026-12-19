@@ -1,0 +1,103 @@
+/* Inline @ mentions & [[ page link chips and floating suggestion menu. */
+
+.page-mention-wrap {
+  display: inline;
+}
+
+.page-mention {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 4px;
+  margin: 0 1px;
+  border-radius: var(--page-r-2, 4px);
+  font-size: 0.92em;
+  line-height: 1.35;
+  vertical-align: baseline;
+  background: color-mix(in oklab, var(--page-fg) 7%, transparent);
+  color: var(--page-fg);
+  user-select: none;
+}
+
+.page-mention--person {
+  background: var(--page-selection-surface);
+  color: var(--page-fg);
+}
+
+.page-mention--page {
+  background: color-mix(in oklab, var(--page-info) 10%, transparent);
+  color: var(--page-info);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.page-mention--page:hover,
+.page-mention--page:focus-visible {
+  background: color-mix(in oklab, var(--page-info) 18%, transparent);
+  outline: none;
+}
+
+.page-mention--date {
+  background: var(--page-muted);
+  color: var(--page-muted-fg);
+}
+
+.page-mention__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--page-selection);
+  color: var(--page-bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.page-mention__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.page-mention__label {
+  font-weight: 500;
+}
+
+.page-mention-menu__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.page-mention-menu__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--page-border);
+  background: color-mix(in oklab, currentColor 4%, transparent);
+  color: var(--page-muted-fg);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.page-mention-menu__icon--create {
+  color: var(--page-selection);
+  border-color: color-mix(in oklab, var(--page-selection) 35%, var(--page-border));
+}

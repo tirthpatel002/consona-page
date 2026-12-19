@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Popover } from '../../editor/core'
-import { EmojiPicker } from '../../plugins/emoji/EmojiPicker'
+import { Icon, Popover, lucideStrokeForSize } from '../../editor/core'
 import { BannerPicker } from './BannerPicker'
 import { GradientFill } from './GradientFill'
+import { IconPicker } from './IconPicker'
 import { gradientById } from '../gradients'
 import {
   onBannerChange,
@@ -14,11 +14,14 @@ import {
   clampPercent,
   clampZoom,
   effectiveBannerWidth,
+  isSafeBannerIconUrl,
   loadBannerRecord,
+  parseBuiltinBannerIcon,
   saveBannerRecord,
   textColorForBrightness,
   type BannerFill,
   type BannerPoint,
+  type PageBannerStore,
 } from './bannerModel'
 
 const REST_TEXT = '#6C6B6B'
@@ -47,12 +50,20 @@ const sampleImageBrightness = (img: HTMLImageElement): number | null => {
   return total / (data.length / 4)
 }
 
-export function PageBanner({ documentId, title }: { readonly documentId: string; readonly title: string }) {
-  const [stored] = useState(() => loadBannerRecord(documentId))
+export function PageBanner({
+  documentId,
+  title,
+  store,
+}: {
+  readonly documentId: string
+  readonly title: string
+  readonly store?: PageBannerStore
+}) {
+  const [stored] = useState(() => loadBannerRecord(documentId, store))
   const [banner, setBanner] = useState<BannerFill | null>(stored.banner)
   const [hidden, setHidden] = useState(stored.hidden)
   const [emoji, setEmoji] = useState<string | null>(stored.emoji)
-  const icon = stored.icon
+  const [icon, setIcon] = useState<string | null>(stored.icon)
   const [position, setPosition] = useState<BannerPoint>(
     stored.banner?.type === 'image' ? (stored.banner.position ?? DEFAULT_BANNER_POSITION) : DEFAULT_BANNER_POSITION,
   )
@@ -70,12 +81,13 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
   useEffect(
     () =>
       onBannerChange(documentId, () => {
-        const next = loadBannerRecord(documentId)
+        const next = loadBannerRecord(documentId, store)
         setBanner(next.banner)
         setHidden(next.hidden)
         setEmoji(next.emoji)
+        setIcon(next.icon)
       }),
-    [documentId],
+    [documentId, store],
   )
   const dragStart = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null)
   const snapshot = useRef<{ position: BannerPoint; zoom: number } | null>(null)
@@ -83,10 +95,12 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
 
   const showBanner = banner !== null && !hidden
   const imageSrc = banner?.type === 'image' ? banner.value : null
+  const builtinIcon = parseBuiltinBannerIcon(icon)
+  const safeImageIcon = !builtinIcon && icon && isSafeBannerIconUrl(icon) ? icon : null
 
   useEffect(() => {
-    saveBannerRecord(documentId, { banner, hidden, emoji, icon })
-  }, [documentId, banner, hidden, emoji, icon])
+    saveBannerRecord(documentId, { banner, hidden, emoji, icon }, store)
+  }, [documentId, banner, hidden, emoji, icon, store])
 
   useEffect(() => {
     if (!imageSrc) return
@@ -324,7 +338,12 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
       )}
       <div className="app-banner__content">
         <div className="app-banner__identity">
-          {icon && <img className="app-banner__icon" src={icon} alt="" />}
+          {builtinIcon && (
+            <span className="app-banner__icon app-banner__icon--glyph" aria-hidden="true">
+              <Icon name={builtinIcon} size={20} strokeWidth={lucideStrokeForSize(20, 2)} />
+            </span>
+          )}
+          {safeImageIcon && <img className="app-banner__icon" src={safeImageIcon} alt="" />}
           {
             // The banner carries where you are, never the page's name again: the heading below is the one title.
             // With a cover open the old copy also cut the name at twenty characters and put a second h1 on the page.
@@ -385,7 +404,7 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             style={ink ? { color: ink } : undefined}
             onClick={(event) => setEmojiAnchor(event.currentTarget.getBoundingClientRect())}
           >
-            {emoji ? 'Change icon' : 'Add icon'}
+            {emoji || icon ? 'Change icon' : 'Add icon'}
           </button>
         </div>
       </div>
@@ -393,12 +412,22 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
         <BannerPicker anchor={pickerAnchor} onClose={() => setPickerAnchor(null)} onSelect={selectBanner} />
       )}
       {emojiAnchor && (
-        <Popover anchor={emojiAnchor} onClose={() => setEmojiAnchor(null)} label="Emoji">
-          <EmojiPicker
+        <Popover anchor={emojiAnchor} onClose={() => setEmojiAnchor(null)} label="Icon">
+          <IconPicker
+            currentEmoji={emoji}
+            currentIcon={icon}
             close={() => setEmojiAnchor(null)}
-            onSelect={(next) => {
+            onSelectEmoji={(next) => {
               setEmoji(next)
-              setEmojiAnchor(null)
+              setIcon(null)
+            }}
+            onSelectIcon={(next) => {
+              setIcon(next)
+              setEmoji(null)
+            }}
+            onRemove={() => {
+              setEmoji(null)
+              setIcon(null)
             }}
           />
         </Popover>

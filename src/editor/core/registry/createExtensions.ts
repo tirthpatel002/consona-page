@@ -1,4 +1,5 @@
 import { Extension, type AnyExtension } from '@tiptap/core'
+import { blockColorExtension } from '../blockColor'
 import { blockIdExtension } from '../blockId'
 import { createBlockNode } from '../block/blockNode'
 import { pageLockExtension } from '../lock'
@@ -19,6 +20,7 @@ export function createExtensions(registry: PageRegistry, ui: EditorUiStores): An
     createBlockNode({ blocks: registry.blocks }),
     pageLockExtension,
     blockIdExtension,
+    blockColorExtension,
     createShortcutsExtension(registry),
     createSlashExtension({ items: registry.slashItems, store: ui.slash }),
   ]

@@ -4,6 +4,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import Suggestion from '@tiptap/suggestion'
 import { filterSlashItems } from './filterSlashItems'
+import { recordSlashRecent, withRecentSlashItems } from './recents'
 import type { SlashStore } from './slashStore'
 import type { SlashItem } from './types'
 
@@ -116,11 +117,12 @@ export function createSlashExtension(options: SlashExtensionOptions) {
             const from = at + 1
             const rect = view.coordsAtPos(view.state.selection.from)
             store.show(
-              filterSlashItems(items, query),
+              withRecentSlashItems(filterSlashItems(items, query), query),
               new DOMRect(rect.left, rect.top, 0, rect.bottom - rect.top),
               (item) => {
                 endPlus()
                 removeSlashRange.run(editor, from, from + query.length, true)
+                recordSlashRecent(item.id)
                 item.run(editor)
               },
             )
@@ -135,9 +137,10 @@ export function createSlashExtension(options: SlashExtensionOptions) {
           char: slashTrigger.char,
           allowSpaces: slashTrigger.allowSpaces,
           allow: ({ state, range }) => slashAllowedAt(state.doc, range.from),
-          items: ({ query }) => filterSlashItems(items, query),
+          items: ({ query }) => withRecentSlashItems(filterSlashItems(items, query), query),
           command: ({ editor, range, props: item }) => {
             removeSlashRange.run(editor, range.from, range.to, false)
+            recordSlashRecent(item.id)
             item.run(editor)
           },
           render: () => ({

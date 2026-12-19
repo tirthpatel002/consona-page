@@ -367,3 +367,17 @@ body {
 .app-frame:has(.page-db__peek--side) .page-shell {
   padding-right: var(--peek-room);
 }
+
+.page-toolbar__end-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-toolbar__stats {
+  font-size: 12px;
+  color: var(--page-muted-fg);
+  white-space: nowrap;
+  padding: 0 4px;
+  user-select: none;
+}

@@ -552,3 +552,132 @@
   outline-offset: -3px;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
+
+.app-banner__icon--glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--page-muted);
+  color: var(--page-fg);
+}
+
+.app-icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+}
+
+.app-icon-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--page-border);
+}
+
+.app-icon-picker__tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.app-icon-picker__tabs button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--page-r-2, 6px);
+  background: transparent;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.app-icon-picker__tabs button.is-active {
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+  font-weight: 600;
+}
+
+.app-icon-picker__remove {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--page-r-2, 6px);
+  background: transparent;
+  color: var(--page-danger);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.app-icon-picker__remove:hover {
+  background: var(--page-danger-subtle);
+}
+
+.app-icon-picker__icons-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-icon-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.app-icon-picker__grid button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-2, 6px);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  cursor: pointer;
+}
+
+.app-icon-picker__grid button:hover {
+  background: var(--page-hover-fill);
+}
+
+.app-icon-picker__grid button.is-active {
+  border-color: var(--page-selection);
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+}
+
+.app-icon-picker__url {
+  display: flex;
+  gap: 6px;
+}
+
+.app-icon-picker__url input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--page-border);
+  border-radius: var(--page-r-2, 6px);
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.app-icon-picker__url button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--page-r-2, 6px);
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.app-icon-picker__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--page-danger);
+}

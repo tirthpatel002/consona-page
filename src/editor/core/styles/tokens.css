@@ -19,7 +19,9 @@
   /* 'Page Emoji' is a font we ship (see app/app.css). Without it a row icon or a page icon is a tofu box
      on any machine whose system fonts lack emoji, which is most Linux boxes and any bare container. */
   --page-font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Page Emoji';
-  --page-font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --page-font-serif: 'Iowan Old Style', Georgia, ui-serif, Cambria, 'Times New Roman', serif, 'Page Emoji';
+  --page-font-mono: ui-monospace, 'SF Mono', Menlo, monospace, 'Page Emoji';
+  --page-font-body: var(--page-font-sans);
   --page-radius: 0.625rem;
   /*
    * Concentric corner radii: each inner layer subtracts --page-radius-step so hover halos,
@@ -155,6 +157,27 @@
   /* Code and shadow surfaces: the code block's own background and the elevation shadow menus cast. */
   --page-code-bg: oklch(0.965 0.004 85);
   --page-shadow: 0 8px 24px oklch(0.2 0.01 85 / 0.16);
+
+  /* Whole-block text and background tinting (block handle Color submenu). */
+  --page-block-fg-gray: #787774;
+  --page-block-fg-brown: #9f6b53;
+  --page-block-fg-orange: #d9730d;
+  --page-block-fg-yellow: #cb912f;
+  --page-block-fg-green: #448361;
+  --page-block-fg-blue: #337ea9;
+  --page-block-fg-purple: #9065b0;
+  --page-block-fg-pink: #c14c8a;
+  --page-block-fg-red: #d44c47;
+
+  --page-block-bg-gray: var(--page-tint-gray);
+  --page-block-bg-brown: var(--page-tint-brown);
+  --page-block-bg-orange: var(--page-tint-orange);
+  --page-block-bg-yellow: var(--page-tint-yellow);
+  --page-block-bg-green: var(--page-tint-green);
+  --page-block-bg-blue: var(--page-tint-blue);
+  --page-block-bg-purple: var(--page-tint-purple);
+  --page-block-bg-pink: var(--page-tint-pink);
+  --page-block-bg-red: var(--page-tint-red);
 }
 
 /*
@@ -234,4 +257,14 @@
   --page-chip-red: oklch(0.33 0.03 25);
   --page-chip-red-fg: oklch(0.92 0.045 25);
   --page-tint-red: oklch(0.27 0.025 25);
+
+  --page-block-fg-gray: oklch(0.76 0.01 260);
+  --page-block-fg-brown: oklch(0.76 0.07 55);
+  --page-block-fg-orange: oklch(0.8 0.12 65);
+  --page-block-fg-yellow: oklch(0.85 0.12 95);
+  --page-block-fg-green: oklch(0.78 0.11 150);
+  --page-block-fg-blue: oklch(0.78 0.1 245);
+  --page-block-fg-purple: oklch(0.79 0.11 305);
+  --page-block-fg-pink: oklch(0.8 0.11 355);
+  --page-block-fg-red: oklch(0.78 0.12 25);
 }

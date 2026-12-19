@@ -12,6 +12,7 @@ import {
   type CommentMessageNode,
 } from './messageTree'
 import { deleteThreadAndAnchor } from './operations'
+import { ReactionBar } from './ReactionBar'
 import { getCommentStore } from './store'
 import type { CommentMessage, CommentThread } from './types'
 import { commentsUi } from './uiStore'
@@ -155,7 +156,10 @@ function MessageBlock({
           cancel={() => setEditingId(null)}
         />
       ) : (
-        <p className="page-comments__text">{message.text}</p>
+        <>
+          <p className="page-comments__text">{message.text}</p>
+          <ReactionBar store={store} threadId={thread.id} message={message} />
+        </>
       )}
       {editingId !== message.id && replyingToId !== message.id && (
         <div className="page-comments__message-actions">

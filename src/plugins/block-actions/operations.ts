@@ -1,6 +1,6 @@
 import { Fragment } from '@tiptap/pm/model'
 import { NodeSelection } from '@tiptap/pm/state'
-import { defineOperation } from '../../editor/core'
+import { BLOCK_NODE_NAME, defineOperation } from '../../editor/core'
 import { planMove, type MoveDirection } from './moveBlock'
 
 /** Duplicates the top-level block at `pos` right below itself. */
@@ -46,4 +46,28 @@ export const deleteBlock = defineOperation('deleteBlock', (chain, pos: number) =
     }
     return true
   }),
+)
+
+/** Replaces the block at `pos` with a subpage embed (`page`) or inline page mention when turning a block into a page. */
+export const replaceBlockWithPage = defineOperation(
+  'replaceBlockWithPage',
+  (chain, pos: number, pageId: string, title: string) =>
+    chain.command(({ state, tr, dispatch }) => {
+      const node = tr.doc.nodeAt(pos)
+      if (!node) return false
+      const embedType = state.schema.nodes[BLOCK_NODE_NAME]
+      const mentionType = state.schema.nodes.mention
+      const paragraphType = state.schema.nodes.paragraph
+      const replacement = embedType
+        ? embedType.create({ blockType: 'page', props: { pageId } })
+        : mentionType && paragraphType
+          ? paragraphType.create(null, mentionType.create({ kind: 'page', id: pageId, label: title }))
+          : null
+      if (!replacement) return false
+      if (dispatch) {
+        tr.replaceWith(pos, pos + node.nodeSize, replacement)
+        tr.setSelection(NodeSelection.create(tr.doc, pos))
+      }
+      return true
+    }),
 )

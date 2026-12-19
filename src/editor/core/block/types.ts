@@ -154,6 +154,12 @@ export interface BlockActionContext extends BlockTarget {
   readonly openPanel: (panelId: string) => void
 }
 
+export interface BlockActionSwatch {
+  readonly kind: 'fg' | 'bg'
+  /** Palette token name (e.g. 'blue') or null for default/reset. */
+  readonly color: string | null
+}
+
 /**
  * An action in the block menu (opened from the drag handle of any top-level block),
  * e.g. duplicate / delete / turn into. `section` groups actions under a label.
@@ -163,6 +169,12 @@ export interface BlockAction {
   readonly label: string
   readonly danger?: boolean
   readonly section?: string
+  /** Optional keyboard shortcut hint shown right-aligned in the handle menu (e.g. "⌘D"). */
+  readonly shortcut?: string
+  /** Extra search terms matched by the handle menu quick-filter input. */
+  readonly keywords?: readonly string[]
+  /** Optional color swatch indicator (used by the block Color submenu). */
+  readonly swatch?: BlockActionSwatch
   /**
    * A visual variant (list marker, card tone, alignment, and similar). Several style actions on one
    * block collapse into one "Styles" flyout; a single one stays a normal menu row.
