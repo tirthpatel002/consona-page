@@ -21,13 +21,28 @@ const frameKey = (node: ProseMirrorNode) => {
   const kind = asKind(node.attrs.kind)
   const alt = typeof node.attrs.alt === 'string' ? node.attrs.alt : ''
   const link = isSafeLink(node.attrs.link) ? String(node.attrs.link) : ''
+  const image = kind === 'bookmark' && isSafeMediaSrc('image', node.attrs.image) ? String(node.attrs.image).trim() : ''
+  const pdf = kind === 'file' && isPdfMedia(node.attrs.name, node.attrs.src, node.attrs.mimeType) ? 'pdf' : ''
   return [
     kind,
     kind === 'image' && alt ? 'alt' : '',
     kind === 'image' && link ? 'link' : '',
+    image,
+    pdf,
     kind !== 'audio' && kind !== 'file' ? 'resize' : '',
   ].join('|')
 }
+
+const isPdfMedia = (name: unknown, src: unknown, mimeType: unknown): boolean => {
+  const mime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : ''
+  if (mime === 'application/pdf') return true
+  const n = typeof name === 'string' ? name.trim() : ''
+  const s = typeof src === 'string' ? src.trim() : ''
+  if (/\.pdf(?:$|[?#])/i.test(n) || /\.pdf(?:$|[?#])/i.test(s)) return true
+  return /^data:application\/pdf(?:;|,)/i.test(s)
+}
+
+const bookmarkImageSrc = (image: string): string => (/^https?:\/\//i.test(image) ? proxyImage(image) : image)
 
 export type { MediaKind } from './sources'
 export type MediaAlign = 'left' | 'center' | 'right'
@@ -105,6 +120,7 @@ export const Media = Node.create({
       description: attr('description', '', (el) => asText(el.getAttribute('data-description'), 300)),
       icon: attr('icon', '', (el) => asText(el.getAttribute('data-icon'), 500)),
       image: attr('image', '', (el) => asText(el.getAttribute('data-image'), 500)),
+      mimeType: attr('mimeType', '', (el) => asText(el.getAttribute('data-mime-type'), 120)),
       size: attr('size', null, (el) => asSize(num(el, 'data-size'))),
     }
   },
@@ -126,8 +142,41 @@ export const Media = Node.create({
       let heldUrl = ''
       const showHeld = () => {
         if (!heldUrl) return
-        const media = (dom as HTMLElement).querySelector('img:not(.page-media__bookmark-icon), video, audio')
+        const media = (dom as HTMLElement).querySelector(
+          'img:not(.page-media__bookmark-icon):not(.page-media__bookmark-image), video, audio',
+        )
         if (media && media.getAttribute('src') !== heldUrl) media.setAttribute('src', heldUrl)
+        const pdfFrame = (dom as HTMLElement).querySelector<HTMLIFrameElement>('.page-media__pdf-frame')
+        if (pdfFrame && pdfFrame.getAttribute('src') !== heldUrl) pdfFrame.setAttribute('src', heldUrl)
+      }
+      const wirePdfToggle = () => {
+        const toggle = (dom as HTMLElement).querySelector<HTMLButtonElement>('.page-media__pdf-toggle')
+        const wrap = toggle?.closest<HTMLElement>('.page-media__file-wrap')
+        if (!toggle || !wrap || toggle.dataset.wired === '1') return
+        toggle.dataset.wired = '1'
+        toggle.addEventListener('click', (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          const existing = wrap.querySelector<HTMLIFrameElement>('.page-media__pdf-frame')
+          if (existing) {
+            existing.remove()
+            toggle.setAttribute('aria-expanded', 'false')
+            toggle.textContent = 'Preview'
+            return
+          }
+          const rawSrc = isSafeMediaSrc('file', current.attrs.src) ? String(current.attrs.src).trim() : ''
+          const previewSrc = heldUrl || rawSrc
+          if (!previewSrc) return
+          const iframe = document.createElement('iframe')
+          iframe.className = 'page-media__pdf-frame'
+          iframe.src = previewSrc
+          iframe.title = asText(current.attrs.name, 200) || 'PDF preview'
+          iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
+          iframe.setAttribute('loading', 'lazy')
+          wrap.appendChild(iframe)
+          toggle.setAttribute('aria-expanded', 'true')
+          toggle.textContent = 'Hide preview'
+        })
       }
       const syncBlob = (node: typeof initial) => {
         const ref = isBlobRef(node.attrs.blob) && !node.attrs.src ? node.attrs.blob : ''
@@ -144,10 +193,17 @@ export const Media = Node.create({
       }
       syncBlob(current)
       wireMediaPlayers(dom)
+      wirePdfToggle()
       // A picture or player that fails to load shows a visible notice instead of collapsing; the block, caption and ids stay.
       const mark = (event: Event, broken: boolean) => {
         const target = event.target
         if (!(target instanceof Element) || !target.matches('img, video, audio')) return
+        if (target.classList.contains('page-media__bookmark-image')) {
+          const cover = target.closest<HTMLElement>('.page-media__bookmark-cover')
+          if (broken) cover?.setAttribute('data-failed', '')
+          else cover?.removeAttribute('data-failed')
+          return
+        }
         // A bookmarked page's icon is decoration, not the block's media: if the proxied icon fails,
         // the picture is removed and the placeholder element left behind shows instead.
         if (target instanceof Element && target.closest('.page-media__bookmark-icon')) {
@@ -180,13 +236,16 @@ export const Media = Node.create({
           if (target instanceof HTMLImageElement && target.classList.contains('page-media__bookmark-icon')) {
             delete target.dataset.failed
           }
+          if (target instanceof HTMLImageElement && target.classList.contains('page-media__bookmark-image')) {
+            target.closest<HTMLElement>('.page-media__bookmark-cover')?.removeAttribute('data-failed')
+          }
         },
         true,
       )
       // Listeners on the element itself too (a source that fails before the frame is attached, or is already known bad).
       const watch = () => {
         for (const el of (dom as HTMLElement).querySelectorAll<HTMLImageElement>(
-          '.page-media__frame img:not(.page-media__bookmark-icon), .page-media__frame video, .page-media__frame audio',
+          '.page-media__frame img:not(.page-media__bookmark-icon):not(.page-media__bookmark-image), .page-media__frame video, .page-media__frame audio',
         )) {
           const frame = el.closest('.page-media__frame')
           el.addEventListener('error', () => frame?.setAttribute('data-broken', ''), { once: true })
@@ -213,7 +272,9 @@ export const Media = Node.create({
       }
       const patchMedia = (next: typeof initial) => {
         const figure = dom as HTMLElement
-        const media = figure.querySelector('img:not(.page-media__bookmark-icon), video, audio')
+        const media = figure.querySelector(
+          'img:not(.page-media__bookmark-icon):not(.page-media__bookmark-image), video, audio',
+        )
         const kind = asKind(next.attrs.kind)
         const src = isSafeMediaSrc(kind, next.attrs.src) ? String(next.attrs.src).trim() : ''
         // Blob-backed sources are applied by syncBlob; only patch explicit document src here.
@@ -270,10 +331,12 @@ export const Media = Node.create({
             }
             frame.replaceWith(freshFrame)
             wireMediaPlayers(dom)
+            wirePdfToggle()
             watch()
             setTimeout(watch, 300)
           } else {
             patchMedia(next)
+            wirePdfToggle()
           }
           syncBlob(next)
           return true
@@ -286,21 +349,15 @@ export const Media = Node.create({
           return true
         },
         stopEvent: (event) => {
-          // Presses on the video picture (above the custom control bar) select the block.
-          if (
-            event instanceof MouseEvent &&
-            event.target instanceof HTMLVideoElement &&
-            event.clientY <= event.target.getBoundingClientRect().bottom - 52
-          )
-            return false
           return (
             event.target instanceof Element &&
             (event.target.closest(`[${MEDIA_TOOLBAR_SLOT}]`) !== null ||
-              // Players, custom chrome, the link chip and the alt badge handle their own presses.
+              // Players, custom chrome, PDF preview controls, the link chip and the alt badge handle their own presses.
               (event.target.closest(
-                'audio, video, iframe, a, .page-media__alt, .page-media__audio, .page-media__video-ui',
+                'audio, video, iframe, a, .page-media__alt, .page-media__audio, .page-media__video, .page-media__video-ui, .page-media__pdf-toggle, .page-media__pdf-frame',
               ) !== null &&
-                event.target.closest('figcaption') === null))
+                event.target.closest('figcaption') === null &&
+                event.target.closest('.page-media__resize') === null))
           )
         },
       }
@@ -317,6 +374,7 @@ export const Media = Node.create({
     const description = asText(node.attrs.description, 300)
     const icon = asText(node.attrs.icon, 500)
     const image = asText(node.attrs.image, 500)
+    const mimeType = asText(node.attrs.mimeType, 120)
     const size = asSize(node.attrs.size)
     const shape = asShape(node.attrs.shape)
     const zoom = asZoom(node.attrs.zoom)
@@ -350,46 +408,84 @@ export const Media = Node.create({
       } catch {
         /* keep the raw address */
       }
+      const safeCover = image && isSafeMediaSrc('image', image) ? image.trim() : ''
       frame = [
         'a',
-        { class: 'page-media__bookmark', href: src, target: '_blank', rel: 'noopener noreferrer', title: src },
-        // The icon slot always draws something: the site's letter when no favicon resolves, so a card never
-        // shows an empty tile that reads as a failed load. The box keeps its size either way.
+        {
+          class: `page-media__bookmark${safeCover ? ' has-cover' : ''}`,
+          href: src,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          title: src,
+        },
         [
           'span',
-          { class: 'page-media__bookmark-icon page-media__bookmark-icon--none', 'aria-hidden': 'true' },
-          (host.charAt(0) || '?').toUpperCase(),
+          { class: 'page-media__bookmark-body' },
+          // The icon slot always draws something: the site's letter when no favicon resolves, so a card never
+          // shows an empty tile that reads as a failed load. The box keeps its size either way.
+          [
+            'span',
+            { class: 'page-media__bookmark-icon page-media__bookmark-icon--none', 'aria-hidden': 'true' },
+            (host.charAt(0) || '?').toUpperCase(),
+          ],
+          ...(icon
+            ? [
+                [
+                  'img',
+                  {
+                    class: 'page-media__bookmark-icon',
+                    src: proxyImage(icon),
+                    alt: '',
+                    decoding: 'async',
+                    referrerpolicy: 'no-referrer',
+                  },
+                ],
+              ]
+            : []),
+          [
+            'span',
+            { class: 'page-media__bookmark-text' },
+            ['span', { class: 'page-media__bookmark-title' }, name || host],
+            description
+              ? ['span', { class: 'page-media__bookmark-desc' }, description]
+              : ['span', { class: 'page-media__bookmark-url' }, src.replace(/^https?:\/\//i, '').slice(0, 80)],
+          ],
         ],
-        ...(icon
+        ...(safeCover
           ? [
               [
-                'img',
-                {
-                  class: 'page-media__bookmark-icon',
-                  src: proxyImage(icon),
-                  alt: '',
-                  decoding: 'async',
-                  referrerpolicy: 'no-referrer',
-                },
+                'span',
+                { class: 'page-media__bookmark-cover' },
+                [
+                  'img',
+                  {
+                    class: 'page-media__bookmark-image',
+                    src: bookmarkImageSrc(safeCover),
+                    alt: '',
+                    loading: 'lazy',
+                    decoding: 'async',
+                    referrerpolicy: 'no-referrer',
+                  },
+                ],
               ],
             ]
           : []),
-        [
-          'span',
-          { class: 'page-media__bookmark-text' },
-          ['span', { class: 'page-media__bookmark-title' }, name || host],
-          description
-            ? ['span', { class: 'page-media__bookmark-desc' }, description]
-            : ['span', { class: 'page-media__bookmark-url' }, src.replace(/^https?:\/\//i, '').slice(0, 80)],
-        ],
       ]
     } else if (kind === 'file') {
+      const canPreviewPdf = isPdfMedia(name, src, mimeType) && (Boolean(src) || isBlobRef(node.attrs.blob))
       frame = [
         'div',
-        { class: 'page-media__file', 'data-ext': extOf(name || src.split('?')[0]) },
-        ['span', { class: 'page-media__file-type' }, extOf(name || src.split('?')[0])],
-        ['span', { class: 'page-media__file-name' }, name || 'File'],
-        ['span', { class: 'page-media__file-size' }, formatBytes(size)],
+        { class: 'page-media__file-wrap' },
+        [
+          'div',
+          { class: 'page-media__file', 'data-ext': extOf(name || src.split('?')[0]) },
+          ['span', { class: 'page-media__file-type' }, extOf(name || src.split('?')[0])],
+          ['span', { class: 'page-media__file-name' }, name || 'File'],
+          ['span', { class: 'page-media__file-size' }, formatBytes(size)],
+          ...(canPreviewPdf
+            ? [['button', { type: 'button', class: 'page-media__pdf-toggle', 'aria-expanded': 'false' }, 'Preview']]
+            : []),
+        ],
       ]
     } else {
       frame = [
@@ -446,6 +542,7 @@ export const Media = Node.create({
     if (description) attrs['data-description'] = description
     if (icon) attrs['data-icon'] = icon
     if (image) attrs['data-image'] = image
+    if (mimeType) attrs['data-mime-type'] = mimeType
     if (isBlobRef(node.attrs.blob) && !['embed', 'bookmark'].includes(kind)) attrs['data-blob'] = node.attrs.blob
     if (typeof node.attrs.commentThread === 'string' && node.attrs.commentThread) {
       attrs['data-comment-thread'] = node.attrs.commentThread

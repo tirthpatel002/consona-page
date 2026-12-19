@@ -92,7 +92,12 @@ describe('the chip, to the spec', () => {
     // The row height is set on the cell, so a 24px control inside it cannot stretch the row.
     expect(td.height).toBe('var(--page-row-height)')
     expect(rule('.page-db__th').height).toBe('var(--page-header-row-height)')
-    expect(rule('.page-db__th').padding).toBe('0 var(--page-cell-pad-x)')
+    // Header cells are full-bleed so the interactive header button owns the padding and every pixel of label room.
+    expect(rule('.page-db__th').padding).toBe('0')
+    const thBtn = rule('.page-db__th-btn')
+    expect(thBtn.width).toBe('100%')
+    expect(thBtn.height).toBe('100%')
+    expect(thBtn.padding).toBe('0 var(--page-cell-pad-x)')
     // The group header rule is written for the row and its th together.
     const groupAt = css.indexOf('.page-db__group-head,')
     const group = css.slice(groupAt, css.indexOf('}', groupAt))

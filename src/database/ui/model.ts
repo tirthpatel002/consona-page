@@ -21,31 +21,40 @@ export const defaultColumnWidth = (property: Property): number =>
 export const MIN_COLUMN_WIDTH = 60
 export const MAX_COLUMN_WIDTH = 800
 
-/** Minimum legible width for a column by property type so chips, avatars, and buttons never crush. */
+/** Minimum legible width for a column by property type and header name so labels, chips, avatars, and buttons never crush. */
 export const minColumnWidth = (property: Property): number => {
+  const nameMin = Math.min(180, Math.ceil(property.name.length * 7.5 + 42))
+  let typeMin: number
   switch (property.type) {
     case 'person':
     case 'created_by':
     case 'last_edited_by':
-      return 140
+      typeMin = 140
+      break
     case 'select':
     case 'status':
     case 'multi_select':
     case 'date':
     case 'created_time':
     case 'last_edited_time':
-      return 120
+      typeMin = 120
+      break
     case 'button':
-      return 110
+      typeMin = 110
+      break
     default:
-      return MIN_COLUMN_WIDTH
+      typeMin = MIN_COLUMN_WIDTH
+      break
   }
+  return Math.max(typeMin, nameMin)
 }
 
 export interface ColumnState {
   readonly property: Property
   readonly visible: boolean
   readonly width: number
+  /** Per-column text wrapping override; falls back to `view.wrapCells` when unset. */
+  readonly wrap?: boolean
   /** The stored property when `property` is its worked-out stand-in (formula, rollup, relation). */
   readonly source?: Property
 }
@@ -63,6 +72,7 @@ export function columnsFor(schema: DatabaseSchema, view: View): ColumnState[] {
       property,
       visible: property.type === 'title' ? true : c.visible,
       width: clampWidth(c.width ?? defaultColumnWidth(property), minColumnWidth(property)),
+      ...(c.wrap !== undefined ? { wrap: c.wrap } : {}),
     })
   }
   for (const property of schema.properties) {
@@ -81,16 +91,27 @@ export const clampWidth = (width: number, min = MIN_COLUMN_WIDTH): number =>
   Math.min(MAX_COLUMN_WIDTH, Math.max(min, Math.round(width)))
 
 const toViewColumns = (cols: readonly ColumnState[]): ViewColumn[] =>
-  cols.map((c) => ({ property: c.property.id, visible: c.visible, width: c.width }))
+  cols.map((c) => ({
+    property: c.property.id,
+    visible: c.visible,
+    width: c.width,
+    ...(c.wrap !== undefined ? { wrap: c.wrap } : {}),
+  }))
 
 export function setColumnWidth(cols: readonly ColumnState[], id: string, width: number): ViewColumn[] {
   return toViewColumns(
-    cols.map((c) => (c.property.id === id ? { ...c, width: clampWidth(width, minColumnWidth(c.property)) } : c)),
+    cols.map((c) =>
+      c.property.id === id ? { ...c, width: clampWidth(width, minColumnWidth(c.source ?? c.property)) } : c,
+    ),
   )
 }
 
 export function setColumnVisible(cols: readonly ColumnState[], id: string, visible: boolean): ViewColumn[] {
   return toViewColumns(cols.map((c) => (c.property.id === id && c.property.type !== 'title' ? { ...c, visible } : c)))
+}
+
+export function setColumnWrap(cols: readonly ColumnState[], id: string, wrap: boolean): ViewColumn[] {
+  return toViewColumns(cols.map((c) => (c.property.id === id ? { ...c, wrap } : c)))
 }
 
 export function moveColumn(cols: readonly ColumnState[], id: string, toIndex: number): ViewColumn[] {

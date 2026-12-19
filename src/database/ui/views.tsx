@@ -1,14 +1,24 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { Popover } from '../../editor/core'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { calculationsFor, type CalcResult } from '../query'
+import { calculate, calculationsFor, type CalcResult } from '../query'
 import type { Calculation, DatabaseSchema, PersonValue, Property, SelectOption, StoredRow, View } from '../types'
 import { CellDisplay, CellEditor, OneLineChips, RelationCell, type RelationOption } from './cells'
+import { formatDateText } from './dateFormat'
 import { rowIconNode, RowIconMenuItem } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
-import { colorsFor, moveColumn, setColumnWidth, type ColumnState, moveTarget } from './model'
+import {
+  clampWidth,
+  colorsFor,
+  formatNumber,
+  minColumnWidth,
+  moveColumn,
+  moveTarget,
+  setColumnWidth,
+  type ColumnState,
+} from './model'
 import { Select } from './select'
 
 export interface ViewBodyProps {
@@ -71,10 +81,12 @@ function BodyCell({
   props,
   column,
   row,
+  wrap,
 }: {
   readonly props: ViewBodyProps
   readonly column: ColumnState
   readonly row: StoredRow
+  readonly wrap: boolean
 }) {
   const source = column.source
   if (source?.type === 'relation') {
@@ -120,6 +132,7 @@ function BodyCell({
       property={column.property}
       row={row}
       disabled={props.readOnly}
+      wrap={wrap}
       onCommit={(v) => {
         props.onCell(row.id, column.property, v)
       }}
@@ -186,19 +199,72 @@ const CALC_LABEL: Record<string, string> = {
   percent_unchecked: 'Percent unchecked',
 }
 
-const calcText = (fn: Calculation, value: CalcResult | undefined): string => {
+const NUMERIC_VALUE_CALCS: ReadonlySet<Calculation> = new Set(['sum', 'average', 'median', 'min', 'max', 'range'])
+
+export const calcText = (fn: Calculation, value: CalcResult | undefined, property?: Property): string => {
   if (value === undefined || value === null) return ''
-  if (typeof value === 'number') {
+  if (fn === 'date_range' && typeof value === 'number') {
     const n = Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100)
-    return fn.startsWith('percent') ? `${n}%` : n
+    return `${n} days`
+  }
+  if (typeof value === 'number') {
+    const rounded = Number.isInteger(value) ? value : Math.round(value * 100) / 100
+    if (fn.startsWith('percent')) return `${String(rounded)}%`
+    if (property?.type === 'number' && NUMERIC_VALUE_CALCS.has(fn)) return formatNumber(rounded, property)
+    return String(rounded)
+  }
+  if (fn === 'earliest' || fn === 'latest') {
+    return formatDateText({ start: value }) || value
   }
   return value
+}
+
+/** Measures the ideal width of a column from its header and all rendered body cells in the table. */
+function measureAutoFitWidth(table: HTMLTableElement | null, column: ColumnState): number {
+  const minW = minColumnWidth(column.source ?? column.property)
+  let best = minW
+  if (!table) return clampWidth(best, minW)
+  const th = [...table.querySelectorAll<HTMLElement>('thead th[data-col-id]')].find(
+    (el) => el.dataset.colId === column.property.id,
+  )
+  const thName = th?.querySelector<HTMLElement>('.page-db__th-name')
+  const headerMeasured = (thName?.scrollWidth ?? 0) + 42
+  best = Math.max(best, headerMeasured, Math.ceil(column.property.name.length * 7.5 + 42))
+  const cells = [...table.querySelectorAll<HTMLElement>('tbody td[data-col-id]')].filter(
+    (el) => el.dataset.colId === column.property.id,
+  )
+  for (const td of cells) {
+    const input = td.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      'input.page-db__input, textarea.page-db__input',
+    )
+    if (input) {
+      const text = input.value
+      const longestLine = text.split('\n').reduce((m, line) => Math.max(m, line.length), 0)
+      const extra = td.querySelector('.page-db__title-cell') ? 68 : 20
+      const measured = Math.max(input.scrollWidth, Math.ceil(longestLine * 7.5 + 16)) + extra
+      best = Math.max(best, measured)
+      continue
+    }
+    const probe = td.querySelector<HTMLElement>('.page-db__chip-probe')
+    if (probe && probe.children.length > 0) {
+      let chipsWidth = 16
+      for (const child of [...probe.children] as HTMLElement[]) {
+        chipsWidth += Math.max(child.scrollWidth, Math.ceil((child.textContent?.length ?? 0) * 7.5 + 22)) + 6
+      }
+      best = Math.max(best, chipsWidth)
+      continue
+    }
+    const textLen = (td.textContent ?? '').trim().length
+    best = Math.max(best, td.scrollWidth + 8, Math.ceil(textLen * 7.5 + 28))
+  }
+  return clampWidth(best, minW)
 }
 
 function Header({
   column,
   index,
   columns,
+  allColumns,
   view,
   locked,
   onColumns,
@@ -208,19 +274,42 @@ function Header({
   readonly column: ColumnState
   readonly index: number
   readonly columns: readonly ColumnState[]
+  readonly allColumns: readonly ColumnState[]
   readonly view: View
   readonly locked: boolean
   readonly onColumns: ViewBodyProps['onColumns']
 }) {
   const [dragging, setDragging] = useState(false)
-  const start = useRef<{ x: number; w: number } | null>(null)
+  const start = useRef<{ x: number; w: number; tableW: number } | null>(null)
   const sticky = stickyLeft(columns, view, index)
+  const originalProp = column.source ?? props.schema.properties.find((p) => p.id === column.property.id)
+  const iconType = originalProp?.type ?? column.property.type
+  const minW = minColumnWidth(originalProp ?? column.property)
+
+  const applyLiveWidth = (th: HTMLTableCellElement | null, width: number, baseW: number, baseTableW: number) => {
+    if (!th) return
+    const px = `${String(width)}px`
+    th.style.width = px
+    th.style.minWidth = px
+    const table = th.closest('table')
+    if (!table) return
+    if (baseTableW > 0) {
+      table.style.setProperty('--db-table-w', `${String(baseTableW + (width - baseW))}px`)
+    }
+    for (const td of table.querySelectorAll<HTMLElement>('tbody td[data-col-id]')) {
+      if (td.dataset.colId !== column.property.id) continue
+      td.style.width = px
+      td.style.minWidth = px
+    }
+  }
+
   return (
     <th
       scope="col"
       className={`page-db__th${dragging ? ' is-dragging' : ''}${sticky === undefined ? '' : ' is-frozen'}`}
       style={{ width: column.width, minWidth: column.width, ...(sticky === undefined ? {} : { left: sticky }) }}
       draggable={!locked}
+      data-col-id={column.property.id}
       data-prop={column.property.name}
       onDragStart={(e) => {
         setDragging(true)
@@ -243,21 +332,27 @@ function Header({
         <PropertyHeaderMenu
           column={column}
           columns={columns}
+          allColumns={allColumns}
           properties={props.schema.properties}
           view={view}
           locked={locked}
           onEdit={props.onEdit}
         >
-          <span className="page-db__th-icon" aria-hidden="true">
-            {PROPERTY_ICON[column.property.type]}
+          <span className="page-db__th-icon" data-type={iconType} aria-hidden="true">
+            {PROPERTY_ICON[iconType]}
           </span>
           <span className="page-db__th-name" title={column.property.name}>
             {column.property.name}
           </span>
         </PropertyHeaderMenu>
       ) : (
-        <span className="page-db__th-name" title={column.property.name}>
-          {column.property.name}
+        <span className="page-db__th-static">
+          <span className="page-db__th-icon" data-type={iconType} aria-hidden="true">
+            {PROPERTY_ICON[iconType]}
+          </span>
+          <span className="page-db__th-name" title={column.property.name}>
+            {column.property.name}
+          </span>
         </span>
       )}
       {locked ? null : (
@@ -270,19 +365,28 @@ function Header({
           onPointerDown={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            start.current = { x: e.clientX, w: column.width }
+            const table = e.currentTarget.closest('table')
+            const tableW = table ? Number.parseFloat(table.style.getPropertyValue('--db-table-w')) || 0 : 0
+            start.current = { x: e.clientX, w: column.width, tableW }
             e.currentTarget.setPointerCapture(e.pointerId)
           }}
           onPointerMove={(e) => {
             if (!start.current) return
-            const el = e.currentTarget.closest('th')
-            if (el) el.style.width = `${String(start.current.w + e.clientX - start.current.x)}px`
+            const next = clampWidth(start.current.w + e.clientX - start.current.x, minW)
+            applyLiveWidth(e.currentTarget.closest('th'), next, start.current.w, start.current.tableW)
           }}
           onPointerUp={(e) => {
             if (!start.current) return
-            const next = start.current.w + e.clientX - start.current.x
+            const next = clampWidth(start.current.w + e.clientX - start.current.x, minW)
             start.current = null
             onColumns(setColumnWidth(columns, column.property.id, next))
+          }}
+          onDoubleClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            start.current = null
+            const fit = measureAutoFitWidth(e.currentTarget.closest('table'), column)
+            onColumns(setColumnWidth(columns, column.property.id, fit))
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowRight') onColumns(setColumnWidth(columns, column.property.id, column.width + 20))
@@ -439,7 +543,11 @@ export function TableView(props: ViewBodyProps) {
     return fn !== undefined && fn !== 'none'
   })
   const showCalc = calcOpen || hasCalc
-  const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
+  const anyWrapped = view.wrapCells || shown.some((c) => c.wrap === true)
+  const windowed = !groups && !anyWrapped && rows.length >= WINDOW_FROM
+  const activeCalcs = shown
+    .map((c) => ({ column: c, fn: view.calculations[c.property.id] ?? ('none' as Calculation) }))
+    .filter((entry) => entry.fn !== 'none')
   // Dragging rows sets the manual order, which only means something while the view is not sorted or grouped.
   const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
   const allSelected = rows.length > 0 && rows.every((r) => props.selected.has(r.id))
@@ -574,11 +682,14 @@ export function TableView(props: ViewBodyProps) {
         {shown.map((c, i) => {
           const sticky = stickyLeft(shown, view, i)
           const cellColor = colors.cells[c.property.id]
+          const cellWrap = c.wrap ?? view.wrapCells
+          const rowTitle = String(r.values[c.property.id] ?? '') || 'Untitled'
           return (
             <td
               key={c.property.id}
+              data-col-id={c.property.id}
               data-prop={c.property.name}
-              className={`page-db__td${view.wrapCells ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}`}
+              className={`page-db__td${cellWrap ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}`}
               style={{ width: c.width, minWidth: c.width, ...(sticky === undefined ? {} : { left: sticky }) }}
             >
               {c.property.type === 'title' ? (
@@ -610,16 +721,28 @@ export function TableView(props: ViewBodyProps) {
                       {rowIconNode(r.icon)}
                     </span>
                   ) : null}
-                  <OneLineChips.Provider value>
+                  <OneLineChips.Provider value={!cellWrap}>
                     <CellEditor
                       property={c.property}
                       row={r}
                       disabled={props.readOnly}
+                      wrap={cellWrap}
                       onCommit={(v) => {
                         props.onCell(r.id, c.property, v)
                       }}
                     />
                   </OneLineChips.Provider>
+                  <button
+                    type="button"
+                    className="page-db__open page-db__title-open"
+                    aria-label={`Open ${rowTitle}`}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      props.onOpen(r.id)
+                    }}
+                  >
+                    OPEN
+                  </button>
                   {props.nest && !locked ? (
                     <button
                       type="button"
@@ -634,8 +757,8 @@ export function TableView(props: ViewBodyProps) {
                   ) : null}
                 </span>
               ) : (
-                <OneLineChips.Provider value>
-                  <BodyCell props={props} column={c} row={r} />
+                <OneLineChips.Provider value={!cellWrap}>
+                  <BodyCell props={props} column={c} row={r} wrap={cellWrap} />
                 </OneLineChips.Provider>
               )}
             </td>
@@ -652,6 +775,7 @@ export function TableView(props: ViewBodyProps) {
       <table
         ref={tableRef}
         className={`page-db__table${view.showVerticalLines ? ' has-lines' : ''}`}
+        data-density={view.rowDensity ?? 'default'}
         style={{ '--db-table-w': `${String(tableWidth)}px` } as CSSProperties}
         aria-label="Database table"
         aria-rowcount={windowed ? rows.length + 1 : undefined}
@@ -683,6 +807,7 @@ export function TableView(props: ViewBodyProps) {
                 column={c}
                 index={i}
                 columns={shown}
+                allColumns={columns}
                 view={view}
                 locked={locked}
                 props={props}
@@ -691,7 +816,12 @@ export function TableView(props: ViewBodyProps) {
                   const hidden = columns.filter((x) => !x.visible)
                   const full = [
                     ...cols,
-                    ...hidden.map((h) => ({ property: h.property.id, visible: false, width: h.width })),
+                    ...hidden.map((h) => ({
+                      property: h.property.id,
+                      visible: false,
+                      width: h.width,
+                      ...(h.wrap !== undefined ? { wrap: h.wrap } : {}),
+                    })),
                   ]
                   props.onColumns(full)
                 }}
@@ -713,17 +843,31 @@ export function TableView(props: ViewBodyProps) {
           <tbody key={g.key} className="page-db__group">
             {groups ? (
               <tr className="page-db__group-head">
-                <th colSpan={shown.length + 2} scope="colgroup">
+                <th colSpan={shown.length + 3} scope="colgroup">
                   {/* The label sticks inside the cell: the cell itself spans the whole table, so pinning
                       the cell does nothing once the columns scroll. */}
                   <span className="page-db__group-label">
                     {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                    {activeCalcs.length > 0 ? (
+                      <span className="page-db__group-calcs">
+                        {activeCalcs.map(({ column: col, fn }) => {
+                          const text = calcText(fn, calculate(col.property, g.rows, fn), col.property)
+                          if (!text) return null
+                          return (
+                            <span key={col.property.id} className="page-db__group-calc">
+                              <span className="page-db__group-calc-name">{CALC_LABEL[fn] ?? fn}</span>{' '}
+                              <span className="page-db__group-calc-val">{text}</span>
+                            </span>
+                          )
+                        })}
+                      </span>
+                    ) : null}
                   </span>
                 </th>
               </tr>
             ) : null}
             {windowed ? (
-              <WindowedRows rows={g.rows} frame={frame} span={shown.length + 2} render={row} />
+              <WindowedRows rows={g.rows} frame={frame} span={shown.length + 3} render={row} />
             ) : (
               g.rows.map(row)
             )}
@@ -732,7 +876,7 @@ export function TableView(props: ViewBodyProps) {
         {rows.length === 0 && props.empty ? (
           <tbody className="page-db__emptyrow">
             <tr>
-              <td className="page-db__td" colSpan={shown.length + 2}>
+              <td className="page-db__td" colSpan={shown.length + 3}>
                 {props.empty}
               </td>
             </tr>
@@ -741,7 +885,7 @@ export function TableView(props: ViewBodyProps) {
         {locked ? null : (
           <tbody className="page-db__newrow">
             <tr>
-              <td colSpan={shown.length + 2}>
+              <td colSpan={shown.length + 3}>
                 <button
                   type="button"
                   className="page-db__newrow-btn"
@@ -759,11 +903,16 @@ export function TableView(props: ViewBodyProps) {
           <tfoot>
             <tr className="page-db__calc">
               <td className="page-db__gutter" />
-              {shown.map((c) => {
+              {shown.map((c, i) => {
                 const fn = view.calculations[c.property.id] ?? 'none'
                 const offered = calcProps.some((p) => p.property.id === c.property.id)
+                const sticky = stickyLeft(shown, view, i)
                 return (
-                  <td key={c.property.id} className="page-db__td">
+                  <td
+                    key={c.property.id}
+                    className={`page-db__td${sticky === undefined ? '' : ' is-frozen'}`}
+                    style={sticky === undefined ? undefined : { left: sticky }}
+                  >
                     {offered ? (
                       <label className="page-db__calc-cell">
                         <Select
@@ -781,7 +930,9 @@ export function TableView(props: ViewBodyProps) {
                           ))}
                         </Select>
                         {fn === 'none' ? null : (
-                          <span className="page-db__calc-value">{calcText(fn, props.calculations[c.property.id])}</span>
+                          <span className="page-db__calc-value">
+                            {calcText(fn, props.calculations[c.property.id], c.property)}
+                          </span>
                         )}
                       </label>
                     ) : null}

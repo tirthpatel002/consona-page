@@ -372,6 +372,8 @@ export interface CellEditorProps {
   readonly property: Property
   readonly row: StoredRow
   readonly disabled?: boolean
+  /** When true, text and title cells render a multi-line auto-resizing textarea instead of a single-line input. */
+  readonly wrap?: boolean
   readonly onCommit: (value: unknown) => void
   /** Creates a new select option by name and sets it on the row in one step. Without it, tags can only be picked. */
   readonly onCreateOption?: (options: readonly SelectOption[], value: unknown) => void
@@ -387,8 +389,87 @@ const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
   }
 }
 
+function TextEditor({
+  label,
+  value,
+  disabled,
+  wrap,
+  phone,
+  onCommit,
+}: {
+  readonly label: string
+  readonly value: string
+  readonly disabled?: boolean
+  readonly wrap?: boolean
+  readonly phone?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const areaRef = useRef<HTMLTextAreaElement | null>(null)
+  const resize = (el: HTMLTextAreaElement | null) => {
+    if (!el) return
+    el.style.height = 'auto'
+    if (el.scrollHeight > 0) el.style.height = `${String(el.scrollHeight)}px`
+  }
+  useLayoutEffect(() => {
+    if (wrap && !phone) resize(areaRef.current)
+  }, [wrap, phone, value])
+  if (wrap && !phone) {
+    return (
+      <textarea
+        ref={areaRef}
+        key={value}
+        rows={1}
+        className="page-db__input page-db__input--wrap"
+        aria-label={label}
+        defaultValue={value}
+        disabled={disabled}
+        onInput={(e) => {
+          resize(e.currentTarget)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+          if (e.key === 'Escape') {
+            e.currentTarget.value = e.currentTarget.defaultValue
+            resize(e.currentTarget)
+            e.currentTarget.blur()
+          }
+        }}
+        onBlur={(e) => {
+          if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
+        }}
+      />
+    )
+  }
+  return (
+    <input
+      key={value}
+      className="page-db__input"
+      aria-label={label}
+      defaultValue={value}
+      disabled={disabled}
+      // A phone opens the keyboard the value calls for.
+      {...(phone ? { inputMode: 'tel' as const, autoComplete: 'off', spellCheck: false } : {})}
+      onKeyDown={commitOnEnter}
+      onBlur={(e) => {
+        if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
+      }}
+    />
+  )
+}
+
 /** An inline editor for one cell. Read-only types fall back to the display. */
-export function CellEditor({ property, row, disabled, onCommit, onCreateOption, onCreatePerson }: CellEditorProps) {
+export function CellEditor({
+  property,
+  row,
+  disabled,
+  wrap,
+  onCommit,
+  onCreateOption,
+  onCreatePerson,
+}: CellEditorProps) {
   const def = propertyType(property.type)
   const value = cellValue(property, row)
   const label = property.name
@@ -465,18 +546,13 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption, 
     case 'text':
     case 'phone':
       return (
-        <input
-          key={typeof value === 'string' ? value : ''}
-          className="page-db__input"
-          aria-label={label}
-          defaultValue={typeof value === 'string' ? value : ''}
+        <TextEditor
+          label={label}
+          value={typeof value === 'string' ? value : ''}
           disabled={disabled}
-          // A phone opens the keyboard the value calls for.
-          {...(property.type === 'phone' ? { inputMode: 'tel' as const, autoComplete: 'off', spellCheck: false } : {})}
-          onKeyDown={commitOnEnter}
-          onBlur={(e) => {
-            if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
-          }}
+          wrap={wrap}
+          phone={property.type === 'phone'}
+          onCommit={onCommit}
         />
       )
     case 'number':

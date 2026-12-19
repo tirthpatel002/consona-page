@@ -310,10 +310,13 @@ export type Calculation = (typeof CALCULATIONS)[number]
 
 export type OpenPagesIn = 'side' | 'center' | 'full'
 
+export type RowDensity = 'compact' | 'default' | 'comfortable'
+
 export interface ViewColumn {
   readonly property: string
   readonly visible: boolean
   readonly width?: number
+  readonly wrap?: boolean
 }
 
 export interface ConditionalColor {
@@ -338,6 +341,7 @@ export interface View {
   readonly colors: readonly ConditionalColor[]
   readonly openPagesIn: OpenPagesIn
   readonly wrapCells: boolean
+  readonly rowDensity?: RowDensity
   readonly frozenColumns: number
   readonly showVerticalLines: boolean
   /** Per-layout options (card size, calendar date property, timeline range, chart type, ...). */

@@ -128,6 +128,19 @@ export function validateSchema(schema: DatabaseSchema): DatabaseSchema {
     if (!(VIEW_LAYOUTS as readonly string[]).includes(view.layout))
       fail('invalid_view', `Unknown view layout "${view.layout}".`)
     if (view.name.length > 200) fail('invalid_view', 'View names are up to 200 characters.')
+    if (
+      view.rowDensity !== undefined &&
+      view.rowDensity !== 'compact' &&
+      view.rowDensity !== 'default' &&
+      view.rowDensity !== 'comfortable'
+    ) {
+      fail('invalid_view', `Unknown row density "${String(view.rowDensity)}".`)
+    }
+    for (const column of view.columns) {
+      if (column.wrap !== undefined && typeof column.wrap !== 'boolean') {
+        fail('invalid_view', 'Column wrap must be a boolean.')
+      }
+    }
   }
   return schema
 }

@@ -440,8 +440,16 @@
   width: var(--db-table-w, 100%);
   min-width: 100%;
 }
+.page-db__table[data-density='compact'] {
+  --page-row-height: 30px;
+}
+.page-db__table[data-density='comfortable'] {
+  --page-row-height: 46px;
+}
 .page-db__th {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: var(--page-z-sticky);
   box-sizing: border-box;
   /* A header that does not fit ends in an ellipsis, the same as the cells under it. */
   overflow: hidden;
@@ -452,12 +460,10 @@
   font-size: 0.8125rem;
   color: var(--page-muted-fg);
   height: var(--page-header-row-height);
-  padding: 0 var(--page-cell-pad-x);
+  padding: 0;
   border-bottom: var(--page-border-width) solid var(--page-row-divider);
-  background: var(--page-header-bg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  background-color: var(--page-bg);
+  background-image: linear-gradient(var(--page-header-bg), var(--page-header-bg));
   user-select: none;
 }
 .page-db__th.is-dragging {
@@ -467,9 +473,10 @@
   position: absolute;
   top: 0;
   right: 0;
-  width: 6px;
+  width: 5px;
   height: 100%;
   cursor: col-resize;
+  z-index: 1;
 }
 .page-db__resize:hover,
 .page-db__resize:focus-visible {
@@ -518,6 +525,12 @@
   /* Opaque, or the columns scrolling underneath show through the frozen cell. */
   background: var(--page-bg);
 }
+.page-db__th.is-frozen {
+  top: 0;
+  z-index: calc(var(--page-z-sticky) + 1);
+  background-color: var(--page-bg);
+  background-image: linear-gradient(var(--page-header-bg), var(--page-header-bg));
+}
 .page-db__gutter {
   width: var(--db-gutter);
   min-width: var(--db-gutter);
@@ -529,6 +542,12 @@
   position: sticky;
   left: 0;
   z-index: var(--page-z-sticky);
+}
+thead .page-db__gutter {
+  top: 0;
+  z-index: calc(var(--page-z-sticky) + 2);
+  background-color: var(--page-bg);
+  background-image: linear-gradient(var(--page-header-bg), var(--page-header-bg));
 }
 .page-db__end {
   width: 28px;
@@ -604,11 +623,27 @@
   cursor: pointer;
   color: var(--page-muted-fg);
   opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.page-db__title-open {
+  margin-left: auto;
+  height: 20px;
+  line-height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .page-db__row:hover .page-db__open,
 .page-db__list-row:hover .page-db__open,
+.page-db__td:focus-within .page-db__title-open,
 .page-db__open:focus-visible {
   opacity: 1;
+}
+.page-db__open:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
 }
 .page-db__group-head,
 .page-db__group-head th {
@@ -624,15 +659,46 @@
 .page-db__group-label {
   position: sticky;
   left: 8px;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding-right: 12px;
   background: var(--page-bg);
+}
+.page-db__group-calcs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  font-weight: 400;
+}
+.page-db__group-calc {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--page-hover-fill);
+  font-size: 0.72rem;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.page-db__group-calc-name {
+  color: var(--page-muted-fg);
+}
+.page-db__group-calc-val {
+  color: var(--page-fg);
+  font-weight: 500;
 }
 .page-db__calc td {
   font-size: 0.75rem;
   color: var(--page-muted-fg);
   padding: 0 0.5rem;
   height: 28px;
+}
+tfoot .page-db__td.is-frozen {
+  z-index: var(--page-z-sticky);
+  background: var(--page-bg);
 }
 /* The footer's own door: a quiet control at the table's bottom edge, there on hover and on focus, that opens
    the calculation row. Without it the row would have no route at all. */
@@ -704,6 +770,16 @@
   outline: none;
   background: var(--page-focus-fill);
   box-shadow: 0 0 0 var(--page-focus-width) var(--page-focus-ring);
+}
+.page-db__input--wrap {
+  display: block;
+  height: auto;
+  min-height: 20px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
 }
 .page-db__input--number {
   text-align: right;
@@ -1710,34 +1786,160 @@
 }
 
 /* timeline */
+.page-db__tl-toolbar {
+  flex-wrap: wrap;
+}
+.page-db__tl-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--page-muted-fg);
+  cursor: pointer;
+}
 .page-db__timeline-body {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 0;
   max-width: 100%;
+  border-bottom: var(--page-border-width) solid var(--page-border);
 }
 .page-db__tl-spacer {
   flex: 1;
 }
-/* The row names sit outside the scrolling canvas, so they stay put while the axis moves. */
+/* The collapsible left rail stays pinned outside the scrolling canvas. */
 .page-db__tl-names {
   flex: 0 0 auto;
-  width: max-content;
   min-width: 8rem;
-  max-width: 22rem;
+  max-width: 28rem;
   border-top: var(--page-border-width) solid var(--page-border);
   border-right: var(--page-border-width) solid var(--page-border);
+  background: var(--page-bg);
 }
 .page-db__tl-names-head {
-  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
   border-bottom: var(--page-border-width) solid var(--page-border);
+  background-color: var(--page-bg);
+  background-image: linear-gradient(var(--page-header-bg), var(--page-header-bg));
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--page-muted-fg);
+}
+.page-db__tl-rail-col-head {
+  flex: 0 0 108px;
+  min-width: 0;
+  padding: 0 0.5rem;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.page-db__tl-rail-col-head--title {
+  flex: 1 1 auto;
+}
+.page-db__tl-names-body {
+  position: relative;
+}
+.page-db__tl-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 0.5rem;
+  border: 0;
+  border-bottom: var(--page-border-width) solid var(--page-row-divider);
+  background: var(--page-header-bg);
+  color: var(--page-fg);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.page-db__tl-group-head:hover {
+  background: var(--page-hover-fill);
+}
+.page-db__tl-group-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-db__tl-group-band {
+  position: relative;
+  box-sizing: border-box;
+  border-bottom: var(--page-border-width) solid var(--page-row-divider);
+  background: var(--page-header-bg);
+}
+.page-db__tl-group-band-label {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--page-fg);
+  white-space: nowrap;
+}
+.page-db__tl-rail-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-bottom: var(--page-border-width) solid var(--page-row-divider);
+}
+.page-db__tl-rail-row.is-hovered {
+  background: var(--page-hover-fill);
+}
+.page-db__tl-rail-main {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0.35rem 0 0.5rem;
+}
+.page-db__tl-rail-cell {
+  flex: 0 0 108px;
+  min-width: 0;
+  padding: 0 0.5rem;
+  box-sizing: border-box;
+  border-left: var(--page-border-width) solid var(--page-row-divider);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-db__tl-rail-jump {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--page-r-atom);
+  background: var(--page-muted);
+  color: var(--page-fg);
+  font-size: 0.8125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.page-db__tl-rail-jump:hover {
+  background: var(--page-selection-surface);
+  color: var(--page-selection);
 }
 .page-db__tl-name {
   display: block;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 1.75rem;
-  margin-top: 0.25rem;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   border: 0;
   background: none;
   font: inherit;
@@ -1750,25 +1952,20 @@
   cursor: pointer;
 }
 .page-db__tl-name:hover {
-  background: var(--page-hover-fill);
+  color: var(--page-selection);
 }
 .page-db__tl-scroll {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-x: auto;
+  overflow: auto;
   border-top: var(--page-border-width) solid var(--page-border);
 }
 @media (max-width: 480px) {
   .page-db__tl-names {
-    /* Names keep 8rem so the timeline gets the rest of a phone: at 55vw the names took two thirds of the view
-       and left one month on screen. The column sits outside the scrolling canvas, so it stays put. */
     min-width: 8rem;
     max-width: 8rem;
   }
-  /* Two lines of name beat a name cut at twenty characters. */
   .page-db__tl-name {
-    /* One line, cut with an ellipsis: the full name is in the button's title. A two-line clamp made the rows
-       uneven, and a row that grows is a bar that no longer lines up with its name. */
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1778,142 +1975,253 @@
 }
 .page-db__tl-canvas {
   position: relative;
-  padding-bottom: 0.5rem;
 }
 .page-db__tl-axis {
-  position: relative;
-  height: 2.5rem;
+  position: sticky;
+  top: 0;
+  z-index: var(--page-z-sticky);
+  box-sizing: border-box;
   border-bottom: var(--page-border-width) solid var(--page-border);
+  background-color: var(--page-bg);
+  background-image: linear-gradient(var(--page-header-bg), var(--page-header-bg));
 }
-/* Month band over numbered ticks: the scale reads as months and as days at the same time. */
 .page-db__tl-bands {
   position: relative;
-  height: 1.25rem;
+  height: 22px;
 }
 .page-db__tl-band {
   position: absolute;
   top: 0;
-  height: 1.25rem;
+  height: 22px;
+  line-height: 22px;
   padding-left: 0.375rem;
+  box-sizing: border-box;
   border-left: var(--page-border-width) solid var(--page-border);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--page-fg);
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .page-db__tl-ticks {
   position: relative;
-  height: 1.25rem;
+  height: 22px;
 }
 .page-db__tl-tick {
   position: absolute;
   top: 0;
+  height: 22px;
+  line-height: 22px;
   padding-left: 0.25rem;
+  box-sizing: border-box;
+  border-left: var(--page-border-width) solid var(--page-row-divider);
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   color: var(--page-muted-fg);
   white-space: nowrap;
+  overflow: hidden;
 }
 .page-db__tl-tick.is-major {
   color: var(--page-fg);
   font-weight: 600;
+  border-left-color: var(--page-border);
+}
+.page-db__tl-tick.is-today {
+  color: var(--page-selection);
+  font-weight: 600;
+}
+.page-db__tl-body {
+  position: relative;
 }
 .page-db__tl-gridline {
   position: absolute;
-  top: 2.5rem;
+  top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--page-border);
+  border-left: var(--page-border-width) solid var(--page-row-divider);
   pointer-events: none;
+  box-sizing: border-box;
 }
 .page-db__tl-gridline.is-major {
-  background: color-mix(in oklch, var(--page-border) 45%, var(--page-fg));
+  border-left-color: var(--page-border);
+}
+.page-db__tl-gridline.is-weekend-col {
+  background: color-mix(in oklab, currentColor 2.2%, transparent);
+}
+.page-db__tl-gridline.is-today-col {
+  background: var(--page-selection-surface);
 }
 .page-db__tl-today-edge {
   position: absolute;
-  top: 2.6rem;
-  z-index: var(--page-z-sticky);
-  padding: 0 0.25rem;
-  border-radius: 3px;
-  background: var(--page-fg);
-  color: var(--page-bg);
+  top: 6px;
+  z-index: var(--page-z-lift);
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--page-selection);
+  color: #ffffff;
   font-size: 0.6875rem;
+  font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
-  pointer-events: none;
+  cursor: pointer;
 }
 .page-db__tl-today-chip {
   position: absolute;
-  /* Below the two-row axis, inside the column body, so it never sits on a month label. */
-  top: 2.6rem;
-  left: 2px;
-  padding: 0 0.25rem;
-  border-radius: 3px;
-  background: var(--page-fg);
-  color: var(--page-bg);
-  font-size: 0.6875rem;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--page-selection);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
   pointer-events: none;
-}
-.page-db__tl-tick {
-  position: absolute;
-  top: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--page-muted-fg);
-  padding-left: 0.25rem;
-  border-left: var(--page-border-width) solid var(--page-border);
-  white-space: nowrap;
 }
 .page-db__tl-today {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 1px;
-  background: var(--page-fg);
-  opacity: 0.55;
+  width: 2px;
+  background: var(--page-selection);
+  opacity: 0.85;
   z-index: var(--page-z-base);
+  pointer-events: none;
+}
+.page-db__tl-now-dot {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--page-selection);
 }
 .page-db__tl-row {
   position: relative;
-  height: 1.75rem;
-  margin-top: 0.25rem;
+  box-sizing: border-box;
+  border-bottom: var(--page-border-width) solid var(--page-row-divider);
+}
+.page-db__tl-row.is-hovered {
+  background: color-mix(in oklab, var(--page-hover-fill) 55%, transparent);
+}
+.page-db__tl-edge-chip {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: var(--page-z-lift);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 136px;
+  height: 22px;
+  padding: 0 6px;
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: 999px;
+  background: var(--page-overlay);
+  color: var(--page-fg);
+  font-size: 0.72rem;
+  cursor: pointer;
+  box-shadow: 0 1px 4px oklch(0.2 0.01 260 / 0.12);
+}
+.page-db__tl-edge-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-db__tl-edge-chip:hover {
+  border-color: var(--page-selection);
+  color: var(--page-selection);
 }
 .page-db__tl-bar {
   position: absolute;
-  top: 0;
-  height: 1.5rem;
+  top: 7px;
+  height: 26px;
   display: flex;
   align-items: center;
-  background: color-mix(in oklch, var(--chip, var(--page-hover-fill)) 78%, var(--page-fg) 22%);
-  border-radius: 3px;
-}
-.page-db__tl-bar.is-point {
-  background: none;
-}
-.page-db__tl-dot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0.625rem;
-  height: 0.625rem;
-  transform: translate(-50%, -50%) rotate(45deg);
-  border-radius: 2px;
-  background: color-mix(in oklch, var(--chip, var(--page-fg)) 70%, var(--page-fg) 30%);
-  pointer-events: none;
-  border: var(--page-border-width) solid var(--page-border);
-  border-radius: var(--page-r-atom);
+  box-sizing: border-box;
+  background: color-mix(in oklab, var(--page-selection) 22%, var(--page-bg));
+  border: 1px solid color-mix(in oklab, var(--page-selection) 42%, transparent);
+  border-left: 3px solid var(--tl-accent, var(--page-selection));
+  border-radius: 6px;
   font-size: 0.8125rem;
   cursor: grab;
   touch-action: none;
+  z-index: var(--page-z-base);
+  transition: box-shadow 0.12s ease;
+}
+.page-db__tl-bar:hover,
+.page-db__tl-bar:focus-visible {
+  box-shadow: 0 2px 8px oklch(0.2 0.01 260 / 0.14);
+  outline: none;
+}
+.page-db__tl-bar:focus-visible {
+  box-shadow: 0 0 0 2px var(--page-selection);
+}
+.page-db__tl-bar.is-dragging {
+  cursor: grabbing;
+  z-index: var(--page-z-lift);
+  box-shadow: 0 4px 12px oklch(0.2 0.01 260 / 0.22);
+}
+.page-db__tl-bar.is-point {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none;
+}
+.page-db__tl-bar-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
+  pointer-events: none;
+}
+.page-db__tl-bar-icon {
+  flex: none;
+  display: inline-flex;
+  font-size: 0.75rem;
+}
+.page-db__tl-readout {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--page-fg);
+  color: var(--page-bg);
+  font-size: 0.68rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: var(--page-z-lift);
+}
+.page-db__tl-dot,
+.page-db__tl-milestone {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2px;
+  background: var(--page-selection);
+  border: 2px solid var(--page-bg);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--page-fg) 22%, transparent);
+  pointer-events: none;
 }
 .page-db__tl-label {
   flex: 1;
-  padding: 0 0.375rem;
+  padding: 0 0.3rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 500;
   pointer-events: none;
 }
 .page-db__tl-label--out {
@@ -1922,32 +2230,62 @@
   transform: translateY(-50%);
   flex: none;
   width: max-content;
-  /* The clamp to the next divider comes from the element's own max-width: a name never paints across the grid. */
+  max-width: 180px;
   padding: 0;
+  font-size: 0.78rem;
+  color: var(--page-fg);
   pointer-events: none;
 }
-/* A name that would run off the right of the grid sits to the left of its bar instead. */
 .page-db__tl-label--out.is-left {
   text-align: right;
 }
 .page-db__tl-handle {
-  width: 0.5rem;
+  width: 6px;
   align-self: stretch;
   cursor: ew-resize;
+  flex: none;
 }
-/* A bar too short to show its handles keeps them in the tab order and out of sight: opacity, not display or the
-   hidden attribute, so a keyboard can still reach the ends and see the one it is on. */
 .page-db__tl-handle[data-narrow] {
   opacity: 0;
 }
-.page-db__tl-handle[data-narrow]:focus-visible {
+.page-db__tl-handle[data-narrow]:focus-visible,
+.page-db__tl-handle:focus-visible {
   opacity: 1;
   outline: 2px solid var(--page-fg);
   outline-offset: -2px;
 }
-.page-db__tl-handle:focus-visible {
-  outline: 2px solid var(--page-fg);
-  outline-offset: -2px;
+.page-db__tl-conn-dot {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--page-border);
+  border-radius: 999px;
+  background: var(--page-bg);
+  color: var(--page-muted-fg);
+  display: inline-grid;
+  place-items: center;
+  cursor: crosshair;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: var(--page-z-lift);
+}
+.page-db__tl-conn-dot--start {
+  left: -10px;
+}
+.page-db__tl-conn-dot--end {
+  right: -10px;
+}
+.page-db__tl-bar:hover .page-db__tl-conn-dot,
+.page-db__tl-bar:focus-within .page-db__tl-conn-dot,
+.page-db__tl-conn-dot:focus-visible {
+  opacity: 1;
+}
+.page-db__tl-conn-dot:hover {
+  border-color: var(--page-selection);
+  color: var(--page-selection);
 }
 
 .page-db__expand {
@@ -1964,15 +2302,48 @@
   top: 0;
   left: 0;
   pointer-events: none;
+  z-index: 3;
 }
 .page-db__tl-link {
   fill: none;
   stroke: var(--page-muted-fg);
-  stroke-width: 1.5;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.page-db__tl-link.is-crossing {
+  stroke-width: 2;
 }
 .page-db__tl-link.is-conflict {
-  stroke: var(--page-danger-fg, #b42318);
+  stroke: var(--page-danger, #dc2626);
   stroke-dasharray: 4 3;
+}
+.page-db__tl-link--rubber {
+  stroke: var(--page-selection);
+  stroke-dasharray: 5 4;
+  stroke-width: 2;
+}
+.page-db__tl-link-arrow {
+  fill: none;
+  stroke: var(--page-muted-fg);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.page-db__tl-link-arrow.is-conflict {
+  stroke: var(--page-danger, #dc2626);
+}
+.page-db__tl-create-strip {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--page-z-sticky);
+  background: var(--page-bg);
+  border-top: var(--page-border-width) solid var(--page-border);
+  border-bottom: 0;
+}
+.page-db__tl-ghost.is-range {
+  background: var(--page-selection-surface);
+  border: 1px dashed var(--page-selection);
+  border-radius: 6px;
 }
 
 /* chart */
@@ -2630,27 +3001,38 @@
 
 /* table chrome: header menus, add column, add row */
 .page-db__th-btn {
-  display: inline-flex;
-  flex: 1 1 auto;
+  display: flex;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  height: 20px;
   align-items: center;
-  gap: 0.375rem;
-  max-width: 100%;
+  gap: 6px;
+  box-sizing: border-box;
   border: 0;
   background: transparent;
   color: inherit;
-  padding: 0 4px;
-  margin: 0 -4px;
-  border-radius: var(--page-r-atom);
+  padding: 0 var(--page-cell-pad-x);
+  margin: 0;
+  border-radius: 0;
   cursor: pointer;
   text-align: left;
+}
+.page-db__th-static {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 0 var(--page-cell-pad-x);
 }
 .page-db__th-btn:hover,
 .page-db__th-btn[aria-expanded='true'] {
   background: var(--page-hover-fill);
 }
 .page-db__th-icon {
+  flex: none;
   display: inline-flex;
   opacity: 0.6;
 }

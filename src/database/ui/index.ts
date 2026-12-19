@@ -7,6 +7,9 @@ export {
   type DatabaseHandle,
   type DatabaseHost,
   type MapSlotProps,
+  type TimelineSlotProps,
 } from './host'
 export * from './model'
+export * from './gantt'
 export { interfaceMapSlot, type InterfaceMapParts } from './interfaceMapSlot'
+export { createInterfaceGanttRenderer, type InterfaceGanttOptions } from './interfaceGanttSlot'

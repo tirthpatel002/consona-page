@@ -12,7 +12,7 @@ import {
 import type { DatabaseEditResult, DatabaseEngine, DatabaseStep } from '../engine'
 import { resolveComputed, type ComputedResult } from '../computed'
 import type { DatabaseStore } from '../store'
-import type { OpenPagesIn, StoredDatabase, StoredRow } from '../types'
+import type { DatabaseSchema, OpenPagesIn, Property, StoredDatabase, StoredRow, View } from '../types'
 import type { JsonValue } from '../../editor/core/json'
 
 /** What a map slot receives: the pins to draw and what to do when one is picked. */
@@ -25,6 +25,21 @@ export interface MapSlotProps {
     readonly lng: number
   }[]
   readonly onOpen: (rowId: string) => void
+}
+
+/** What a timeline slot receives: rows, schema, view, resolved properties, and mutation callbacks. */
+export interface TimelineSlotProps {
+  readonly rows: readonly StoredRow[]
+  readonly schema: DatabaseSchema
+  readonly view: View
+  readonly dateProperty: Property
+  readonly endDateProperty?: Property
+  readonly colorProperty?: Property
+  readonly dependencyProperty?: Property
+  readonly onOpen: (rowId: string) => void
+  readonly onUpdateRow: (rowId: string, values: Readonly<Record<string, unknown>>) => void
+  readonly onAddRow?: (values: Readonly<Record<string, unknown>>) => unknown
+  readonly locked: boolean
 }
 
 /** What the host gives every database on the page: the engine, the store behind it, and how to show a row as a page. */
@@ -40,6 +55,8 @@ export interface DatabaseHost {
   ) => Promise<readonly { name: string; address?: string; lat?: number; lng?: number }[]>
   /** Optional tile map for the map view (see interfaceMapSlot). Without it the built-in SVG plot is drawn. */
   readonly renderMap?: (props: MapSlotProps) => ReactNode
+  /** Optional Gantt renderer for the timeline view (see interfaceGanttSlot). Without it the built-in TimelineView is drawn. */
+  readonly renderTimeline?: (props: TimelineSlotProps) => ReactNode
   readonly openRowPage?: (databaseId: string, rowId: string) => void
   /** Runs an external action from a button or automation (a webhook, an integration) under the host's rules. */
   readonly runExternalAction?: (

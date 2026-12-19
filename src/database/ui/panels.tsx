@@ -17,6 +17,7 @@ import {
   type Property,
   type PropertyType,
   type RepeatInterval,
+  type RowDensity,
   type SelectOption,
   type SortRule,
   type View,
@@ -1027,6 +1028,23 @@ export function SettingsPanel({
       </label>
       {view.layout === 'table' ? (
         <label className="page-db__field">
+          <span>Row density</span>
+          <Select
+            aria-label="Row density"
+            disabled={locked}
+            value={view.rowDensity ?? 'default'}
+            onChange={(e) => {
+              set({ rowDensity: e.currentTarget.value as RowDensity })
+            }}
+          >
+            <option value="compact">Compact</option>
+            <option value="default">Default</option>
+            <option value="comfortable">Comfortable</option>
+          </Select>
+        </label>
+      ) : null}
+      {view.layout === 'table' ? (
+        <label className="page-db__field">
           <span>Sub-items</span>
           <Select
             aria-label="Sub-items property"
@@ -1046,26 +1064,48 @@ export function SettingsPanel({
         </label>
       ) : null}
       {view.layout === 'timeline' ? (
-        <label className="page-db__field">
-          <span>Dependencies</span>
-          <Select
-            aria-label="Dependencies property"
-            disabled={locked}
-            value={typeof view.options['dependencies'] === 'string' ? view.options['dependencies'] : ''}
-            onChange={(e) => {
-              set({ options: { ...view.options, dependencies: e.currentTarget.value } })
-            }}
-          >
-            <option value="">Off</option>
-            {schema.properties
-              .filter((x) => x.type === 'relation')
-              .map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name} (blocked by)
-                </option>
-              ))}
-          </Select>
-        </label>
+        <>
+          <label className="page-db__field">
+            <span>End date</span>
+            <Select
+              aria-label="Timeline end date"
+              disabled={locked}
+              value={typeof view.options['endDateProperty'] === 'string' ? view.options['endDateProperty'] : ''}
+              onChange={(e) => {
+                set({ options: { ...view.options, endDateProperty: e.currentTarget.value } })
+              }}
+            >
+              <option value="">Same date range</option>
+              {schema.properties
+                .filter((x) => x.type === 'date')
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+            </Select>
+          </label>
+          <label className="page-db__field">
+            <span>Dependencies</span>
+            <Select
+              aria-label="Dependencies property"
+              disabled={locked}
+              value={typeof view.options['dependencies'] === 'string' ? view.options['dependencies'] : ''}
+              onChange={(e) => {
+                set({ options: { ...view.options, dependencies: e.currentTarget.value } })
+              }}
+            >
+              <option value="">Off</option>
+              {schema.properties
+                .filter((x) => x.type === 'relation')
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name} (blocked by)
+                  </option>
+                ))}
+            </Select>
+          </label>
+        </>
       ) : null}
       {view.layout === 'board' || view.layout === 'gallery' ? (
         <fieldset className="page-db__field page-db__field--checks">

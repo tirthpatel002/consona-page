@@ -61,11 +61,14 @@ describe('database ui model', () => {
     expect(columnsFor(schema, v2).find((c) => c.property.id === 'pts')?.visible).toBe(false)
   })
 
-  it('clamps widths', () => {
+  it('clamps widths using header-aware minimums and maximum', () => {
     const { schema, view } = fixture()
     const cols = columnsFor(schema, view)
-    expect(setColumnWidth(cols, 'pts', 5).find((c) => c.property === 'pts')?.width).toBe(60)
+    // "Points" (6 chars) gets a header-aware minimum so its column name never truncates.
+    expect(setColumnWidth(cols, 'pts', 5).find((c) => c.property === 'pts')?.width).toBeGreaterThanOrEqual(80)
     expect(setColumnWidth(cols, 'pts', 99999).find((c) => c.property === 'pts')?.width).toBe(800)
+    const shortProp = makeProperty('ID', 'number', undefined, 'id')
+    expect(setColumnWidth([{ property: shortProp, visible: true, width: 100 }], 'id', 5)[0]?.width).toBe(60)
   })
 
   it('searches every visible text, all words', () => {

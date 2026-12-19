@@ -440,27 +440,27 @@
           {
             "property": "stage",
             "visible": true,
-            "width": 120
+            "width": 100
           },
           {
             "property": "tags",
             "visible": true,
-            "width": 150
+            "width": 112
           },
           {
             "property": "approved",
             "visible": true,
-            "width": 80
+            "width": 112
           },
           {
             "property": "hours",
             "visible": true,
-            "width": 76
+            "width": 96
           },
           {
             "property": "rate",
             "visible": true,
-            "width": 90
+            "width": 96
           },
           {
             "property": "spec",
@@ -591,7 +591,7 @@
           {
             "property": "approved",
             "visible": true,
-            "width": 90
+            "width": 112
           },
           {
             "property": "status",

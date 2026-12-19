@@ -31,7 +31,7 @@ import { useState, type ReactNode } from 'react'
 import type { DatabaseStep } from '../engine'
 import { propertyType } from '../properties'
 import type { Property, PropertyType, SortRule, View } from '../types'
-import type { ColumnState } from './model'
+import { setColumnVisible, setColumnWrap, type ColumnState } from './model'
 import { Popover } from '../../editor/core'
 
 const s = 15
@@ -159,6 +159,7 @@ export function AddPropertyMenu({
 export function PropertyHeaderMenu({
   column,
   columns,
+  allColumns,
   properties,
   view,
   locked,
@@ -167,6 +168,7 @@ export function PropertyHeaderMenu({
 }: {
   readonly column: ColumnState
   readonly columns: readonly ColumnState[]
+  readonly allColumns?: readonly ColumnState[]
   readonly properties: readonly Property[]
   readonly view: View
   readonly locked: boolean
@@ -175,6 +177,8 @@ export function PropertyHeaderMenu({
 }) {
   const [open, setOpen] = useState(false)
   const p = column.property
+  const baseColumns = allColumns ?? columns
+  const wrapped = column.wrap ?? view.wrapCells
   const index = properties.findIndex((x) => x.id === p.id)
   const sortBy = (direction: SortRule['direction']) => {
     setOpen(false)
@@ -195,11 +199,19 @@ export function PropertyHeaderMenu({
         op: 'updateView',
         id: view.id,
         changes: {
-          columns: columns.map((c) => ({
-            property: c.property.id,
-            visible: c.property.id === p.id ? false : c.visible,
-            width: c.width,
-          })),
+          columns: setColumnVisible(baseColumns, p.id, false),
+        },
+      },
+    ])
+  }
+  const toggleWrap = () => {
+    setOpen(false)
+    onEdit([
+      {
+        op: 'updateView',
+        id: view.id,
+        changes: {
+          columns: setColumnWrap(baseColumns, p.id, !wrapped),
         },
       },
     ])
@@ -281,23 +293,16 @@ export function PropertyHeaderMenu({
                 <ArrowRightToLine size={s} /> Insert right
               </button>
             </li>
+            <li>
+              <button type="button" role="menuitem" onClick={toggleWrap}>
+                <WrapText size={s} /> {wrapped ? 'Stop wrapping column' : 'Wrap column'}
+              </button>
+            </li>
             {p.type === 'title' ? null : (
               <>
                 <li>
                   <button type="button" role="menuitem" onClick={hide}>
                     <EyeOff size={s} /> Hide in view
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setOpen(false)
-                      onEdit([{ op: 'updateView', id: view.id, changes: { wrapCells: !view.wrapCells } }])
-                    }}
-                  >
-                    <WrapText size={s} /> {view.wrapCells ? 'Stop wrapping text' : 'Wrap text'}
                   </button>
                 </li>
                 <li>
