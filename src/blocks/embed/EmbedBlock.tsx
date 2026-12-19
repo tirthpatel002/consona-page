@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Link2, X } from 'lucide-react'
 import { isEmbeddableUrl } from './model'
 import './embed.css'
@@ -9,7 +9,12 @@ export interface EmbedBlockProps {
   readonly onChange: (url: string) => void
 }
 
-/** An iframe that has not loaded by now is treated as one that will not: the frame is replaced by its link. */
+/**
+ * An iframe that has not loaded this long after it was asked for is treated as one that will not:
+ * the frame is replaced by its link. The clock starts when the frame scrolls into view, not when the block
+ * mounts - a lazy frame below the fold has not been asked for yet, and timing it from mount reports every
+ * embed further down the page as failed on a working connection.
+ */
 export const EMBED_LOAD_TIMEOUT_MS = 8000
 
 /**
@@ -21,14 +26,35 @@ export function EmbedBlock({ url, editable, onChange }: EmbedBlockProps) {
   const [draft, setDraft] = useState('')
   const [refused, setRefused] = useState(false)
   const [frame, setFrame] = useState<'loading' | 'loaded' | 'stalled'>('loading')
+  const [asked, setAsked] = useState(false)
+  const frameRef = useRef<HTMLDivElement | null>(null)
+
+  // A frame is asked for when it is near enough the viewport to be fetched, which is what lazy loading waits for.
+  useEffect(() => {
+    const node = frameRef.current
+    if (!node) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setAsked(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setAsked(true)
+      },
+      { rootMargin: '200px' },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [url])
 
   useEffect(() => {
     setFrame('loading')
+    if (!asked) return
     const timer = setTimeout(() => {
       setFrame((current) => (current === 'loaded' ? current : 'stalled'))
     }, EMBED_LOAD_TIMEOUT_MS)
     return () => clearTimeout(timer)
-  }, [url])
+  }, [url, asked])
 
   if (!url) {
     return (
@@ -72,7 +98,7 @@ export function EmbedBlock({ url, editable, onChange }: EmbedBlockProps) {
 
   return (
     <div className="page-embed" data-refused={refused || undefined}>
-      <div className="page-embed__frame" data-stalled={frame === 'stalled' || undefined}>
+      <div className="page-embed__frame" ref={frameRef} data-stalled={frame === 'stalled' || undefined}>
         <iframe
           className="page-embed__iframe"
           src={url}

@@ -117,3 +117,46 @@ describe('an embed that never loads', () => {
     vi.useRealTimers()
   })
 })
+
+describe('an embed that has not been asked for yet', () => {
+  it('is not called failed while it is still below the fold', () => {
+    vi.useFakeTimers()
+    const observers: { fire: (isIntersecting: boolean) => void }[] = []
+    class FakeObserver {
+      private readonly cb: IntersectionObserverCallback
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb
+        observers.push({
+          fire: (isIntersecting: boolean) =>
+            this.cb([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver),
+        })
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    const original = (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver
+    ;(globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = FakeObserver
+    const { el, unmount } = show('https://player.vimeo.com/video/76979871')
+    const stalled = () => el.querySelector('.page-embed__frame')?.hasAttribute('data-stalled')
+    // Nothing has asked the browser for the frame, so no amount of waiting makes it a failure.
+    act(() => {
+      vi.advanceTimersByTime(EMBED_LOAD_TIMEOUT_MS * 3)
+    })
+    expect(stalled()).toBe(false)
+    // Scrolling it in starts the clock; only then can it time out.
+    act(() => {
+      observers.at(-1)?.fire(true)
+    })
+    act(() => {
+      vi.advanceTimersByTime(EMBED_LOAD_TIMEOUT_MS + 10)
+    })
+    expect(stalled()).toBe(true)
+    ;(globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = original
+    unmount()
+    vi.useRealTimers()
+  })
+})
