@@ -344,6 +344,31 @@
   position: relative;
   line-height: 0;
 }
+/* The box keeps its size and always draws something, so a video without a poster never reads as a failed block. */
+.tiptap .page-media__video-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3.25rem;
+  height: 3.25rem;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--page-fg) 68%, transparent);
+  pointer-events: none;
+}
+.tiptap .page-media__video-badge::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-36%, -50%);
+  border-left: 0.95rem solid var(--page-bg);
+  border-top: 0.62rem solid transparent;
+  border-bottom: 0.62rem solid transparent;
+}
+.tiptap .page-media__video[data-playing] .page-media__video-badge {
+  opacity: 0;
+}
 .tiptap .page-media__video-ui {
   position: absolute;
   left: 0.55rem;

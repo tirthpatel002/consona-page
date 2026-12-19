@@ -64,7 +64,12 @@ function wireShell(
       seek.max = String(duration || 0)
       seek.value = String(media.currentTime || 0)
     }
-    play.setAttribute('aria-label', media.paused ? 'Play' : 'Pause')
+    const shellVideo = shell.closest('.page-media__video')
+  if (shellVideo instanceof HTMLElement) {
+    if (media.paused) shellVideo.removeAttribute('data-playing')
+    else shellVideo.setAttribute('data-playing', '')
+  }
+  play.setAttribute('aria-label', media.paused ? 'Play' : 'Pause')
     if (media.paused) delete play.dataset.playing
     else play.dataset.playing = ''
   }
@@ -181,6 +186,8 @@ export const videoFrameSpec = (srcAttrs: Record<string, string>): unknown[] => [
   'div',
   { class: 'page-media__video', contenteditable: 'false' },
   ['video', { preload: 'metadata', playsinline: '', ...srcAttrs }],
+  // A video with no poster paints nothing. The badge keeps the box readable as a video before it plays.
+  ['span', { class: 'page-media__video-badge', 'aria-hidden': 'true' }],
   [
     'div',
     { class: 'page-media__video-ui' },

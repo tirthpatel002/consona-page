@@ -3,6 +3,7 @@ import type { DatabaseSchema, RowWrite } from '../../src/database'
 import { demoDatabaseHost } from '../databaseHost'
 import { normalizeDocTitles, moveLegacyBodiesIntoContainers } from '../../src/editor/core/store/blockMigration'
 import { demoDocumentId, demoPages, demoRegistry } from '../demoSession'
+import { syncedKey } from '../../src/blocks/synced'
 import data from './data.json'
 import { childPageDoc } from './child'
 import { CHILD_PAGE_ID, CHILD_PAGE_TITLE, EXAMPLE_PAGE_TITLE, examplePageDoc } from './content'
@@ -16,7 +17,7 @@ const HIRING = 'db_hiring'
  * app opens on, so a reader can click through every block and every view without building any of it.
  * A seed version in the marker means a changed example reaches a browser that already has the old one.
  */
-const SEED_VERSION = '25'
+const SEED_VERSION = '26'
 const markerKey = (pageId: string) => `page:example:${pageId}:v${SEED_VERSION}`
 
 const alreadySeeded = (pageId: string): boolean => {
@@ -44,6 +45,22 @@ export async function seedExamplePage(): Promise<void> {
     pageId,
     normalizeDocTitles(moveLegacyBodiesIntoContainers(examplePageDoc as unknown as JsonObject)),
   )
+
+  // The synced block reads its body from the store: both copies on the page show this one paragraph.
+  await demoPages.put(syncedKey('sync-cutover-freeze'), {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'The freeze starts at 18:00 UTC on Thursday and lifts when the Thursday review signs off. Every copy of this block shows the same sentence.',
+          },
+        ],
+      },
+    ],
+  } as unknown as JsonObject)
 
   // A child page, so the page block on the example has a real page to point at and the tree has depth.
   if (!(await demoRegistry.get(CHILD_PAGE_ID))) {

@@ -1,11 +1,30 @@
+/* A trail is one line: a separator must never start a line, so nothing wraps. */
 .page-breadcrumb ol {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.5em 0.65em;
   margin: 0;
   padding: 0.15em 0;
   list-style: none;
+  overflow: hidden;
+}
+
+/* Leading crumbs give up their width first, each ending in an ellipsis; the last crumb stays whole. */
+.page-breadcrumb li:not(:last-child) {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.page-breadcrumb li:not(:last-child) :is(.page-breadcrumb__label, .page-breadcrumb__link) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-breadcrumb li:last-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .page-breadcrumb li {
