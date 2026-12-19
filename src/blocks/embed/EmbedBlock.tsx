@@ -57,6 +57,8 @@ export function EmbedBlock({ url, editable, onChange }: EmbedBlockProps) {
   }, [url, asked])
 
   if (!url) {
+    // The form is how a block gets its address. With nothing to show and nobody editing, draw nothing.
+    if (!editable) return null
     return (
       <form
         className="page-embed__form"

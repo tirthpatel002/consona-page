@@ -57,7 +57,7 @@ export function Callout({ variant, title, body, onEdit }: CalloutViewProps) {
         ) : (
           <>
             {title ? <div className="page-callout__title">{title}</div> : null}
-            <div className="page-callout__body">{body}</div>
+            {body ? <div className="page-callout__body">{body}</div> : null}
           </>
         )}
       </div>

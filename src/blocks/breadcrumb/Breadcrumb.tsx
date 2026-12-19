@@ -52,19 +52,21 @@ function BreadcrumbTrail({
   }
 
   if (items.length === 0) {
+    // "Click to add" is an instruction to the person editing; a reader gets an empty trail, which draws nothing.
+    if (!onEditActivate) return null
     return (
       <nav
         className={[
           'page-breadcrumb',
           'page-breadcrumb--empty',
-          onEditActivate && 'page-breadcrumb--interactive page-interactive-target',
+          'page-breadcrumb--interactive page-interactive-target',
         ]
           .filter(Boolean)
           .join(' ')}
         aria-label="Breadcrumb"
-        onClick={onEditActivate ? () => onEditActivate() : undefined}
-        role={onEditActivate ? 'button' : undefined}
-        tabIndex={onEditActivate ? 0 : undefined}
+        onClick={() => onEditActivate()}
+        role="button"
+        tabIndex={0}
         onKeyDown={activateOnKey}
       >
         Click to add breadcrumb

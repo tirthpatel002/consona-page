@@ -8,12 +8,13 @@ export type CalloutVariant = (typeof CALLOUT_VARIANTS)[number]
 export const calloutSchema = z.object({
   variant: z._default(z.enum(CALLOUT_VARIANTS), 'info'),
   title: z.optional(z.string()),
-  body: z.string().check(z.minLength(1, 'Callout body is required')),
+  /** May be empty: a note that has nothing written in it yet draws no body line rather than a prompt. */
+  body: z.string(),
 })
 
 export type CalloutProps = z.infer<typeof calloutSchema>
 
-export const calloutTemplate = (): CalloutProps => ({ variant: 'info', title: 'Note', body: 'Add a note…' })
+export const calloutTemplate = (): CalloutProps => ({ variant: 'info', title: 'Note', body: '' })
 
 /** One handle-menu action per variant ("✓" marks the current one). */
 export const calloutActions: readonly BlockPropsAction<CalloutProps>[] = CALLOUT_VARIANTS.map((variant) => ({

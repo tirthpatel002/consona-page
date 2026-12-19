@@ -31,6 +31,8 @@ function TemplateButton({
   readonly insertAfter?: (nodes: readonly JsonObject[]) => boolean
 }) {
   const [draft, setDraft] = useState<string | null>(null)
+  // The button's whole job is to insert blocks, which a reader cannot do: it draws nothing in the read view.
+  if (!editable) return null
   const commit = (raw: string) => {
     const label = raw.trim()
     setDraft(null)

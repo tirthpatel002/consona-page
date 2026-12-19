@@ -28,7 +28,7 @@
 .tiptap .page-card:has(> p:only-child > br.ProseMirror-trailingBreak:only-child) {
   border-style: dashed;
 }
-.tiptap .page-card:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before {
+.ProseMirror[contenteditable='true'] .page-card:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before {
   content: "Empty card: type to fill it";
   display: block;
   margin-bottom: 0.25rem;

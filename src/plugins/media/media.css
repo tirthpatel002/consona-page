@@ -483,7 +483,8 @@
 .tiptap .page-media__caption {
   position: relative;
 }
-.tiptap .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child)::before {
+/* Editor-only: a caption line that only says what it is waiting for must not draw in the read view. */
+.ProseMirror[contenteditable='true'] .page-media__caption:has(> br.ProseMirror-trailingBreak:only-child)::before {
   content: 'Add a caption';
   position: absolute;
   inset: 0;
@@ -812,7 +813,7 @@
   display: none;
 }
 .tiptap .page-media__frame[data-broken]::before {
-  content: 'This file could not be loaded. Replace it or open the original.';
+  content: 'This file could not be loaded. Open the original file.';
   padding: 1rem;
   text-align: center;
 }

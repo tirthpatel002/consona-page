@@ -93,7 +93,7 @@ function SyncedBody({
   return (
     <div className="page-synced" data-sync={syncId} data-empty={editor && empty ? 'true' : undefined}>
       {editor ? <EditorContent editor={editor} /> : <p className="page-synced__loading">Loading…</p>}
-      {editor && empty ? (
+      {editor && empty && editable ? (
         <span className="page-synced__hint" aria-hidden="true">
           Shared block: type here and every copy updates
         </span>

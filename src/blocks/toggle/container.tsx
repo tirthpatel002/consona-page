@@ -48,9 +48,9 @@ export const toggleContainer = defineContainerBlock<ToggleContainerProps>({
               multiline
               onCommit={(next) => update({ ...props, title: next })}
             />
-          ) : (
-            <span className="page-toggle-embed__title">{props.title || 'Toggle'}</span>
-          )}
+          ) : props.title ? (
+            <span className="page-toggle-embed__title">{props.title}</span>
+          ) : null}
         </div>
         {children}
       </div>

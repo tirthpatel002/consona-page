@@ -52,6 +52,7 @@ export function Equation({ latex, onEdit }: EquationViewProps) {
       </button>
     )
   }
+  if (latex.trim() === '') return null
   return <EquationPreview latex={latex} />
 }
 
