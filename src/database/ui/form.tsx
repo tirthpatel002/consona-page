@@ -338,14 +338,16 @@ export function FormView(props: ViewBodyProps) {
   const shown = visibleQuestions(def, answers)
   return (
     <div className="page-db__form">
-      <div className="page-db__cal-head">
-        {locked ? null : (
+      {/* Both the button and the line under it are the builder talking. A reader filling the form gets the
+          questions and the Submit button. */}
+      {locked ? null : (
+        <div className="page-db__cal-head">
           <button type="button" className="page-db__link-btn" onClick={() => setEditing(true)}>
             Edit form
           </button>
-        )}
-        <span className="page-db__muted">Submissions become rows in this database.</span>
-      </div>
+          <span className="page-db__muted">Submissions become rows in this database.</span>
+        </div>
+      )}
       <form
         aria-label="Form"
         onSubmit={(e) => {

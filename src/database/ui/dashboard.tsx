@@ -130,6 +130,8 @@ export function DashboardView(props: ViewBodyProps) {
                 <Nested
                   databaseId={w.databaseId}
                   host={host}
+                  chrome="widget"
+                  readOnly={locked}
                   {...(w.viewId !== undefined ? { initialViewId: w.viewId ?? undefined } : {})}
                   onViewChange={(viewId) => patch(w.id, { viewId })}
                 />
@@ -156,7 +158,8 @@ export function DashboardView(props: ViewBodyProps) {
           ))}
         </Select>
       ) : null}
-      {widgets.length === 0 && !editing ? (
+      {/* An empty dashboard is the builder's problem, not the reader's: it says nothing to a reader. */}
+      {widgets.length === 0 && !editing && !locked ? (
         <p className="page-db__muted">No widgets yet. Edit the dashboard to add one.</p>
       ) : null}
     </div>

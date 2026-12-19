@@ -103,6 +103,7 @@ function LinkedDatabase({
           databaseId={props.databaseId}
           host={host}
           initialViewId={props.viewId}
+          readOnly={!editable}
           onViewChange={(viewId) => {
             if (editable) update({ ...props, viewId: viewId ?? undefined })
           }}

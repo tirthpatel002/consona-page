@@ -775,6 +775,11 @@
 }
 /* A table row is a grid of one-line rows: chips never stack there, so a cell with eight tags cannot make its
    row three times as tall as its neighbours. The overflow is counted as a "+N" chip instead. */
+.page-db__td .page-db__chip {
+  /* The chip shrinks to the cell before the cell clips it, so its label paints the ellipsis. */
+  min-width: 0;
+  flex: 0 1 auto;
+}
 .page-db__td .page-db__chips {
   flex-wrap: nowrap;
   overflow: hidden;
@@ -1301,7 +1306,9 @@
   padding: 0.5rem 0;
 }
 .page-db__column {
-  flex: 0 0 15rem;
+  /* A column is a share of the board, not a fixed 15rem: the next column has to peek past the block's edge, or a
+     narrow board reads as one empty column with the rest of the work somewhere off-screen. */
+  flex: 0 0 min(15rem, 82%);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -2193,6 +2200,15 @@
 }
 
 /* ---- dashboard view ---- */
+/* A tile shows a view's contents: its own tab strip, toolbar, filter chips and row count belong to a block on a
+   page, not to a tile inside a dashboard. */
+.page-db[data-chrome='widget'] .page-db__head,
+.page-db[data-chrome='widget'] .page-db__tabs-row,
+.page-db[data-chrome='widget'] .page-db__toolbar,
+.page-db[data-chrome='widget'] .page-db__chips-row,
+.page-db[data-chrome='widget'] .page-db__count {
+  display: none;
+}
 .page-db__dash-grid {
   display: grid;
   /* A widget narrower than this cannot show a table or a board: the title column eats the width, the next

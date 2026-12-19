@@ -24,7 +24,9 @@ export const databaseBlock = defineBlock<DatabaseBlockProps>({
     hint: 'databaseId: id of a database in the database store (a new id makes an empty database)',
     brief: (props) => `Database ${props.databaseId}`,
   },
-  render: (props) => <DatabaseBlock databaseId={props.databaseId} fullWidth={props.fullWidth === true} />,
+  render: (props, { editable }) => (
+    <DatabaseBlock databaseId={props.databaseId} fullWidth={props.fullWidth === true} readOnly={!editable} />
+  ),
 })
 
 export const databasePlugin = blockPlugin(databaseBlock)

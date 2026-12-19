@@ -16,10 +16,13 @@ export function breakoutFor(parentWidth: number, columnWidth: number, gutter: nu
 export function DatabaseBlock({
   databaseId,
   fullWidth = false,
+  readOnly = false,
 }: {
   readonly databaseId: string
   /** Run to the page's edges instead of sitting inside the text column. */
   readonly fullWidth?: boolean
+  /** The page is being read, not edited. */
+  readonly readOnly?: boolean
 }) {
   const host = useDatabaseHost()
   const [ready, setReady] = useState(false)
@@ -76,7 +79,7 @@ export function DatabaseBlock({
       style={fullWidth && breakout > 0 ? { marginLeft: -breakout, marginRight: -breakout } : undefined}
     >
       {ready ? (
-        <DatabaseView databaseId={databaseId} host={host} />
+        <DatabaseView databaseId={databaseId} host={host} readOnly={readOnly} />
       ) : (
         <div className="page-db page-db--loading">Loading…</div>
       )}

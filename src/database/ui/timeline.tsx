@@ -101,7 +101,10 @@ export function TimelineView(props: ViewBodyProps) {
   const bandEdges = bands.map((b) => b.at * px)
   // The row column sizes to the longest name it has to hold.
   const longestName = bars.reduce((n, b) => Math.max(n, name(b.id).length), 0)
-  const namesWidth = `${String(Math.min(26, Math.max(8, longestName * 0.62 + 1.6)))}rem`
+  // A fixed, smaller column: the axis is the point of a timeline, so the names take what a name needs and the
+  // rest of the block goes to the dates. A name that does not fit is cut with an ellipsis, its full text in the
+  // button's title.
+  const namesWidth = `${String(Math.min(11, Math.max(8, longestName * 0.62 + 1.6)))}rem`
   /** Brings today back into view, a third in from the left edge. */
   const jumpToToday = () => {
     const el = scrollRef.current

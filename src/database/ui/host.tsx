@@ -80,6 +80,10 @@ export interface NestedDatabaseProps {
   readonly host?: DatabaseHost
   readonly initialViewId?: string
   readonly onViewChange?: (viewId: string | null) => void
+  /** A dashboard tile draws the view's contents only; 'full' is the block as a page shows it. */
+  readonly chrome?: 'full' | 'widget'
+  /** The page is being read, not edited, so no editing affordance is drawn. */
+  readonly readOnly?: boolean
 }
 
 /**

@@ -128,17 +128,32 @@ export function DatabaseView({
   host: given,
   initialViewId,
   onViewChange,
+  chrome = 'full',
+  readOnly = false,
 }: {
   readonly databaseId: string
   readonly host?: DatabaseHost
   /** A linked view opens on this view and reports the view the reader picks. */
   readonly initialViewId?: string
   readonly onViewChange?: (viewId: string | null) => void
+  /** A dashboard tile draws the view's contents only; 'full' is the block as a page shows it. */
+  readonly chrome?: 'full' | 'widget'
+  /** The page is being read, not edited: no editing affordance is drawn. */
+  readonly readOnly?: boolean
 }) {
   const fromContext = useDatabaseHost()
   const host = given ?? fromContext
   if (!host) return <div className="page-db page-db--missing">No database host is set up.</div>
-  return <Loaded host={host} databaseId={databaseId} initialViewId={initialViewId} onViewChange={onViewChange} />
+  return (
+    <Loaded
+      host={host}
+      databaseId={databaseId}
+      initialViewId={initialViewId}
+      onViewChange={onViewChange}
+      chrome={chrome}
+      readOnly={readOnly}
+    />
+  )
 }
 
 function Loaded({
@@ -146,11 +161,15 @@ function Loaded({
   databaseId,
   initialViewId,
   onViewChange,
+  chrome = 'full',
+  readOnly = false,
 }: {
   readonly host: DatabaseHost
   readonly databaseId: string
   readonly initialViewId?: string
   readonly onViewChange?: (viewId: string | null) => void
+  readonly chrome?: 'full' | 'widget'
+  readonly readOnly?: boolean
 }) {
   const handle = useDatabase(host, databaseId)
   const { state } = handle
@@ -286,8 +305,15 @@ function Loaded({
   const computedIds = new Set(
     schema.properties.filter((p) => ['formula', 'rollup', 'relation'].includes(p.type)).map((p) => p.id),
   )
-  const locked = schema.locked
-  const view: View = schema.views.find((v) => v.id === viewId) ?? (schema.views[0] as View)
+  // A page being read draws no editing affordance, so the database behaves as a locked one there.
+  const locked = schema.locked || readOnly
+  const pinned: View = schema.views.find((v) => v.id === viewId) ?? (schema.views[0] as View)
+  // A dashboard tile shows a view's contents; opening on a dashboard would nest one, so a tile falls back to the
+  // first view that is not a dashboard.
+  const view: View =
+    chrome === 'widget' && pinned.layout === 'dashboard'
+      ? (schema.views.find((v) => v.layout !== 'dashboard') ?? pinned)
+      : pinned
   const edit = (steps: readonly DatabaseStep[]) => {
     void handle.edit(steps)
   }
@@ -588,7 +614,7 @@ function Loaded({
   )
 
   return (
-    <div className="page-db" data-database={databaseId} data-layout={view.layout}>
+    <div className="page-db" data-database={databaseId} data-layout={view.layout} data-chrome={chrome}>
       <div className="page-db__head">
         <input
           className="page-db__title"
