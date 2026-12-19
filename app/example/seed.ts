@@ -27,10 +27,19 @@ const alreadySeeded = (pageId: string): boolean => {
   }
 }
 
-export async function seedExamplePage(): Promise<void> {
-  const pageId = demoDocumentId
-  if (alreadySeeded(pageId)) return
+let inflightSeed: Promise<void> | null = null
 
+export function seedExamplePage(): Promise<void> {
+  const pageId = demoDocumentId
+  if (alreadySeeded(pageId)) return Promise.resolve()
+  if (inflightSeed) return inflightSeed
+  inflightSeed = runSeedExamplePage(pageId).finally(() => {
+    inflightSeed = null
+  })
+  return inflightSeed
+}
+
+async function runSeedExamplePage(pageId: string): Promise<void> {
   const store = demoDatabaseHost.store
   // The database blocks in the page point at these ids, so the records have to exist before the body does.
   await store.putDatabase(PROGRAMME, data.databaseSchema as unknown as DatabaseSchema)

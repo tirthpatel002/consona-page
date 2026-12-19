@@ -77,16 +77,26 @@ export function createSyncedReference(syncId: string): JsonObject {
 const syncedOuterEditors = new WeakMap<Element, Editor>()
 const outerEditorListeners = new Set<() => void>()
 
+function syncedEditorDom(editor: Editor): Element | null {
+  try {
+    return editor.view?.dom ?? null
+  } catch {
+    return null
+  }
+}
+
 const syncedOuterTracker = Extension.create({
   name: 'syncedOuterTracker',
   onCreate() {
-    if (this.editor.view?.dom) {
-      syncedOuterEditors.set(this.editor.view.dom, this.editor)
+    const dom = syncedEditorDom(this.editor)
+    if (dom) {
+      syncedOuterEditors.set(dom, this.editor)
       for (const listener of outerEditorListeners) listener()
     }
   },
   onDestroy() {
-    if (this.editor.view?.dom) syncedOuterEditors.delete(this.editor.view.dom)
+    const dom = syncedEditorDom(this.editor)
+    if (dom) syncedOuterEditors.delete(dom)
   },
 })
 

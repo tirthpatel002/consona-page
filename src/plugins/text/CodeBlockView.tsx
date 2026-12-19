@@ -139,7 +139,7 @@ export function CodeBlockView({ node, editor, updateAttributes }: ReactNodeViewP
                         type="button"
                         role="option"
                         aria-selected={selected}
-                        className={`page-code-block__lang-option${selected ? ' is-selected' : ''}${index === clampedActiveIndex ? ' is-highlighted' : ''}`}
+                        className={`page-code-block__lang-option${selected ? ' is-current' : ''}${index === clampedActiveIndex ? ' is-highlighted' : ''}`}
                         onMouseEnter={() => setActiveIndex(index)}
                         onClick={() => selectLanguage(lang.id)}
                       >

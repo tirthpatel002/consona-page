@@ -5,11 +5,14 @@ import {
   calloutPlugin,
   toggleContainer,
   cardPlugin,
+  customBlockPlugin,
   embedPlugin,
   databasePlugin,
   linkedDatabasePlugin,
   equationPlugin,
+  inlineEquationPlugin,
   mermaidPlugin,
+  setTemplateButtonPageHost,
   tablePlugin,
   tabsPlugin,
   tocPlugin,
@@ -59,6 +62,10 @@ setBreadcrumbHost({
   onNavigate: openPageById,
 })
 
+setTemplateButtonPageHost({
+  openPage: openPageById,
+})
+
 setMentionsHost({
   pageRegistry: demoRegistry,
   getPeople: () => DEMO_PEOPLE,
@@ -105,11 +112,13 @@ export const pagePlugins: readonly PagePlugin[] = [
   // Legacy callout/toggle plugins keep `legacy: true` so they never duplicate container slash items while opening saved docs.
   calloutPlugin,
   equationPlugin,
+  inlineEquationPlugin,
   mermaidPlugin,
   tabsPlugin,
   tocPlugin,
   togglePlugin,
   cardPlugin,
+  customBlockPlugin,
   embedPlugin,
   tablePlugin,
   databasePlugin,

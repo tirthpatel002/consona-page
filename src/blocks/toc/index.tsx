@@ -20,14 +20,24 @@ export interface TocHeading extends DocHeading {
 const tocEditors = new WeakMap<Element, Editor>()
 const editorListeners = new Set<() => void>()
 
+function editorDom(editor: Editor): Element | null {
+  try {
+    return editor.view?.dom ?? null
+  } catch {
+    return null
+  }
+}
+
 function registerTocEditor(editor: Editor) {
-  if (!editor.view?.dom) return
-  tocEditors.set(editor.view.dom, editor)
+  const dom = editorDom(editor)
+  if (!dom) return
+  tocEditors.set(dom, editor)
   for (const listener of editorListeners) listener()
 }
 
 function unregisterTocEditor(editor: Editor) {
-  if (editor.view?.dom) tocEditors.delete(editor.view.dom)
+  const dom = editorDom(editor)
+  if (dom) tocEditors.delete(dom)
 }
 
 /** Tracks live editor instances so Table of Contents can index toggle headings alongside standard headings. */

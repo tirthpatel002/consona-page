@@ -44,6 +44,8 @@ export interface PersistenceSession {
   revision: number | null | undefined
   /** Saves in flight from this tab (editors sharing the session, e.g. a remounted one). Set by the persistence extension. */
   writing?: number
+  /** Tail of serialized writes on this session so remounted editors never race on the same revision. */
+  queue?: Promise<unknown>
 }
 
 export interface DocPersistenceStorage {
@@ -130,12 +132,23 @@ const createDocPersistenceExtension = (source: SessionSource) =>
         session.writing = (session.writing ?? 0) + 1
         const documentId = editor.storage.documentIdentity?.documentId ?? 'default'
         set('saving')
-        const options = session.revision === undefined ? undefined : { expectedRevision: session.revision }
-        session.store
-          .put(documentId, doc.toJSON() as JsonObject, options)
-          .then((saved) => {
-            session.writing = Math.max(0, (session.writing ?? 1) - 1)
+        const execute = () => {
+          const options = session.revision === undefined ? undefined : { expectedRevision: session.revision }
+          return session.store.put(documentId, doc.toJSON() as JsonObject, options).then((saved) => {
             if (session.revision !== undefined) session.revision = saved.revision
+            return saved
+          })
+        }
+        const run = session.queue ? session.queue.catch(() => undefined).then(execute) : execute()
+        const settled = run
+          .catch(() => undefined)
+          .finally(() => {
+            if (session.queue === settled) session.queue = undefined
+          })
+        session.queue = settled
+        run
+          .then(() => {
+            session.writing = Math.max(0, (session.writing ?? 1) - 1)
             inFlight = false
             if (pending) flush()
             else set('saved')

@@ -965,28 +965,6 @@ export function TimelineView(props: ViewBodyProps) {
                   )
                 })}
               </div>
-            </div>
-
-            <div className="page-db__tl-body" style={{ height: totalBodyHeight }}>
-              {/* Virtualized vertical gridlines & today/weekend column highlights */}
-              {visibleColumns.map((col, offset) => {
-                const colIndex = colWin.startIndex + offset
-                const left = colIndex * cellWidth
-                return (
-                  <span
-                    key={`grid-${String(col.start.getTime())}`}
-                    className={`page-db__tl-gridline${col.parentLabel ? ' is-major' : ''}${col.isToday ? ' is-today-col' : ''}${col.isWeekend ? ' is-weekend-col' : ''}`}
-                    style={{ left, width: col.isToday || col.isWeekend ? cellWidth : 1 }}
-                    aria-hidden="true"
-                  />
-                )
-              })}
-
-              {/* Live Now Line */}
-              <div className="page-db__tl-today" style={{ left: nowLeft }} aria-hidden="true">
-                <span className="page-db__tl-now-dot" />
-                {todayInView ? <span className="page-db__tl-today-chip">Today</span> : null}
-              </div>
               {nowLeft < effectiveScrollLeft - 1 ? (
                 <button
                   type="button"
@@ -1007,6 +985,31 @@ export function TimelineView(props: ViewBodyProps) {
                   Today →
                 </button>
               ) : null}
+            </div>
+
+            <div className="page-db__tl-body" style={{ height: totalBodyHeight }}>
+              {/* Virtualized vertical gridlines & today/weekend column highlights */}
+              {visibleColumns.map((col, offset) => {
+                const colIndex = colWin.startIndex + offset
+                const left = colIndex * cellWidth
+                const isMajor = Boolean(col.parentLabel) || (cellWidth < 18 && col.start.getDay() === 1)
+                if (cellWidth < 18 && !isMajor && !col.isToday) return null
+                const shadeWeekend = col.isWeekend && cellWidth >= 18
+                return (
+                  <span
+                    key={`grid-${String(col.start.getTime())}`}
+                    className={`page-db__tl-gridline${isMajor ? ' is-major' : ''}${col.isToday ? ' is-today-col' : ''}${shadeWeekend ? ' is-weekend-col' : ''}`}
+                    style={{ left, width: col.isToday || shadeWeekend ? cellWidth : 1 }}
+                    aria-hidden="true"
+                  />
+                )
+              })}
+
+              {/* Live Now Line */}
+              <div className="page-db__tl-today" style={{ left: nowLeft }} aria-hidden="true">
+                <span className="page-db__tl-now-dot" />
+                {todayInView ? <span className="page-db__tl-today-chip">Today</span> : null}
+              </div>
 
               {/* Dependency SVG layer with bar-crossing contrast stroke segmentation */}
               {depEdges.length > 0 || depRubber ? (
@@ -1200,12 +1203,12 @@ export function TimelineView(props: ViewBodyProps) {
                         />
                       ) : (
                         <span className="page-db__tl-bar-content">
-                          {item.row.icon ? (
+                          {item.row.icon && layout.width >= 26 ? (
                             <span className="page-db__tl-bar-icon" aria-hidden="true">
                               {rowIconNode(item.row.icon)}
                             </span>
                           ) : null}
-                          <span className="page-db__tl-label">{titleText}</span>
+                          {layout.width >= 96 ? <span className="page-db__tl-label">{titleText}</span> : null}
                         </span>
                       )}
 
@@ -1257,7 +1260,7 @@ export function TimelineView(props: ViewBodyProps) {
                       ) : null}
                     </div>
 
-                    {isSingle || layout.width < 64 ? (
+                    {isSingle || layout.width < 96 ? (
                       <span
                         className="page-db__tl-label page-db__tl-label--out"
                         style={{ left: layout.left + Math.max(layout.width, 20) + 8 }}

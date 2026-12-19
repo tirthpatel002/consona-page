@@ -467,6 +467,13 @@
   padding: 0;
 }
 
+@media (max-width: 640px) {
+  .native-table__edge-add--col {
+    left: auto;
+    right: 4px;
+  }
+}
+
 .native-table:hover .native-table__edge-add,
 .native-table__edge-add:hover,
 .native-table__edge-add:focus-visible {

@@ -379,7 +379,10 @@ export function CalendarView(props: ViewBodyProps) {
                     })}
                   </div>
                 ) : null}
-                <div className="page-db__cal-week-days">
+                <div
+                  className="page-db__cal-week-days"
+                  style={!dense && laneCount > 0 ? ({ '--cal-lanes': laneCount } as React.CSSProperties) : undefined}
+                >
                   {week.map((day) => {
                     const inMonth = mode === 'week' || Number(day.slice(5, 7)) - 1 === cursor.month
                     const allForDay = byDay.get(day) ?? []
@@ -394,7 +397,6 @@ export function CalendarView(props: ViewBodyProps) {
                         data-day={day}
                         className={`page-db__cal-day${inMonth ? '' : ' is-outside'}${day === today ? ' is-today' : ''}${over === day ? ' is-over' : ''}`}
                         data-count={singleDayList.length}
-                        style={!dense && laneCount > 0 ? { paddingTop: `${String(28 + laneCount * 24)}px` } : undefined}
                         onDragOver={(e) => {
                           if (locked) return
                           e.preventDefault()
@@ -409,7 +411,12 @@ export function CalendarView(props: ViewBodyProps) {
                           if (id) dropOn(id, day, dragMode === 'resize-end')
                         }}
                       >
-                        <div className="page-db__cal-num">
+                        <div
+                          className="page-db__cal-num"
+                          style={
+                            !dense && laneCount > 0 ? { marginBottom: `${String(laneCount * 24 + 4)}px` } : undefined
+                          }
+                        >
                           <span>{Number(day.slice(8, 10))}</span>
                           {dense && allForDay.length > 0 ? (
                             <span className="page-db__cal-count" aria-label={`${String(allForDay.length)} on this day`}>
