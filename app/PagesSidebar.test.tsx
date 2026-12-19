@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,5 +122,31 @@ describe('page sidebar', () => {
     expect(dialog).toBeTruthy()
     const destinations = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)
     expect(destinations).toEqual(['Top level', 'Other'])
+  })
+
+  it('gives every page row one height and one line, with an ellipsis on a long title', () => {
+    // jsdom applies no stylesheet, so the rules themselves are what gets checked.
+    const css = readFileSync(resolve(process.cwd(), 'app/app.css'), 'utf8')
+    const rule = (selector: string) => {
+      const start = css.indexOf(`${selector} {`)
+      expect(start).toBeGreaterThan(-1)
+      return css.slice(start, css.indexOf('}', start))
+    }
+    const row = rule('.pages-tree .pages-row')
+    expect(row).toContain('height: 1.875rem')
+    const open = rule('.pages-tree .pages-open')
+    expect(open).toContain('white-space: nowrap')
+    expect(open).toContain('text-overflow: ellipsis')
+    expect(open).toContain('overflow: hidden')
+    // The ellipsis is only visible if nothing sits over it: the row's controls have their own column, and the
+    // title no longer reserves a right padding for buttons that float above it.
+    expect(rule('.pages-row')).toContain('grid-template-columns: minmax(0, 1fr) auto')
+    expect(open).not.toContain('3.25rem')
+    const actions = rule('.pages-actions')
+    expect(actions).toContain('position: static')
+    // Flat on the row, like the reference: no pill, no border, no shadow around the two controls.
+    expect(actions).toContain('background: none')
+    expect(actions).toContain('box-shadow: none')
+    expect(actions).not.toContain('1px solid')
   })
 })

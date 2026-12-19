@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
-import { composePlugins, PageEditor, usePageController } from '../src/editor/core'
+import { composePlugins, normalizeDocTitles, PageEditor, usePageController, type JsonObject } from '../src/editor/core'
 import initialDoc from './content/initial-doc.json'
 import { PageBanner } from '../src/utils/banner/PageBanner'
+import { PageTitleGhosts } from '../src/utils/banner/PageTitleGhosts'
 import {
   demoDocumentId,
   demoBlobs,
@@ -17,6 +18,8 @@ import {
 } from './demoSession'
 import { PagesSidebar } from './PagesSidebar'
 import { StorageTools } from './StorageTools'
+import { AppearanceControl } from './AppearanceControl'
+import { startAppearance } from './appearance'
 import { collectPageReferenceIds } from './pageRefs'
 import { BacklinksSection } from './Backlinks'
 import { AiTools, type AiToolsHandle } from './AiTools'
@@ -26,6 +29,7 @@ import { inStack, SaveStatus } from './SaveStatus'
 import { SidecarStatus } from './SidecarStatus'
 import { ExportNotice } from './ExportNotice'
 import { ToastHost } from './ToastHost'
+import { seedExamplePage } from './example/seed'
 import { demoPagesEngine } from './pagesEngine'
 import { openPageById, setOpenPageHandler } from './navigation'
 import { ChildPagePreviews } from '../src/blocks/page-preview'
@@ -134,7 +138,7 @@ function Page({
           </div>,
         )}
       <ExportNotice host={errorHost} />
-      <PageEditor page={page} />
+      <PageEditor page={page} pageTitleBar={<PageTitleGhosts documentId={documentId} />} />
       <SelectionHostBridge onAiActions={() => void aiTools.current?.openActions()} />
       <ChildPagePreviews
         registry={demoRegistry}
@@ -257,10 +261,15 @@ function PageLoader({
       </div>
     )
   }
-  return <Page documentId={documentId} title={title} initialContent={load.content} previewVersion={previewVersion} />
+  // Every load goes through the title normalizer: one title, first, and a leading heading stays a heading.
+  const content = normalizeDocTitles(load.content as unknown as JsonObject, title) as unknown as JSONContent
+  return <Page documentId={documentId} title={title} initialContent={content} previewVersion={previewVersion} />
 }
 
 /** The page list on the left and the open page on the right. Opening another page remounts the editor. */
+// The theme is applied before the first render, so a dark workspace never flashes light.
+startAppearance()
+
 export function App() {
   const [currentId, setCurrentId] = useState(rememberedId)
   const [version, setVersion] = useState(0)
@@ -273,6 +282,9 @@ export function App() {
     let cancelled = false
     void (async () => {
       try {
+        // The example page carries every block and the databases in every view, so the app opens on
+        // something a reader can click through rather than an empty page.
+        await seedExamplePage()
         if (!(await demoRegistry.get(demoDocumentId))) {
           await demoRegistry.create({ id: demoDocumentId, title: 'Launch notes' })
         }
@@ -295,7 +307,9 @@ export function App() {
     return () => {
       cancelled = true
     }
-  }, [currentId, version])
+    // `ready` matters: on a first run the example page is seeded after this effect first fires, so the
+    // record does not exist yet and the banner fell back to a generic title for the whole session.
+  }, [currentId, version, ready])
 
   const openPage = useCallback((id: string) => {
     try {
@@ -340,6 +354,7 @@ export function App() {
           onCurrentTrashed={(parentId) => void openAfterTrash(parentId)}
           version={version}
         />
+        <AppearanceControl />
         <StorageTools currentId={currentId} />
       </div>
       <main className="app-main">

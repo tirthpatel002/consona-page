@@ -29,6 +29,9 @@
 
 .native-table__table {
   width: 100%;
+  /* Four columns of real text stop being readable before this width; below it the shell scrolls sideways
+     instead of squeezing every word onto its own line. */
+  min-width: 30rem;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -51,7 +54,7 @@
   background: var(--page-bg);
   border-bottom: var(--nt-line-soft);
   border-right: var(--nt-line-soft);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .native-table__table tr > :last-child {
   border-right: 0;
@@ -209,7 +212,7 @@
 }
 .page-block-toolbar button.is-active {
   background: var(--page-selection-surface);
-  color: var(--page-selection);
+  color: var(--page-fg);
   box-shadow: none;
 }
 .page-block-toolbar button.is-danger {
@@ -239,11 +242,11 @@
 .page-block-menu > button.is-open {
   background: var(--page-selection-surface);
   box-shadow: none;
-  color: var(--page-selection);
+  color: var(--page-fg);
 }
 .page-block-menu__popup {
   position: fixed;
-  z-index: 40;
+  z-index: var(--page-z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--page-radius-step);
@@ -293,6 +296,36 @@
 .native-table__scroll {
   position: relative;
 }
+/*
+ * Edge fades (NativeTableView + scrollFade.ts): shown only while the table runs past that edge, drawn above
+ * the cells and never a click target, so the column cut at the block's edge reads as "there is more".
+ */
+.native-table::before,
+.native-table::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.native-table::before {
+  left: 0;
+  background: linear-gradient(to right, var(--page-bg), transparent);
+  border-radius: var(--nt-radius) 0 0 var(--nt-radius);
+}
+.native-table::after {
+  right: 0;
+  background: linear-gradient(to left, var(--page-bg), transparent);
+  border-radius: 0 var(--nt-radius) var(--nt-radius) 0;
+}
+.native-table.is-more-left::before,
+.native-table.is-more-right::after {
+  opacity: 1;
+}
 .native-table__reorder {
   position: absolute;
   z-index: 3;
@@ -328,8 +361,9 @@
   height: 28px;
   transform: translateY(-50%);
 }
-.native-table:hover .native-table__reorder,
-.native-table:focus-within .native-table__reorder,
+/* One handle at a time: the column's own header cell or the row's own cell, so a table at rest has none. */
+.native-table th:hover .native-table__reorder--column,
+.native-table td:hover .native-table__reorder--row,
 .native-table__reorder:focus-visible {
   opacity: 1;
 }
@@ -346,10 +380,7 @@
   cursor: grabbing;
 }
 @media (hover: none) {
-  /* touch: always visible and a bit thicker */
-  .native-table__reorder {
-    opacity: 1;
-  }
+  /* Touch keeps the bigger hit area: a tap puts the cell in its hover state, which reveals its own handle. */
   .native-table__reorder--column {
     height: 5px;
     width: 36px;

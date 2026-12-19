@@ -79,3 +79,42 @@ describe('media node view with a stored file', () => {
     destroy()
   })
 })
+
+describe('bookmark card icon', () => {
+  const page = {
+    type: 'doc',
+    content: [
+      {
+        type: 'media',
+        attrs: {
+          kind: 'bookmark',
+          src: 'https://www.wikipedia.org/',
+          name: 'Wikipedia',
+          description: 'The free encyclopedia',
+          icon: 'https://www.wikipedia.org/static/apple-touch/wikipedia.png',
+        },
+      },
+    ],
+  }
+
+  it('keeps the proxied icon when the card text updates', () => {
+    const plugin = createMediaPlugin({})
+    const { editor, destroy } = createTestEditor({ plugins: [textPlugin(), plugin], content: page })
+    const icon = () => editor.view.dom.querySelector('img.page-media__bookmark-icon')
+    expect(icon()?.getAttribute('src')).toBe(
+      '/api/link-preview/image?url=' + encodeURIComponent('https://www.wikipedia.org/static/apple-touch/wikipedia.png'),
+    )
+    // An update that touches the card's text must not sweep the icon into the block's own src.
+    const pos = 0
+    editor.view.dispatch(
+      editor.state.tr.setNodeMarkup(pos, undefined, {
+        ...(editor.state.doc.nodeAt(pos)?.attrs ?? {}),
+        name: 'Wikipedia, the free encyclopedia',
+      }),
+    )
+    expect(icon()?.getAttribute('src')).toBe(
+      '/api/link-preview/image?url=' + encodeURIComponent('https://www.wikipedia.org/static/apple-touch/wikipedia.png'),
+    )
+    destroy()
+  })
+})

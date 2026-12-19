@@ -58,3 +58,15 @@ export function shiftMonth(year: number, month: number, by: number): { year: num
   const d = new Date(Date.UTC(year, month + by, 1))
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() }
 }
+
+/** The day a calendar opens on: today when the data spans it, otherwise the nearest day that has data. */
+export function openingMonth(todayIso: string, days: readonly string[]): string {
+  const sorted = [...days].filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).sort()
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  if (!first || !last) return todayIso
+  const today = todayIso.slice(0, 10)
+  if (today < first.slice(0, 10)) return first.slice(0, 10)
+  if (today > last.slice(0, 10)) return last.slice(0, 10)
+  return today
+}

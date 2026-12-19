@@ -18,7 +18,28 @@ export type {
   DocHeading,
   ResolvedPropsAction,
 } from './block/types'
+export {
+  APPEARANCE_STORAGE_KEY,
+  applyTheme,
+  DEFAULT_APPEARANCE,
+  normalizeAppearance,
+  readAppearance,
+  resolveTheme,
+  setAppearance,
+  watchAppearance,
+  writeAppearance,
+  type AppearanceSetting,
+  type ResolvedTheme,
+} from './theme/appearance'
+export { PAGE_TITLE_NODE, PageDocument, PageTitle, pageTitlePlugin } from './title'
 export { defineBlock, formatIssues } from './block/defineBlock'
+export { defineContainerBlock, insertContainer } from './block/containerBlock'
+export type {
+  ContainerBlock,
+  ContainerBlockDefinition,
+  ContainerParseResult,
+  ContainerRenderContext,
+} from './block/containerBlock'
 export {
   DEFAULT_BLOCK_PRESENTATION,
   NATIVE_SHELL_FEEDBACK,
@@ -31,6 +52,7 @@ export { BLOCK_NODE_NAME } from './block/blockNodeOptions'
 export { getBlockModule } from './block/getBlockModule'
 export type { OverlayDefinition, PagePlugin, PanelDefinition } from './plugin/types'
 export { blockPlugin } from './plugin/blockPlugin'
+export { containerPlugin } from './plugin/containerPlugin'
 export type { SlashItem } from './slash/types'
 export { filterSlashItems } from './slash/filterSlashItems'
 export type { ToolbarItem, ToolbarItemContext } from './toolbar/types'
@@ -72,6 +94,12 @@ export {
 export { documentIdentityExtension } from './identity'
 export type { EditorUiStores } from './registry/createExtensions'
 export { KEEP_PLUGIN_SELECTION_META } from './gutter/BlockGutter'
+export {
+  composeBlockMenu,
+  type BlockMenuItem,
+  type BlockMenuSection,
+  type ComposeBlockMenuInput,
+} from './gutter/composeBlockMenu'
 export { BLOCK_REMOVAL_META, moveBlocksTo, restoreVersion } from './operations/operations'
 export { autoScrollDelta } from './gutter/dropTarget'
 export { Icon, lucideStrokeForSize, type IconName } from './ui/Icon'

@@ -27,6 +27,16 @@ export const setLink = defineOperation('setLink', (chain, href: string) =>
 
 export const unsetLink = defineOperation('unsetLink', (chain) => chain.extendMarkRange('link').unsetMark('link'))
 
+/**
+ * Inserts an empty container block (a node whose content is real blocks) at the selection, with one empty
+ * paragraph as its first child so there is a caret target.
+ */
+export const insertContainerBlock = defineOperation(
+  'insertContainerBlock',
+  (chain, nodeName: string, props: JsonObject) =>
+    chain.insertContent({ type: nodeName, attrs: { props }, content: [{ type: 'paragraph' }] }),
+)
+
 /** Replaces the props of the block at `pos` (validated by the block's schema) as one undoable step. */
 export const updateBlockProps = defineOperation('updateBlockProps', (chain, pos: number, props: JsonObject) =>
   chain.updateBlockProps(pos, props),
@@ -88,9 +98,19 @@ export type TurnIntoSpec =
       readonly blocks: (schema: Schema, source: PMNode) => readonly PMNode[]
     }
   | { readonly kind: 'embed'; readonly blockType: string; readonly makeProps: (text: string) => JsonObject }
+  /** Wraps the source block as the first child of a container node, content untouched (marks, lists, media). */
+  | { readonly kind: 'container'; readonly nodeName: string; readonly makeProps: () => JsonObject }
 
 const blocksFor = (schema: Schema, node: PMNode, spec: TurnIntoSpec): readonly PMNode[] | null => {
   if (spec.kind === 'chain') return spec.blocks(schema, node)
+  if (spec.kind === 'container') {
+    const type = schema.nodes[spec.nodeName]
+    if (!type) return null
+    const child = node.type === type ? null : node
+    const paragraph = schema.nodes.paragraph
+    if (!child && !paragraph) return null
+    return [type.create({ props: spec.makeProps() }, child ?? paragraph.create())]
+  }
   const type = schema.nodes[BLOCK_NODE_NAME]
   if (!type) return null
   const embed = type.create({ blockType: spec.blockType, props: spec.makeProps(blockPlainText(node)) })

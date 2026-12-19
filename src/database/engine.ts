@@ -21,6 +21,7 @@ import {
   validateSchema,
 } from './schema'
 import { DatabaseNotFoundError, StaleRecordError, type DatabaseStore } from './store'
+import { LOCAL_AUTHOR } from './types'
 import type {
   Automation,
   AutomationTrigger,
@@ -67,7 +68,15 @@ export type DatabaseStep =
       readonly templateId?: string
     }
   | { readonly op: 'updateRow'; readonly id: string; readonly values: Readonly<Record<string, unknown>> }
+  /** Moves a row to the database's trash: its values and its page body stay, and it can be restored. */
   | { readonly op: 'deleteRow'; readonly id: string }
+  /** Brings a trashed row back. */
+  | { readonly op: 'restoreRow'; readonly id: string }
+  /** Drops a trashed row for good. This is the only path that removes a row from storage. */
+  | { readonly op: 'deleteRowForever'; readonly id: string }
+  | { readonly op: 'setRowIcon'; readonly id: string; readonly icon: string | null }
+  /** Manual order: put row `id` immediately before row `before`, or last when `before` is null. */
+  | { readonly op: 'moveRow'; readonly id: string; readonly before: string | null }
   /** Sets the same values on rows by id or by filter (all rows when neither is given). */
   | {
       readonly op: 'bulkUpdate'
@@ -295,6 +304,10 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const rows = new Map<string, StoredRow>(rowsList.map((r) => [r.id, r]))
       // Working values only; stored rows are replaced at the end.
       const work = new Map<string, Record<string, PropertyValue> | null>()
+      // A row's icon is not a property value, so it travels beside the values rather than inside them.
+      const icons = new Map<string, string | null>()
+      // Manual order changes, applied on top of the stored ranks when the batch commits.
+      const ranks = new Map<string, number>()
       const added: string[] = []
       const addedRelations: Property[] = []
       const removedRelations: Property[] = []
@@ -313,7 +326,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         return stored ? { ...stored.values } : null
       }
       const liveIds = (): string[] =>
-        [...new Set([...rows.keys(), ...work.keys()])].filter((rid) => currentValues(rid) !== null)
+        [...new Set([...rows.keys(), ...work.keys()])].filter((rid) => currentValues(rid) !== null && !isTrashed(rid))
       const asRow = (rowId: string): StoredRow => {
         const stored = rows.get(rowId)
         const values = currentValues(rowId) ?? {}
@@ -346,6 +359,14 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         return hits
       }
       const touch = (rowId: string, next: Record<string, PropertyValue> | null) => work.set(rowId, next)
+      /** Trash state changes, applied at commit: a timestamp trashes, null restores, absence leaves it alone. */
+      const trash = new Map<string, number | null>()
+      /** A row is live unless it carries a trash time, whether stored or changed in this batch. */
+      const isTrashed = (rowId: string): boolean => {
+        if (trash.has(rowId)) return trash.get(rowId) !== null
+        const storedAt = rows.get(rowId)?.trashedAt
+        return storedAt !== undefined && storedAt !== null
+      }
       const setView = (viewId: string, change: (v: View) => View) => {
         const index = schema.views.findIndex((v) => v.id === viewId)
         if (index < 0) throw new Refusal('unknown_view', `No view "${viewId}".`, step)
@@ -513,10 +534,66 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
             noteEdit(s.id, Object.keys(s.values))
             break
           }
-          case 'deleteRow':
+          case 'setRowIcon': {
             if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (s.icon !== null && (typeof s.icon !== 'string' || s.icon.length > 16))
+              throw new Refusal('invalid_step', 'An icon is a short string or null.', index)
+            icons.set(s.id, s.icon)
+            break
+          }
+          case 'deleteRow': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (isTrashed(s.id)) break
+            // Soft: the values and the page body stay, so a restore loses nothing.
+            trash.set(s.id, clock())
+            noteEdit(s.id, Object.keys(currentValues(s.id) ?? {}))
+            break
+          }
+          case 'restoreRow': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (!isTrashed(s.id)) break
+            trash.set(s.id, null)
+            noteEdit(s.id, Object.keys(currentValues(s.id) ?? {}))
+            break
+          }
+          case 'deleteRowForever': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (!isTrashed(s.id)) throw new Refusal('not_trashed', 'Only a trashed row can be deleted for good.', index)
             touch(s.id, null)
             break
+          }
+          case 'moveRow': {
+            if (currentValues(s.id) === null) throw new Refusal('unknown_row', `No row "${s.id}".`, index)
+            if (s.before !== null && currentValues(s.before) === null)
+              throw new Refusal('unknown_row', `No row "${s.before}".`, index)
+            if (s.before === s.id) throw new Refusal('invalid_step', 'A row cannot move before itself.', index)
+            const rankOf = (rid: string): number =>
+              ranks.get(rid) ?? rows.get(rid)?.rank ?? rows.get(rid)?.seq ?? Number.MAX_SAFE_INTEGER
+            // A source either has a manual order or it does not. The first move gives every row the rank it
+            // already had by creation order, so no source is ever half ranked.
+            if (liveIds().some((rid) => rows.get(rid)?.rank === undefined))
+              for (const rid of liveIds()) ranks.set(rid, rankOf(rid))
+            const rest = liveIds()
+              .filter((rid) => rid !== s.id)
+              .sort((a, b) => rankOf(a) - rankOf(b))
+            const at = s.before === null ? rest.length : rest.indexOf(s.before)
+            const prev = at > 0 ? rest[at - 1] : undefined
+            const next = rest[at]
+            const between =
+              prev === undefined && next === undefined
+                ? 0
+                : prev === undefined
+                  ? rankOf(next ?? '') - 1
+                  : next === undefined
+                    ? rankOf(prev) + 1
+                    : (rankOf(prev) + rankOf(next)) / 2
+            if (prev !== undefined && next !== undefined && between <= rankOf(prev)) {
+              // No gap left between the neighbours: renumber the data source in whole steps.
+              rest.forEach((rid, i) => ranks.set(rid, (i + 1) * 1024))
+              ranks.set(s.id, at * 1024 + 512)
+            } else ranks.set(s.id, between)
+            break
+          }
           case 'bulkUpdate':
             for (const rid of targets(s.ids, s.filter)) {
               touch(rid, applyValues(schema, currentValues(rid) ?? {}, s.values))
@@ -659,7 +736,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const writes: RowWrite[] = []
       const deletes: string[] = []
       const rowsBefore = new Map<string, StoredRow | null>()
-      for (const [rid, values] of work) {
+      for (const rid of new Set([...work.keys(), ...icons.keys(), ...trash.keys()])) {
+        // A row can change only its icon, so the values come from the stored row when work has none for it.
+        const values = work.has(rid) ? (work.get(rid) ?? null) : currentValues(rid)
         const stored = rows.get(rid)
         if (values === null) {
           if (stored) {
@@ -668,9 +747,32 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           }
           continue
         }
-        if (stored && sameValues(stored.values, values)) continue
+        const iconChange = icons.has(rid) ? icons.get(rid) !== (stored?.icon ?? null) : false
+        const trashChange = trash.has(rid) ? (trash.get(rid) ?? null) !== (stored?.trashedAt ?? null) : false
+        if (stored && sameValues(stored.values, values) && !iconChange && !trashChange) continue
         rowsBefore.set(rid, stored ?? null)
-        writes.push({ id: rid, values, expectedRevision: stored ? stored.revision : null })
+        writes.push({
+          id: rid,
+          values,
+          expectedRevision: stored ? stored.revision : null,
+          ...(ranks.has(rid) ? { rank: ranks.get(rid) } : {}),
+          ...(icons.has(rid) ? { icon: icons.get(rid) ?? null } : {}),
+          ...(trash.has(rid) ? { trashedAt: trash.get(rid) ?? null } : {}),
+        })
+      }
+      // Rows that only moved keep their values and take the new rank.
+      for (const [rid, rank] of ranks) {
+        if (writes.some((w) => w.id === rid) || deletes.includes(rid)) continue
+        const stored = rows.get(rid)
+        if (!stored) continue
+        rowsBefore.set(rid, stored)
+        writes.push({
+          id: rid,
+          values: stored.values,
+          expectedRevision: stored.revision,
+          rank,
+          trashedAt: stored.trashedAt ?? null,
+        })
       }
       let revision = base.revision
       let afterSchema: StoredDatabase | null = null
@@ -747,9 +849,20 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
   ): Promise<void> {
     try {
       if (written.length) {
-        const restore = written
-          .filter((w) => before.get(w.id))
-          .map((w) => ({ id: w.id, values: before.get(w.id)?.values ?? {} }))
+        const restore = written.flatMap((w) => {
+          const prev = before.get(w.id)
+          return prev
+            ? [
+                {
+                  id: w.id,
+                  values: prev.values,
+                  rank: prev.rank ?? null,
+                  icon: prev.icon ?? null,
+                  trashedAt: prev.trashedAt ?? null,
+                },
+              ]
+            : []
+        })
         const created = written.filter((w) => !before.get(w.id)).map((w) => w.id)
         if (restore.length) await store.putRows(id, restore)
         if (created.length) await store.removeRows(id, created)
@@ -757,7 +870,17 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       if (deletes.length) {
         const back = deletes.flatMap((rid) => {
           const row = before.get(rid)
-          return row ? [{ id: rid, values: row.values }] : []
+          return row
+            ? [
+                {
+                  id: rid,
+                  values: row.values,
+                  rank: row.rank ?? null,
+                  icon: row.icon ?? null,
+                  trashedAt: row.trashedAt ?? null,
+                },
+              ]
+            : []
         })
         if (back.length) await store.putRows(id, back)
       }
@@ -789,7 +912,9 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
       const text =
         property.type === 'created_time' || property.type === 'last_edited_time'
           ? new Date(property.type === 'created_time' ? row.createdAt : row.updatedAt).toISOString()
-          : valueToText(property, row.values[property.id])
+          : property.type === 'created_by' || property.type === 'last_edited_by'
+            ? LOCAL_AUTHOR
+            : valueToText(property, row.values[property.id])
       if (text !== '' && !(property.type === 'checkbox' && text === 'false')) values[property.name] = text
     }
     return { id: row.id, values }
@@ -857,11 +982,16 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
         }
         await store.putDatabase(target, schema, { expectedRevision: null })
         if (opts.withRows) {
-          const rows = await store.listRows(id)
+          const rows = (await store.listRows(id)).filter((r) => r.trashedAt === undefined || r.trashedAt === null)
           const idMap = new Map(rows.map((r) => [r.id, newId('r')]))
           for (const property of schema.properties)
             if (property.type === 'unique_id') await store.allocateUniqueId(target, property.id)
-          const writes = rows.map((r) => ({ id: idMap.get(r.id) ?? r.id, values: r.values, expectedRevision: null }))
+          const writes = rows.map((r) => ({
+            id: idMap.get(r.id) ?? r.id,
+            values: r.values,
+            ...(r.icon ? { icon: r.icon } : {}),
+            expectedRevision: null,
+          }))
           if (writes.length) await store.putRows(target, writes)
           // Keep the id counters ahead of the numbers already used.
           for (const property of schema.properties) {
@@ -882,7 +1012,7 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
     row: (id, rowId) => store.getRow(id, rowId),
     async query(id, request = {}) {
       const db = await load(id)
-      const stored = await store.listRows(id)
+      const stored = (await store.listRows(id)).filter((r) => r.trashedAt === undefined || r.trashedAt === null)
       const at = request.now ?? clock()
       const computed = await resolveComputed(store, id, db.schema, stored, at)
       const rows = computed.rows
@@ -942,7 +1072,15 @@ export function createDatabaseEngine(options: DatabaseEngineOptions): DatabaseEn
           const drop: string[] = []
           for (const [rid, before] of entry.rowsBefore) {
             const now = await store.getRow(id, rid)
-            if (before) restore.push({ id: rid, values: before.values, expectedRevision: now ? now.revision : null })
+            if (before)
+              restore.push({
+                id: rid,
+                values: before.values,
+                rank: before.rank ?? null,
+                icon: before.icon ?? null,
+                trashedAt: before.trashedAt ?? null,
+                expectedRevision: now ? now.revision : null,
+              })
             else if (now) drop.push(rid)
           }
           if (entry.schemaBefore)

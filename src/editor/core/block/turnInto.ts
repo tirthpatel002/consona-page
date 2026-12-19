@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { convertBlocksToSpec, type TurnIntoSpec } from '../operations/operations'
+import type { ContainerBlock } from './containerBlock'
 import type { BlockAction, BlockModule, BlockTarget } from './types'
 
 /** The block-menu section every "Turn into" conversion is grouped under. */
@@ -71,8 +72,15 @@ export const TURN_INTO_UNSUPPORTED: Readonly<Record<string, string>> = {
   tabs: 'tabs are structured titled panels; plain text has no meaningful mapping',
   pageReference:
     'a page reference holds only a page id; turning it into text would lose the link and a guessed title could go stale',
+  page: 'a page block names a real child page; turning it into text would leave an orphan page behind, so a page is made from the slash menu instead',
+  embed:
+    'an embed holds an address to frame; turning text into one would guess that the text is a web address, so an embed is made from the slash menu instead',
   synced: 'a synced block only names shared content; turning it into text would detach it from the source',
   toc: 'a table of contents is generated from headings; plain text would go stale',
+  toggle:
+    'the toggle is a container now; a conversion produces the container (see container:toggle:turn-into), so the legacy body-in-a-prop shape is only read, never made',
+  callout:
+    'the callout is a container now; a conversion produces the container (see container:callout:turn-into), so the legacy body-in-a-prop shape is only read, never made',
   templateButton: 'a template button holds structured template content; plain text has no meaningful mapping',
 }
 
@@ -127,6 +135,25 @@ export const turnIntoEmbed = (block: BlockModule, prop: string): TurnIntoDefinit
     // Marks survive a chain conversion. A text prop cannot hold them, so a marked paragraph or
     // heading is refused instead of being flattened. Other blocks already store plain text.
     accepts: (target) => (TEXT_SOURCE_TYPES.includes(target.nodeType) ? isPlainInlineText(target.node) : true),
+    convert: ({ editor, pos }) => {
+      convertBlocksToSpec.run(editor, [pos], spec)
+    },
+    spec,
+  }
+}
+
+/**
+ * Turns any block into a container block, keeping the block itself as the container's first child: marks,
+ * links, lists and media survive because nothing is flattened into a prop. One undoable step.
+ */
+export const turnIntoContainer = (block: ContainerBlock): TurnIntoDefinition => {
+  const spec: TurnIntoSpec = { kind: 'container', nodeName: block.nodeName, makeProps: () => block.createProps() }
+  return {
+    id: `container:${block.type}:turn-into`,
+    label: block.title,
+    target: block.nodeName,
+    from: [ANY_BLOCK_SOURCE],
+    isCurrent: (target) => target.nodeType === block.nodeName,
     convert: ({ editor, pos }) => {
       convertBlocksToSpec.run(editor, [pos], spec)
     },

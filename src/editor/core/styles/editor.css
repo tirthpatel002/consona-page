@@ -14,10 +14,14 @@
   top: 0;
   z-index: 20;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  /* One row, always. Controls that do not fit fold into the overflow button instead of wrapping. */
+  flex-wrap: nowrap;
+  gap: var(--page-control-gap);
   align-items: center;
-  padding: 6px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: var(--page-toolbar-height);
+  padding: 0 16px;
   border-bottom: 1px solid var(--page-border);
   background: color-mix(in oklab, var(--page-bg) 92%, transparent);
   backdrop-filter: blur(8px);
@@ -39,14 +43,14 @@
 .page-toolbar__spacer {
   flex: 1;
 }
-/* One button geometry for every toolbar control (B2): 28px tall, icon-centred, borderless until hovered. */
+/* One button geometry for every toolbar control (B2): 24px tall, icon-centred, borderless until hovered. */
 .page-toolbar button,
 .page-toolbar select {
   font: inherit;
   font-size: 13px;
-  height: 28px;
+  height: var(--page-control-height);
   padding: 0 7px;
-  border-radius: var(--page-r-2);
+  border-radius: 4px;
   cursor: pointer;
   color: inherit;
   border: 0;
@@ -56,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
+  min-width: var(--page-control-height);
   box-sizing: border-box;
 }
 .page-icon {
@@ -131,10 +135,10 @@
   grid-template-columns: minmax(0, 1fr) 420px;
 }
 .page-document {
-  max-width: 860px;
+  max-width: var(--page-column-width);
   width: 100%;
   margin: 0 auto;
-  padding: 40px 56px 120px;
+  padding: 40px var(--page-column-pad-x) 120px;
   box-sizing: border-box;
 }
 .page-panel {
@@ -164,20 +168,37 @@
   margin-top: 0.6em;
 }
 .ProseMirror h1 {
-  font-size: 2.1rem;
+  font-size: var(--page-h1-size);
+  line-height: var(--page-h1-line);
+  letter-spacing: var(--page-h1-tracking);
   font-weight: 700;
-  line-height: 1.2;
   margin-bottom: 0.4em;
 }
 .ProseMirror h2 {
-  font-size: 1.4rem;
-  font-weight: 650;
+  font-size: var(--page-h2-size);
+  line-height: var(--page-h2-line);
+  letter-spacing: var(--page-h2-tracking);
+  font-weight: 600;
   margin-top: 1.4em;
 }
 .ProseMirror h3 {
-  font-size: 1.15rem;
+  font-size: var(--page-h3-size);
+  line-height: var(--page-h3-line);
   font-weight: 600;
   margin-top: 1.2em;
+}
+/* The page's own name. One node carries it (see title/pageTitle.ts), so it is not "the first big block". */
+.ProseMirror > h1[data-page-title],
+.page-title-block {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-line);
+  letter-spacing: var(--page-title-tracking);
+  font-weight: 700;
+  margin: 0 0 0.5em;
+}
+.ProseMirror p {
+  font-size: var(--page-body-size);
+  line-height: var(--page-body-line);
 }
 .ProseMirror ul {
   list-style: disc;
@@ -200,12 +221,20 @@
   background: color-mix(in oklab, currentColor 8%, transparent);
 }
 .ProseMirror p.is-empty::before,
-.ProseMirror p.is-editor-empty:first-child::before {
+.ProseMirror p.is-editor-empty:first-child::before,
+.ProseMirror [data-page-title].is-empty::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
   opacity: 0.4;
+}
+/* The title's placeholder is the field's label: muted, not a faded version of the body colour. */
+.ProseMirror [data-page-title].is-empty::before {
+  color: var(--page-muted-fg);
+  opacity: 1;
+  letter-spacing: normal;
+  font-weight: 600;
 }
 .ProseMirror ::selection {
   background: var(--page-selection-surface);
@@ -241,6 +270,16 @@
   box-shadow: none;
 }
 
+/*
+ * Containers: a block whose content is other blocks. The children slot is indented one nesting step past the
+ * container's own chrome (`--page-container-indent`, set by the container), so nesting reads as nesting in the
+ * layout and not only in the tree. A container whose children sit in its own content column (a callout) leaves
+ * the indent at 0.
+ */
+.page-container__children {
+  padding-left: var(--page-container-indent, 0);
+}
+
 /* Embedded blocks */
 .page-block {
   position: relative;
@@ -259,6 +298,17 @@
   background: transparent;
   box-shadow: none;
 }
+/*
+ * A long unbroken string (a URL, a hash, a pasted token) must wrap rather than widen the page: without this a
+ * 500-character word sets the block's min-content width and the document scrolls sideways at phone width.
+ * `anywhere` rather than `break-word` because it also lets the min-content width shrink.
+ */
+.tiptap :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th),
+.tiptap .page-callout__body,
+.tiptap .page-toggle-embed {
+  overflow-wrap: anywhere;
+}
+
 /* Block gutter: one "+" and one grip for every top-level block (gutter/BlockGutter.tsx).
    Positioned inside .page-document; its vertical centre is the hovered block's first line. */
 .page-document {
@@ -270,15 +320,19 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 24px;
-  transform: translate(calc(-100% - 6px), -50%);
+  height: var(--page-gutter-button);
+  /* Horizontal position comes from the anchor as a custom property, so a narrow-width rule can move the whole
+     gutter into a reserved column without an !important fighting the inline style. */
+  left: var(--page-gutter-x);
+  /* One rule, not two matching numbers: the gutter hangs off the same text edge the title and body share. */
+  transform: translate(calc(-100% - var(--page-gutter-gap)), -50%);
 }
 .page-gutter button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 24px;
+  width: var(--page-gutter-button);
+  height: var(--page-gutter-button);
   padding: 0;
   border: 0;
   border-radius: var(--page-r-2);
@@ -295,6 +349,14 @@
   color: color-mix(in oklab, currentColor 80%, transparent);
   background: var(--page-hover-fill);
   box-shadow: 0 0 0 1px var(--page-hover-ring);
+}
+/* Keyboard or tap focus: a designed ring, never the UA's default black outline (it lands on the block's own
+   icon at phone width and reads as a defect). */
+.page-gutter button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  color: var(--page-fg);
+  background: var(--page-hover-fill);
 }
 .page-gutter .page-gutter__handle {
   cursor: grab;
@@ -336,14 +398,16 @@
 
 .page-handle-menu {
   position: fixed;
-  z-index: 30;
+  /* A menu is a popover, not a toolbar: on the toolbar rung it sat behind the bubble toolbar that can open
+     at the same time, and the last row of the menu was painted under it. */
+  z-index: var(--page-z-popover);
   min-width: 200px;
   overflow-y: auto;
   padding: 4px;
   background: Canvas;
   color: CanvasText;
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--page-shadow);
   border: 1px solid color-mix(in oklab, currentColor 12%, transparent);
 }
 .page-handle-menu__section + .page-handle-menu__section {
@@ -393,7 +457,7 @@
 }
 .page-menu-flyout {
   position: fixed;
-  z-index: 50;
+  z-index: var(--page-z-slash);
   display: flex;
   flex-direction: column;
   min-width: 168px;
@@ -428,14 +492,14 @@
   color: var(--page-danger);
 }
 .page-handle-menu button.is-danger {
-  color: #dc2626;
+  color: var(--page-danger);
 }
 
 .page-block-problem {
   padding: 12px 14px;
-  border: 1px dashed #ef4444;
+  border: 1px dashed var(--page-danger);
   border-radius: var(--page-r-1);
-  color: #b91c1c;
+  color: var(--page-danger);
   font-size: 13px;
 }
 .page-block-problem ul {
@@ -447,7 +511,7 @@
 /* Slash menu */
 .page-slash-menu {
   position: fixed;
-  z-index: 50;
+  z-index: var(--page-z-slash);
   width: 260px;
   max-height: 340px;
   overflow: auto;
@@ -455,7 +519,7 @@
   background: Canvas;
   color: CanvasText;
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--page-shadow);
   border: 1px solid color-mix(in oklab, currentColor 12%, transparent);
 }
 .page-slash-menu__group {
@@ -476,9 +540,23 @@
 }
 
 /* Shared UI primitives: bubble toolbar, popover, menu, colour picker */
+.page-block-toolbar {
+  position: fixed;
+  z-index: var(--page-z-toolbar);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--page-overlay);
+  color: var(--page-overlay-fg);
+  border: var(--page-border-width) solid var(--page-border);
+  border-radius: var(--page-radius);
+  box-shadow: 0 4px 16px oklch(0.25 0.01 260 / 0.14);
+  font-family: var(--page-font-sans);
+}
 .page-bubble {
   position: fixed;
-  z-index: 30;
+  z-index: var(--page-z-toolbar);
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -521,8 +599,12 @@
 }
 .page-popover {
   position: fixed;
-  z-index: 40;
+  z-index: var(--page-z-popover);
   overflow-y: auto;
+  /* A panel wider than the screen hangs off the edge; cap it to the viewport and let its content wrap. */
+  max-width: calc(100vw - 16px);
+  /* And a panel taller than the screen scrolls inside itself rather than starting above the top edge. */
+  max-height: calc(100vh - 16px);
   padding: 8px;
   background: var(--page-overlay);
   color: var(--page-overlay-fg);
@@ -681,6 +763,17 @@ body.page-is-dragging .page-gutter .page-gutter__handle {
   cursor: grabbing;
 }
 
+/*
+ * Phone: the page's side padding is narrower than the gutter, so sitting entirely left of the block put the
+ * controls off the screen (the grip was unclickable at 390). Inside the block's left edge they stay reachable.
+ */
+@media (max-width: 600px) {
+  /* Superseded: the phone gutter now owns a reserved column (see the rule at the end of this sheet). */
+  .page-gutter {
+    transform: translate(0, -50%);
+  }
+}
+
 /* Touch: the grip must receive pointermove instead of scrolling the page, and be easy to hit. */
 .page-gutter__handle,
 .page-gutter__plus {
@@ -712,7 +805,7 @@ body.page-is-marqueeing {
 /* D3: hovering a link shows its URL in a tooltip placed by the shared placement utility (A3). */
 .page-link-tooltip {
   position: fixed;
-  z-index: 60;
+  z-index: var(--page-z-modal);
   max-width: 320px;
   padding: 3px 8px;
   overflow: hidden;
@@ -897,7 +990,7 @@ body.page-is-marqueeing {
 .page-versions {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--page-z-modal);
   background: var(--page-bg);
   color: var(--page-fg);
   display: flex;
@@ -1039,7 +1132,7 @@ body.page-is-marqueeing {
 .page-versions__modal {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: var(--page-z-modal);
   display: grid;
   place-items: center;
   background: color-mix(in oklab, black 35%, transparent);
@@ -1240,4 +1333,86 @@ body.page-is-marqueeing {
 .page-insert-menu__item small {
   opacity: 0.6;
   font-size: 11px;
+}
+
+/* Phone and small tablet: keep a margin, stop spending half the screen on it. */
+@media (max-width: 48rem) {
+  .page-document {
+    padding: 24px 16px 96px;
+  }
+}
+
+/* Narrow widths keep a short inline row and put the rest behind the overflow button. */
+@media (max-width: 48rem) {
+  .page-toolbar {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .page-toolbar__spacer {
+    display: none;
+  }
+}
+.page-toolbar__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.page-toolbar-more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  min-width: 11rem;
+}
+.page-toolbar-more__group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.page-toolbar-more__label {
+  font-size: 0.75rem;
+  text-transform: capitalize;
+  opacity: 0.6;
+  min-width: 4.5rem;
+}
+.page-toolbar-more__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.page-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.page-toolbar > * {
+  flex: 0 0 auto;
+}
+
+/*
+ * Phone: the document's side padding (16px) is narrower than the gutter (a 32px grip on touch), so there was no
+ * off-page margin for the controls to sit in and they were translated inside the block instead, landing on the
+ * text (a focused grip covered "hi" in "This"). At phone width the gutter gets a real column of its own: the
+ * document insets its content by the column, and the controls pin to the column rather than to the block's edge.
+ */
+@media (max-width: 600px) {
+  .page-document {
+    padding-left: 52px;
+  }
+  .page-gutter {
+    left: 2px;
+  }
+}
+
+/* Density pass: the toolbar is a 26px strip with 24px controls, 8px apart (see tokens.css). */
+.page-toolbar {
+  min-height: var(--page-toolbar-height);
+  padding: 0 16px;
+  gap: var(--page-control-gap);
+}
+.page-toolbar button,
+.page-toolbar select {
+  height: var(--page-control-height);
+  border-radius: 4px;
 }

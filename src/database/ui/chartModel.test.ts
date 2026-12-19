@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StoredRow } from '../types'
-import { chartData, donutSlices, MAX_GROUPS, MAX_SUB_GROUPS } from './chartModel'
+import { chartData, donutSlices, MAX_GROUPS, MAX_SUB_GROUPS, niceMax } from './chartModel'
 
 const row = (id: string, n?: number): StoredRow => ({
   id,
@@ -72,5 +72,15 @@ describe('chart data', () => {
     expect(s.map((x) => x.index)).toEqual([0, 2])
     expect(s[1]?.end).toBeCloseTo(Math.PI * 2)
     expect(donutSlices([0, 0])).toEqual([])
+  })
+})
+
+describe('the chart axis', () => {
+  it('rounds the top up to a round number so ticks read cleanly', () => {
+    expect(niceMax(456312)).toBe(500000)
+    expect(niceMax(228000)).toBe(250000)
+    expect(niceMax(9)).toBe(10)
+    expect(niceMax(1)).toBe(1)
+    expect(niceMax(0)).toBe(1)
   })
 })

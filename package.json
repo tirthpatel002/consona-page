@@ -17,7 +17,9 @@
     "build:library": "vite build --config vite.library.config.ts && tsc -p tsconfig.library.json && node scripts/finalize-declarations.mjs",
     "test:package": "npm run build:library && node scripts/package-smoke.mjs",
     "prepack": "npm run build:library",
-    "test:e2e": "node e2e/database.e2e.mjs"
+    "test:e2e": "node e2e/database.e2e.mjs",
+    "test:e2e:link-preview": "node e2e/linkPreview.e2e.mjs",
+    "check:rollout": "node scripts/rollout-check.mjs"
   },
   "dependencies": {
     "@tiptap/extension-code-block-lowlight": "^3.32.0",

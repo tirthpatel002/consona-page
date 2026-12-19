@@ -14,6 +14,7 @@ import {
   isSafeMediaSrc,
   type MediaKind,
 } from './sources'
+import { proxyImage } from './linkPreviewClient'
 
 /** Frame shape that requires a rebuild (would remount audio/video if replaced casually). */
 const frameKey = (node: ProseMirrorNode) => {
@@ -100,6 +101,10 @@ export const Media = Node.create({
         return isBlobRef(ref) && asKind(el.getAttribute('data-kind')) !== 'embed' ? ref : ''
       }),
       name: attr('name', '', (el) => asText(el.getAttribute('data-name'), 200)),
+      // What the server read from a bookmarked page; empty means the card shows the domain alone.
+      description: attr('description', '', (el) => asText(el.getAttribute('data-description'), 300)),
+      icon: attr('icon', '', (el) => asText(el.getAttribute('data-icon'), 500)),
+      image: attr('image', '', (el) => asText(el.getAttribute('data-image'), 500)),
       size: attr('size', null, (el) => asSize(num(el, 'data-size'))),
     }
   },
@@ -121,7 +126,7 @@ export const Media = Node.create({
       let heldUrl = ''
       const showHeld = () => {
         if (!heldUrl) return
-        const media = (dom as HTMLElement).querySelector('img, video, audio')
+        const media = (dom as HTMLElement).querySelector('img:not(.page-media__bookmark-icon), video, audio')
         if (media && media.getAttribute('src') !== heldUrl) media.setAttribute('src', heldUrl)
       }
       const syncBlob = (node: typeof initial) => {
@@ -143,14 +148,46 @@ export const Media = Node.create({
       const mark = (event: Event, broken: boolean) => {
         const target = event.target
         if (!(target instanceof Element) || !target.matches('img, video, audio')) return
+        // A bookmarked page's icon is decoration, not the block's media: if the proxied icon fails,
+        // the picture is removed and the placeholder element left behind shows instead.
+        if (target instanceof Element && target.closest('.page-media__bookmark-icon')) {
+          // A failed icon is hidden, never removed: the placeholder beside it takes its place, and the
+          // picture gets one more try, so a request cut short by a redraw does not lose the icon for good.
+          if (broken) {
+            const picture = target as HTMLImageElement
+            window.setTimeout(() => {
+              if (!picture.isConnected || !picture.complete || picture.naturalWidth > 0) return
+              const src = picture.getAttribute('src') ?? ''
+              if (!picture.dataset.retried && src) {
+                picture.dataset.retried = '1'
+                picture.src = `${src}${src.includes('?') ? '&' : '?'}retry=1`
+                return
+              }
+              picture.dataset.failed = ''
+            }, 400)
+          }
+          return
+        }
         const frame = target.closest('.page-media__frame')
         if (broken) frame?.setAttribute('data-broken', '')
         else frame?.removeAttribute('data-broken')
       }
       dom.addEventListener('error', (event) => mark(event, true), true)
+      dom.addEventListener(
+        'load',
+        (event) => {
+          const target = event.target
+          if (target instanceof HTMLImageElement && target.classList.contains('page-media__bookmark-icon')) {
+            delete target.dataset.failed
+          }
+        },
+        true,
+      )
       // Listeners on the element itself too (a source that fails before the frame is attached, or is already known bad).
       const watch = () => {
-        for (const el of (dom as HTMLElement).querySelectorAll<HTMLImageElement>('img, video, audio')) {
+        for (const el of (dom as HTMLElement).querySelectorAll<HTMLImageElement>(
+          '.page-media__frame img:not(.page-media__bookmark-icon), .page-media__frame video, .page-media__frame audio',
+        )) {
           const frame = el.closest('.page-media__frame')
           el.addEventListener('error', () => frame?.setAttribute('data-broken', ''), { once: true })
           if (
@@ -176,7 +213,7 @@ export const Media = Node.create({
       }
       const patchMedia = (next: typeof initial) => {
         const figure = dom as HTMLElement
-        const media = figure.querySelector('img, video, audio')
+        const media = figure.querySelector('img:not(.page-media__bookmark-icon), video, audio')
         const kind = asKind(next.attrs.kind)
         const src = isSafeMediaSrc(kind, next.attrs.src) ? String(next.attrs.src).trim() : ''
         // Blob-backed sources are applied by syncBlob; only patch explicit document src here.
@@ -277,6 +314,9 @@ export const Media = Node.create({
     const alt = asText(node.attrs.alt, 300)
     const link = isSafeLink(node.attrs.link) ? node.attrs.link.trim() : ''
     const name = asText(node.attrs.name, 200)
+    const description = asText(node.attrs.description, 300)
+    const icon = asText(node.attrs.icon, 500)
+    const image = asText(node.attrs.image, 500)
     const size = asSize(node.attrs.size)
     const shape = asShape(node.attrs.shape)
     const zoom = asZoom(node.attrs.zoom)
@@ -313,8 +353,35 @@ export const Media = Node.create({
       frame = [
         'a',
         { class: 'page-media__bookmark', href: src, target: '_blank', rel: 'noopener noreferrer', title: src },
-        ['span', { class: 'page-media__bookmark-title' }, name || host],
-        ['span', { class: 'page-media__bookmark-url' }, src.replace(/^https?:\/\//i, '').slice(0, 80)],
+        // The icon slot always draws something: the site's letter when no favicon resolves, so a card never
+        // shows an empty tile that reads as a failed load. The box keeps its size either way.
+        [
+          'span',
+          { class: 'page-media__bookmark-icon page-media__bookmark-icon--none', 'aria-hidden': 'true' },
+          (host.charAt(0) || '?').toUpperCase(),
+        ],
+        ...(icon
+          ? [
+              [
+                'img',
+                {
+                  class: 'page-media__bookmark-icon',
+                  src: proxyImage(icon),
+                  alt: '',
+                  decoding: 'async',
+                  referrerpolicy: 'no-referrer',
+                },
+              ],
+            ]
+          : []),
+        [
+          'span',
+          { class: 'page-media__bookmark-text' },
+          ['span', { class: 'page-media__bookmark-title' }, name || host],
+          description
+            ? ['span', { class: 'page-media__bookmark-desc' }, description]
+            : ['span', { class: 'page-media__bookmark-url' }, src.replace(/^https?:\/\//i, '').slice(0, 80)],
+        ],
       ]
     } else if (kind === 'file') {
       frame = [
@@ -376,6 +443,9 @@ export const Media = Node.create({
     if (kind === 'embed') attrs['data-src'] = src
     if (kind === 'embed') attrs['data-original'] = embedOriginal(src)
     if (name) attrs['data-name'] = name
+    if (description) attrs['data-description'] = description
+    if (icon) attrs['data-icon'] = icon
+    if (image) attrs['data-image'] = image
     if (isBlobRef(node.attrs.blob) && !['embed', 'bookmark'].includes(kind)) attrs['data-blob'] = node.attrs.blob
     if (typeof node.attrs.commentThread === 'string' && node.attrs.commentThread) {
       attrs['data-comment-thread'] = node.attrs.commentThread
@@ -404,7 +474,9 @@ export const Media = Node.create({
         ...chips,
         ...(resizable ? [handle('left'), handle('right')] : []),
       ],
-      ['figcaption', { class: 'page-media__caption' }, 0],
+      // A bookmark card carries its own title and address, so an empty caption line under it is a placeholder
+      // for something the block does not have. Every other kind keeps its caption.
+      ...(kind === 'bookmark' ? [] : [['figcaption', { class: 'page-media__caption' }, 0] as const]),
     ]
   },
 })

@@ -33,10 +33,10 @@ async function setup() {
 }
 
 const button = (el: HTMLElement, text: string) =>
-  [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
+  [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
 // Toolbar tabs may carry a badge count, so match them by prefix.
 const tabButton = (el: HTMLElement, text: string) =>
-  [...el.querySelectorAll('button')].find((b) => (b.title || b.textContent.trim()).startsWith(text))
+  [...document.querySelectorAll('button')].find((b) => (b.title || b.textContent.trim()).startsWith(text))
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -53,7 +53,7 @@ describe('Database templates', () => {
     expect(templates.length).toBe(1)
     expect(templates[0].name).toBe('Untitled template')
 
-    const name = el.querySelector<HTMLInputElement>('.page-db__template-name')
+    const name = document.querySelector<HTMLInputElement>('.page-db__template-name')
     expect(name).not.toBeNull()
     if (name) {
       act(() => {
@@ -63,7 +63,7 @@ describe('Database templates', () => {
       })
       await settle()
     }
-    const repeat = el.querySelector<HTMLElement>('button[aria-label^="Repeat"]')
+    const repeat = document.querySelector<HTMLElement>('button[aria-label^="Repeat"]')
     expect(repeat).not.toBeNull()
     if (repeat) {
       act(() => repeat.click())
@@ -85,7 +85,7 @@ describe('Database templates', () => {
       steps: [{ op: 'addTemplate', id: 'tpl1', name: 'Bug', values: { title: 'Untitled bug', pts: 5 } }],
     })
     await settle()
-    const summary = el.querySelector<HTMLElement>('[aria-label="New from a template"]')
+    const summary = document.querySelector<HTMLElement>('[aria-label="New from a template"]')
     expect(summary).not.toBeNull()
     act(() => summary?.click())
     await settle()
@@ -111,10 +111,10 @@ describe('Database templates', () => {
     await settle()
     act(() => button(el, 'Edit values')?.click())
     await settle()
-    const peek = el.querySelector('.page-db__peek')
+    const peek = document.querySelector('.page-db__peek')
     expect(peek).not.toBeNull()
     // Commit a number into the Points cell.
-    const cell = [...el.querySelectorAll<HTMLElement>('.page-db__peek-prop')].find((p) =>
+    const cell = [...document.querySelectorAll<HTMLElement>('.page-db__peek-prop')].find((p) =>
       p.textContent.includes('Points'),
     )
     const input = cell?.querySelector('input')

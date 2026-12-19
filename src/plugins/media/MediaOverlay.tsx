@@ -21,6 +21,7 @@ import {
   uploadLimitBytes,
 } from './files'
 import { useMediaSrc } from './host'
+import { previewAttrs, requestLinkPreview } from './linkPreviewClient'
 import { insertMedia, setMediaDetails, setMediaSource } from './operations'
 import { closePanel, panelStore, type MediaPanel } from './panelStore'
 import {
@@ -209,7 +210,11 @@ function SourcePanel({
       }
       return void apply('video', value)
     }
-    if (kind === 'bookmark') return void apply('bookmark', value, { name: '' })
+    if (kind === 'bookmark') {
+      // The server reads the page; a refusal or a failure leaves the card on the domain alone.
+      void requestLinkPreview(value).then((answer) => apply('bookmark', value, previewAttrs(answer)))
+      return
+    }
     if (kind === 'file') {
       const name = decodeURIComponent(value.split(/[?#]/)[0].split('/').pop() ?? '') || 'File'
       return void apply('file', value, { name, size: null })

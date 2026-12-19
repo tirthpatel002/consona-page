@@ -2,8 +2,16 @@ import { calculate, cellValue } from './query'
 import { evaluateExpr, FormulaRuntimeError, toText, truthy, type FDate, type FValue } from './formula/eval'
 import { parseFormula, type Expr } from './formula/parser'
 import { makeProperty, titleProperty, valueToText } from './schema'
+import {
+  LOCAL_AUTHOR,
+  type DatabaseSchema,
+  type DateValue,
+  type PersonValue,
+  type Property,
+  type PropertyValue,
+  type StoredRow,
+} from './types'
 import type { DatabaseStore } from './store'
-import type { DatabaseSchema, DateValue, Property, PropertyValue, StoredRow } from './types'
 
 /**
  * Formula, rollup and relation properties are worked out before a view runs. `resolveComputed` returns a derived
@@ -35,6 +43,8 @@ const isoParse = (iso: string): FDate => {
   return dateOf(ms, iso.length > 10)
 }
 
+const isLiveRow = (row: StoredRow): boolean => row.trashedAt === undefined || row.trashedAt === null
+
 export async function resolveComputed(
   store: DatabaseStore,
   databaseId: string,
@@ -43,8 +53,9 @@ export async function resolveComputed(
   now: number,
   depth = 0,
 ): Promise<ComputedResult> {
-  if (!hasComputed(schema)) return { schema, rows, errors: {}, titles: new Map(), candidates: {} }
-  if (depth > MAX_DEPTH) return { schema, rows, errors: {}, titles: new Map(), candidates: {} }
+  const liveRows = rows.filter(isLiveRow)
+  if (!hasComputed(schema)) return { schema, rows: liveRows, errors: {}, titles: new Map(), candidates: {} }
+  if (depth > MAX_DEPTH) return { schema, rows: liveRows, errors: {}, titles: new Map(), candidates: {} }
 
   // Related databases, loaded once each (this database comes from the caller).
   type Loaded = { schema: DatabaseSchema; rows: readonly StoredRow[]; resolved: ComputedResult }
@@ -54,13 +65,17 @@ export async function resolveComputed(
     if (found) return found
     let entry: Loaded
     if (id === databaseId) {
-      entry = { schema, rows, resolved: { schema, rows, errors: {}, titles: new Map(), candidates: {} } }
+      entry = {
+        schema,
+        rows: liveRows,
+        resolved: { schema, rows: liveRows, errors: {}, titles: new Map(), candidates: {} },
+      }
       loaded.set(id, entry)
       return entry
     }
     const db = await store.getDatabase(id)
     if (!db) return null
-    const other = await store.listRows(id)
+    const other = (await store.listRows(id)).filter(isLiveRow)
     // Related databases resolve their own computed columns (one level less deep), so a rollup can read a formula.
     const resolved = await resolveComputed(store, id, db.schema, other, now, depth + 1)
     entry = { schema: db.schema, rows: other, resolved }
@@ -144,6 +159,11 @@ export async function resolveComputed(
         return dateOf(row.createdAt, true)
       case 'last_edited_time':
         return dateOf(row.updatedAt, true)
+      case 'created_by':
+      case 'last_edited_by':
+        return LOCAL_AUTHOR
+      case 'person':
+        return ((row.values[p.id] as readonly PersonValue[] | undefined) ?? []).map((person) => person.name)
       case 'files':
         return ((row.values[p.id] as readonly { name: string }[] | undefined) ?? []).map((f) => f.name)
       case 'place': {
@@ -228,7 +248,7 @@ export async function resolveComputed(
     errors[p.id] = perProp
     if (p.type === 'formula') {
       derivedProps.set(p.id, makeProperty(p.name, p.config.resultType, undefined, p.id))
-      for (const row of rows) {
+      for (const row of liveRows) {
         try {
           rowValues.set(row.id, coerce(p, formulaValue(row, p)))
         } catch (error) {
@@ -245,10 +265,10 @@ export async function resolveComputed(
             ? 'text'
             : 'number'
       derivedProps.set(p.id, makeProperty(p.name, type, undefined, p.id))
-      for (const row of rows) rowValues.set(row.id, rollupValue(row, p))
+      for (const row of liveRows) rowValues.set(row.id, rollupValue(row, p))
     } else {
       derivedProps.set(p.id, makeProperty(p.name, 'text', undefined, p.id))
-      for (const row of rows) {
+      for (const row of liveRows) {
         const ids = (row.values[p.id] as readonly string[] | undefined) ?? []
         rowValues.set(
           row.id,
@@ -265,7 +285,7 @@ export async function resolveComputed(
     ...schema,
     properties: schema.properties.map((p) => derivedProps.get(p.id) ?? p),
   }
-  const derivedRows = rows.map((row) => {
+  const derivedRows = liveRows.map((row) => {
     const next: Record<string, PropertyValue> = Object.fromEntries(
       Object.entries(row.values).filter(([propId]) => !values.has(propId)),
     )

@@ -31,31 +31,55 @@ function TemplateButton({
   readonly insertAfter?: (nodes: readonly JsonObject[]) => boolean
 }) {
   const [draft, setDraft] = useState<string | null>(null)
+  // The button's whole job is to insert blocks, which a reader cannot do: it draws nothing in the read view.
+  if (!editable) return null
+  const commit = (raw: string) => {
+    const label = raw.trim()
+    setDraft(null)
+    if (label && label !== props.label) update({ ...props, label })
+  }
+  // The button carries its own label: one name on screen, edited in place rather than
+  // repeated by a second field beside it.
+  if (draft !== null) {
+    return (
+      <div className="page-tplbtn">
+        <input
+          className="page-tplbtn__label"
+          aria-label="Button label"
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit(e.currentTarget.value)
+            if (e.key === 'Escape') setDraft(null)
+          }}
+        />
+      </div>
+    )
+  }
   return (
     <div className="page-tplbtn">
       <button
         type="button"
         className="page-tplbtn__button"
         disabled={props.content.length === 0}
+        title={editable ? 'Click to insert, double-click to rename' : undefined}
         onClick={() => {
           insertAfter?.(props.content)
         }}
+        onDoubleClick={() => {
+          if (editable) setDraft(props.label)
+        }}
+        onKeyDown={(e) => {
+          if (editable && (e.key === 'F2' || (e.key === 'Enter' && e.shiftKey))) {
+            e.preventDefault()
+            setDraft(props.label)
+          }
+        }}
       >
-        + {draft ?? props.label}
+        + {props.label}
       </button>
-      {editable ? (
-        <input
-          className="page-tplbtn__label"
-          aria-label="Button label"
-          value={draft ?? props.label}
-          onChange={(e) => setDraft(e.currentTarget.value)}
-          onBlur={(e) => {
-            const label = e.currentTarget.value.trim()
-            setDraft(null)
-            if (label && label !== props.label) update({ ...props, label })
-          }}
-        />
-      ) : null}
     </div>
   )
 }

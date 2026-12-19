@@ -51,11 +51,12 @@ afterEach(() => {
 
 describe('DashboardView', () => {
   it('shows widgets from two databases and updates when a row changes', async () => {
-    const { el, engine, unmount } = await setup()
+    const { engine, unmount } = await setup()
     await settle()
-    const widgets = el.querySelectorAll('.page-db__dash-widget')
+    const widgets = document.querySelectorAll('.page-db__dash-widget')
     expect(widgets.length).toBe(2)
-    const values = () => [...el.querySelectorAll<HTMLInputElement>('.page-db__dash-grid input')].map((i) => i.value)
+    const values = () =>
+      [...document.querySelectorAll<HTMLInputElement>('.page-db__dash-grid input')].map((i) => i.value)
     expect(values()).toContain('Alpha')
     expect(values()).toContain('Beta')
     await act(async () => {
@@ -67,13 +68,13 @@ describe('DashboardView', () => {
   })
 
   it('adds, resizes and removes widgets in edit mode', async () => {
-    const { el, host, unmount } = await setup()
+    const { host, unmount } = await setup()
     await settle()
     act(() => {
-      ;[...el.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit dashboard')?.click()
+      ;[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Edit dashboard')?.click()
     })
     await settle()
-    const height = el.querySelector<HTMLElement>('button[aria-label="Widget height for d2"]')
+    const height = document.querySelector<HTMLElement>('button[aria-label="Widget height for Two"]')
     expect(height).not.toBeNull()
     if (height) {
       act(() => height.click())
@@ -83,14 +84,14 @@ describe('DashboardView', () => {
       act(() => option?.click())
       await settle()
     }
-    act(() => el.querySelector<HTMLElement>('[aria-label="Remove widget for d1"]')?.click())
+    act(() => document.querySelector<HTMLElement>('[aria-label="Remove widget for One"]')?.click())
     await settle()
     const db = await host.store.getDatabase('d1')
     const dash = db?.schema.views.find((v) => v.layout === 'dashboard')
     const widgets = dash?.options['widgets'] as { databaseId: string; height?: string }[]
     expect(widgets.map((w) => w.databaseId)).toEqual(['d2'])
     expect(widgets[0]?.height).toBe('tall')
-    expect(el.querySelectorAll('.page-db__dash-widget').length).toBe(1)
+    expect(document.querySelectorAll('.page-db__dash-widget').length).toBe(1)
     unmount()
   })
 })

@@ -1,5 +1,6 @@
-import { cellValue, matchesFilter } from '../query'
+import { NO_VALUE_OPS, cellValue, matchesFilter } from '../query'
 import { valueToText } from '../schema'
+import { formatDateText } from './dateFormat'
 import type {
   Color,
   DatabaseSchema,
@@ -12,9 +13,34 @@ import type {
   ViewColumn,
 } from '../types'
 
-export const DEFAULT_COLUMN_WIDTH = 180
+/** Width a new column gets. The title is wider: a project name has to fit without cutting. */
+export const TITLE_COLUMN_WIDTH = 280
+export const DEFAULT_COLUMN_WIDTH = 200
+export const defaultColumnWidth = (property: Property): number =>
+  property.type === 'title' ? TITLE_COLUMN_WIDTH : DEFAULT_COLUMN_WIDTH
 export const MIN_COLUMN_WIDTH = 60
 export const MAX_COLUMN_WIDTH = 800
+
+/** Minimum legible width for a column by property type so chips, avatars, and buttons never crush. */
+export const minColumnWidth = (property: Property): number => {
+  switch (property.type) {
+    case 'person':
+    case 'created_by':
+    case 'last_edited_by':
+      return 140
+    case 'select':
+    case 'status':
+    case 'multi_select':
+    case 'date':
+    case 'created_time':
+    case 'last_edited_time':
+      return 120
+    case 'button':
+      return 110
+    default:
+      return MIN_COLUMN_WIDTH
+  }
+}
 
 export interface ColumnState {
   readonly property: Property
@@ -36,11 +62,11 @@ export function columnsFor(schema: DatabaseSchema, view: View): ColumnState[] {
     out.push({
       property,
       visible: property.type === 'title' ? true : c.visible,
-      width: clampWidth(c.width ?? DEFAULT_COLUMN_WIDTH),
+      width: clampWidth(c.width ?? defaultColumnWidth(property), minColumnWidth(property)),
     })
   }
   for (const property of schema.properties) {
-    if (!seen.has(property.id)) out.push({ property, visible: true, width: DEFAULT_COLUMN_WIDTH })
+    if (!seen.has(property.id)) out.push({ property, visible: true, width: defaultColumnWidth(property) })
   }
   // The title leads when the view does not say otherwise.
   const titleAt = out.findIndex((c) => c.property.type === 'title')
@@ -51,14 +77,16 @@ export function columnsFor(schema: DatabaseSchema, view: View): ColumnState[] {
   return out
 }
 
-export const clampWidth = (width: number): number =>
-  Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(width)))
+export const clampWidth = (width: number, min = MIN_COLUMN_WIDTH): number =>
+  Math.min(MAX_COLUMN_WIDTH, Math.max(min, Math.round(width)))
 
 const toViewColumns = (cols: readonly ColumnState[]): ViewColumn[] =>
   cols.map((c) => ({ property: c.property.id, visible: c.visible, width: c.width }))
 
 export function setColumnWidth(cols: readonly ColumnState[], id: string, width: number): ViewColumn[] {
-  return toViewColumns(cols.map((c) => (c.property.id === id ? { ...c, width: clampWidth(width) } : c)))
+  return toViewColumns(
+    cols.map((c) => (c.property.id === id ? { ...c, width: clampWidth(width, minColumnWidth(c.property)) } : c)),
+  )
 }
 
 export function setColumnVisible(cols: readonly ColumnState[], id: string, visible: boolean): ViewColumn[] {
@@ -116,31 +144,43 @@ export function colorsFor(schema: DatabaseSchema, view: View, row: StoredRow, no
 
 // ---- quick filters ------------------------------------------------------------------------------------------
 
-const isCondition = (node: FilterNode): node is FilterCondition => 'property' in node
+/** Whether a filter node is a single condition rather than a group. */
+export const isConditionNode = (node: FilterNode): node is FilterCondition => 'property' in node
 
 /** The flat list of conditions a view filter holds when it is a single AND of conditions (what the filter panel edits). */
 export function flatConditions(filter: FilterNode | null): FilterCondition[] | null {
   if (!filter) return []
-  if (isCondition(filter)) return [filter]
-  if ('and' in filter && filter.and.every(isCondition)) return [...(filter.and as FilterCondition[])]
+  if (isConditionNode(filter)) return [filter]
+  if ('and' in filter && filter.and.every(isConditionNode)) return [...(filter.and as FilterCondition[])]
   return null
 }
 
 export const conditionsToFilter = (conditions: readonly FilterCondition[]): FilterNode | null =>
   conditions.length === 0 ? null : { and: conditions }
 
-const NO_VALUE_OPS = new Set([
-  'is_empty',
-  'is_not_empty',
-  'past_week',
-  'past_month',
-  'past_year',
-  'this_week',
-  'next_week',
-  'next_month',
-  'next_year',
-])
-export const opNeedsValue = (op: string): boolean => !NO_VALUE_OPS.has(op)
+/** A filter tree in group form: a lone condition or an empty filter becomes a group with one or no children. */
+export function asFilterGroup(node: FilterNode | null): FilterNode {
+  if (!node) return { and: [] }
+  if (isConditionNode(node)) return { and: [node] }
+  return node
+}
+
+/** Children of a filter group. */
+export const groupChildren = (node: FilterNode): readonly FilterNode[] =>
+  isConditionNode(node) ? [node] : 'and' in node ? node.and : node.or
+
+/** Whether a group joins its children with AND (true) or OR (false). */
+export const groupJoinsWithAnd = (node: FilterNode): boolean => !isConditionNode(node) && 'and' in node
+
+/** How many conditions a filter tree holds, at any depth. */
+export function countConditions(node: FilterNode | null): number {
+  if (!node) return 0
+  if (isConditionNode(node)) return 1
+  return groupChildren(node).reduce((sum, child) => sum + countConditions(child), 0)
+}
+
+const NO_VALUE = NO_VALUE_OPS
+export const opNeedsValue = (op: string): boolean => !NO_VALUE.has(op)
 
 export const OP_LABELS: Readonly<Record<string, string>> = {
   equals: 'is',
@@ -159,10 +199,19 @@ export const OP_LABELS: Readonly<Record<string, string>> = {
   after: 'is after',
   on_or_before: 'is on or before',
   on_or_after: 'is on or after',
+  today: 'is today',
+  tomorrow: 'is tomorrow',
+  yesterday: 'is yesterday',
+  one_week_ago: 'is one week ago',
+  one_week_from_now: 'is one week from now',
+  one_month_ago: 'is one month ago',
+  one_month_from_now: 'is one month from now',
   past_week: 'is in the past week',
   past_month: 'is in the past month',
   past_year: 'is in the past year',
   this_week: 'is this week',
+  this_month: 'is this month',
+  this_year: 'is this year',
   next_week: 'is next week',
   next_month: 'is next month',
   next_year: 'is next year',
@@ -203,8 +252,55 @@ export function progressOf(value: number, property: Property): number {
 export function displayText(property: Property, row: StoredRow): string {
   const value = cellValue(property, row)
   if (property.type === 'number' && typeof value === 'number') return formatNumber(value, property)
+  if (property.type === 'date') return formatDateText(value as { start: string; end?: string } | undefined)
   if (property.type === 'created_time' || property.type === 'last_edited_time') {
     return new Date(String(value)).toISOString().slice(0, 16).replace('T', ' ')
   }
   return valueToText(property, value)
+}
+
+/** The properties a card may show: everything but the title and the property the view groups by. */
+export function cardPropertyChoices(schema: DatabaseSchema, view: View): readonly Property[] {
+  return schema.properties.filter(
+    (p) => p.type !== 'title' && p.id !== view.group?.property && p.id !== view.subGroup?.property,
+  )
+}
+
+/**
+ * The card-property list after ticking or unticking one. An unset option means "all of them", so the first
+ * change has to write the full list out before it can remove anything.
+ */
+export function toggleCardProperty(
+  current: readonly string[] | null,
+  choices: readonly Property[],
+  id: string,
+  checked: boolean,
+): readonly string[] {
+  const base = current ?? choices.map((p) => p.id)
+  if (checked) return base.includes(id) ? base : [...base, id]
+  return base.filter((x) => x !== id)
+}
+
+// ---- manual order -------------------------------------------------------------------------------------------
+
+/**
+ * Where a dragged row lands when it is dropped on `target`, above or below it.
+ * Returns null when the row would not move.
+ */
+export function moveTarget(
+  ids: readonly string[],
+  dragged: string,
+  target: string,
+  below: boolean,
+): { id: string; before: string | null } | null {
+  if (dragged === target) return null
+  const rest = ids.filter((id) => id !== dragged)
+  const at = rest.indexOf(target)
+  if (at < 0) return null
+  const before = below ? (rest[at + 1] ?? null) : (rest[at] ?? null)
+  if (before === dragged) return null
+  const from = ids.indexOf(dragged)
+  const to = before === null ? rest.length : rest.indexOf(before)
+  if (from === to) return null
+  return { id: dragged, before }
 }

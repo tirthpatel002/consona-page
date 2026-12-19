@@ -22,6 +22,8 @@ describe('actions', () => {
         { do: 'addRowTo', database: 'd2', values: { title: 'x' } },
         { do: 'nope' },
         'junk',
+        { do: 'openUrl', url: 'javascript:alert(1)' },
+        { do: 'openUrl', url: 'data:text/html,<script>alert(1)</script>' },
         { do: 'openUrl', url: 'https://example.com' },
       ]),
     ).toEqual([
@@ -29,6 +31,30 @@ describe('actions', () => {
       { do: 'openUrl', url: 'https://example.com' },
     ])
     expect(parseActionSteps('no')).toEqual([])
+  })
+
+  it('blocks non-http(s) resolved openUrl values at runtime', async () => {
+    const { engine } = await setup()
+    await engine.edit('d1', {
+      steps: [
+        {
+          op: 'addProperty',
+          id: 'btn',
+          name: 'Open',
+          type: 'button',
+          config: { action: [{ do: 'openUrl', url: '{{Name}}' }] },
+        },
+        { op: 'addRow', id: 'bad', values: { title: 'javascript:alert(1)' } },
+        { op: 'addRow', id: 'good', values: { title: 'https://example.com/ok' } },
+      ],
+    })
+    const opened: string[] = []
+    const badRun = await engine.runButton('d1', 'bad', 'btn', { openUrl: (u) => opened.push(u) })
+    expect(badRun.ok).toBe(false)
+    expect(opened).toEqual([])
+    const goodRun = await engine.runButton('d1', 'good', 'btn', { openUrl: (u) => opened.push(u) })
+    expect(goodRun.ok).toBe(true)
+    expect(opened).toEqual(['https://example.com/ok'])
   })
 
   it('fills variables from the source row', () => {

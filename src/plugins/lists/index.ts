@@ -10,6 +10,7 @@ import {
   type TurnIntoSpec,
 } from '../../editor/core'
 import { Checklist, ChecklistItem, MarkedBulletList, MarkedOrderedList } from './extensions'
+import { checklistKeys } from './checklistKeys'
 import { BULLET_MARKERS, ORDERED_MARKERS } from './markers'
 import { ITEM_TYPES, ListItemBlocks, ListItemDrop } from './itemHandles'
 import { deleteWholeList, duplicateWholeList, setListMarker, toggleChecklist, toggleOrderedList } from './operations'
@@ -104,7 +105,15 @@ const listToolbarItems: readonly ToolbarItem[] = [
 
 export const listsPlugin: PagePlugin = {
   id: 'lists',
-  extensions: [MarkedBulletList, MarkedOrderedList, Checklist, ChecklistItem, ListItemBlocks, ListItemDrop],
+  extensions: [
+    MarkedBulletList,
+    MarkedOrderedList,
+    Checklist,
+    ChecklistItem,
+    ListItemBlocks,
+    ListItemDrop,
+    checklistKeys,
+  ],
   slashItems,
   toolbarItems: listToolbarItems,
   turnInto: [turnIntoChecklist],

@@ -3,6 +3,7 @@ import type { IconName } from '../ui/Icon'
 import type { ReactNode } from 'react'
 import type { EditorUiStores } from '../registry/createExtensions'
 import type { BlockAction, BlockModule } from '../block/types'
+import type { ContainerBlock } from '../block/containerBlock'
 import type { TurnIntoDefinition } from '../block/turnInto'
 import type { SlashItem } from '../slash/types'
 import type { BlockToolbarDefinition } from '../toolbar/blockToolbarDefinition'
@@ -42,6 +43,8 @@ export interface PagePlugin {
   readonly id: string
   readonly extensions?: readonly AnyExtension[]
   readonly blocks?: readonly BlockModule[]
+  /** Container blocks: nodes whose content is other real blocks (a toggle, a callout). */
+  readonly containers?: readonly ContainerBlock[]
   readonly slashItems?: readonly SlashItem[]
   readonly toolbarItems?: readonly ToolbarItem[]
   readonly blockActions?: readonly BlockAction[]

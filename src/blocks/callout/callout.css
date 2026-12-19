@@ -85,3 +85,16 @@
 .page-callout:focus-within .page-callout__title:has(.page-callout__field:empty) {
   display: block;
 }
+
+/* Container callout: the body is real child blocks. */
+.page-callout__children {
+  min-width: 0;
+}
+
+.page-callout--container .page-callout__content {
+  flex: 1 1 auto;
+}
+
+.page-callout__children > .page-block:first-child {
+  margin-top: 0;
+}

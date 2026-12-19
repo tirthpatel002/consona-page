@@ -13,8 +13,18 @@ const doc = (...content: object[]) => ({ type: 'doc', content }) as unknown as J
 
 const setup = async () => {
   const pages = createMemoryStore()
-  const registry = createPageRegistry({ storage: createMemoryRegistryStorage(), pages })
-  return { pages, registry }
+  // A controllable clock: the ranking orders by the registry's updatedAt, so a test that leans on wall-clock
+  // time is a test that fails when two writes land in the same millisecond.
+  let nowMs = 1_700_000_000_000
+  const registry = createPageRegistry({
+    storage: createMemoryRegistryStorage(),
+    pages,
+    now: () => nowMs,
+  })
+  const tick = (ms = 1000) => {
+    nowMs += ms
+  }
+  return { pages, registry, tick }
 }
 
 describe('textBlocks', () => {
@@ -100,5 +110,28 @@ describe('excerpts', () => {
     await pages.put(a.id, doc(para('Crème brûlée et café: find the needle in this line', 'z')))
     const r = await searchPages({ registry, pages }, 'needle')
     expect(r.results[0]?.hits[0]?.excerpt).toContain('needle')
+  })
+})
+
+describe('ranking', () => {
+  it('puts a title match above a body match, then more body hits, then the more recent edit', async () => {
+    const { pages, registry, tick } = await setup()
+    // A: the needle only in the body, one block. B: in the body, three blocks. C: in the title.
+    const a = await registry.create({ title: 'A note' })
+    await pages.put(a.id, doc(para('rollout plan', 'a1')))
+    const b = await registry.create({ title: 'B note' })
+    await pages.put(b.id, doc(para('rollout', 'b1'), para('rollout', 'b2'), para('rollout', 'b3')))
+    await registry.create({ title: 'Rollout decisions' })
+    const order = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
+    expect(order).toEqual(['Rollout decisions', 'B note', 'A note'])
+
+    // Two body matches with the same hit count are ordered by the most recent change, and a later edit moves a
+    // page ahead. The clock is the registry's, stepped here, so the order is the ranking's and not the machine's.
+    const d = await registry.create({ title: 'D note' })
+    await pages.put(d.id, doc(para('rollout', 'd1')))
+    tick()
+    await registry.rename(d.id, 'D note edited')
+    const after = (await searchPages({ registry, pages }, 'rollout')).results.map((r) => r.title)
+    expect(after.indexOf('D note edited')).toBeLessThan(after.indexOf('A note'))
   })
 })

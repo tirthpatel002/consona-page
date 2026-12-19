@@ -9,9 +9,9 @@ describe('callout model', () => {
     expect(parse(calloutSchema, { body: 'Hi', extra: 1 })).toEqual({ variant: 'info', body: 'Hi' })
   })
 
-  it('rejects an empty body, an unknown variant and non-object props', () => {
-    const empty = safeParse(calloutSchema, { body: '' })
-    expect(empty.error?.issues.map((i) => i.message)).toEqual(['Callout body is required'])
+  it('accepts a note with nothing written in it yet, and rejects an unknown variant or non-object props', () => {
+    // An empty body is a note waiting for its text: it draws no body line, so it is not a broken block.
+    expect(safeParse(calloutSchema, { body: '' }).success).toBe(true)
     expect(safeParse(calloutSchema, { variant: 'loud', body: 'x' }).success).toBe(false)
     expect(safeParse(calloutSchema, 'nope').success).toBe(false)
   })

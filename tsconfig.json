@@ -17,5 +17,5 @@
     "forceConsistentCasingInFileNames": true,
     "verbatimModuleSyntax": false
   },
-  "include": ["app", "src", "vite.config.ts", "vitest.config.ts", "scripts/*.ts", "eslint.config.js"]
+  "include": ["app", "src", "server", "vite.config.ts", "vitest.config.ts", "scripts/*.ts", "eslint.config.js"]
 }

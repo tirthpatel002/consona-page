@@ -63,3 +63,4 @@ export {
   type SettingsStorage,
 } from './settings'
 export { duplicatePage } from './duplicate'
+export { hasLegacyBodyBlocks, hasPageTitle, moveLegacyBodiesIntoContainers, normalizeDocTitles } from './blockMigration'

@@ -336,8 +336,23 @@ export function valueToText(property: Property, value: PropertyValue | undefined
       const p = value as PropertyValues['place']
       return [p.name, p.address].filter(Boolean).join(', ')
     }
+    // A relation and a person are both written as ids in one place and as names in another: a stored row can
+    // hold either shape, so read both. A crash here took the whole CSV export down, and an unread shape used to
+    // export as "[object Object]".
     case 'relation':
-      return (value as PropertyValues['relation']).join(', ')
+    case 'person':
+    case 'created_by':
+    case 'last_edited_by': {
+      const names = (raw: unknown): string => {
+        if (typeof raw === 'string') return raw
+        if (!Array.isArray(raw)) return ''
+        return raw
+          .map((entry) => (typeof entry === 'string' ? entry : String((entry as { name?: unknown })?.name ?? '')))
+          .filter(Boolean)
+          .join(', ')
+      }
+      return names(value)
+    }
     case 'unique_id':
       return property.config.prefix === '' ? String(value) : `${property.config.prefix}-${String(value)}`
     default:

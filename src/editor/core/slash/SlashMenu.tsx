@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { useFloatingPlacement } from '../ui/placement'
 import type { SlashStore } from './slashStore'
 
@@ -9,7 +10,7 @@ export function SlashMenu({ store }: { readonly store: SlashStore }) {
   })
   if (!open || !anchor) return null
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       className="page-slash-menu"
@@ -42,6 +43,7 @@ export function SlashMenu({ store }: { readonly store: SlashStore }) {
           </div>
         )
       })}
-    </div>
+    </div>,
+    document.body,
   )
 }

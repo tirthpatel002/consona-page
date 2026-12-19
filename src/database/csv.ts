@@ -1,5 +1,6 @@
+import { cellValue } from './query'
 import { makeProperty, newDatabaseSchema, valueToText } from './schema'
-import type { DatabaseSchema, PropertyValue, StoredRow } from './types'
+import type { DatabaseSchema, DateValue, FileValue, PropertyValue, StoredRow } from './types'
 
 const needsQuotes = /[",\r\n]/
 
@@ -7,13 +8,62 @@ function cell(text: string): string {
   return needsQuotes.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
+interface Column {
+  readonly id: string
+  readonly name: string
+  readonly text: (row: StoredRow) => string
+}
+
 /**
- * Export rows as RFC 4180 CSV: a header of property names, then one line per row in the given order.
+ * What one property exports as. Most properties are one column of plain text; a date is two columns of ISO
+ * dates, because a range written as "2027-01-18 → 2027-01-28" is a rendered string a spreadsheet cannot read;
+ * a file is its URL, because a bare file name moves nothing; and a button is an action with no stored value.
+ */
+function columns(schema: DatabaseSchema): Column[] {
+  const out: Column[] = []
+  for (const property of schema.properties) {
+    if (property.type === 'date') {
+      out.push({
+        id: property.id,
+        name: `${property.name} start`,
+        text: (row) => (cellValue(property, row) as DateValue | null | undefined)?.start ?? '',
+      })
+      out.push({
+        id: property.id,
+        name: `${property.name} end`,
+        text: (row) => (cellValue(property, row) as DateValue | null | undefined)?.end ?? '',
+      })
+      continue
+    }
+    if (property.type === 'files') {
+      out.push({
+        id: property.id,
+        name: property.name,
+        text: (row) =>
+          (cellValue(property, row) as readonly FileValue[] | undefined)
+            ?.map((f) => f.url ?? '')
+            .filter(Boolean)
+            .join(', ') ?? '',
+      })
+      continue
+    }
+    if (property.type === 'button') {
+      out.push({ id: property.id, name: property.name, text: () => '' })
+      continue
+    }
+    out.push({ id: property.id, name: property.name, text: (row) => valueToText(property, cellValue(property, row)) })
+  }
+  return out
+}
+
+/**
+ * Export rows as RFC 4180 CSV: a header of column names, then one line per row in the given order.
  * Values use their plain-text rendering, so select and relation values export as names, not ids.
  */
 export function exportCsv(schema: DatabaseSchema, rows: readonly StoredRow[]): string {
-  const header = schema.properties.map((p) => cell(p.name)).join(',')
-  const lines = rows.map((row) => schema.properties.map((p) => cell(valueToText(p, row.values[p.id]))).join(','))
+  const cols = columns(schema)
+  const header = cols.map((c) => cell(c.name)).join(',')
+  const lines = rows.map((row) => cols.map((c) => cell(c.text(row))).join(','))
   return [header, ...lines].join('\r\n') + '\r\n'
 }
 

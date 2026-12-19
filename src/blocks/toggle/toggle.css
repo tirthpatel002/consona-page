@@ -88,3 +88,18 @@
     transition: none;
   }
 }
+
+/* Container toggle: the section is real child blocks, indented one nesting step past the header text
+   (the chevron box and gap line the header up; the step is what makes the section read as nested). */
+.page-toggle-embed--container {
+  --page-container-indent: calc(var(--toggle-chevron-box) + 0.375rem + 1.5rem);
+}
+
+.page-toggle-embed--container[data-open='false'] .page-container__children {
+  display: none;
+}
+
+/* Child blocks inside a container keep their own spacing without doubling the section's. */
+.page-toggle-embed--container .page-container__children > .page-block:first-child {
+  margin-top: 0;
+}

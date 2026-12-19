@@ -1,6 +1,7 @@
 import type { ActionStep, Property, StoredRow } from './types'
 import type { JsonValue } from '../editor/core/json'
 import type { DatabaseEngine } from './engine'
+import { isHttpUrl } from './properties'
 import { valueToText } from './schema'
 
 export type { ActionStep } from './types'
@@ -135,7 +136,9 @@ export async function runActionSteps(
     } else if (step.do === 'openThisPage') {
       if (context.rowId) hooks.openPage?.(context.rowId)
     } else if (step.do === 'openUrl') {
-      hooks.openUrl?.(resolveVariables(step.url, context.row, sourceProps))
+      const resolved = resolveVariables(step.url, context.row, sourceProps).trim()
+      if (!isHttpUrl(resolved)) return { ok: false, error: 'Only http and https URLs can be opened.' }
+      hooks.openUrl?.(resolved)
     } else {
       await hooks.external?.(step.name, step.payload, context)
     }

@@ -2,6 +2,7 @@ import type { Editor, EditorEvents } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useFloatingPlacement } from '../ui/placement'
 import { allActions, type BlockToolbarAction, type BlockToolbarDefinition } from './blockToolbarDefinition'
 import { MenuButton } from './MenuButton'
 import { Icon } from '../ui/Icon'
@@ -63,6 +64,22 @@ export function BlockToolbar({
     equalityFn: sameSnapshot,
   })
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null)
+  // At the document level, anchored to the block, never inside it: a block whose frame clips its overflow
+  // (an image, a table, a column) clipped its own toolbar.
+  // Stable getter: the placement hook re-runs its effect whenever the anchor identity changes, so an inline
+  // arrow here re-measures on every render and the state it sets re-renders forever.
+  const blockPos = snapshot?.pos ?? null
+  const anchorRect = useCallback(() => {
+    if (blockPos === null || editor.isDestroyed) return null
+    const dom = editor.view.nodeDOM(blockPos)
+    return dom instanceof HTMLElement ? dom.getBoundingClientRect() : null
+  }, [editor, blockPos])
+  const { ref: barRef, placement } = useFloatingPlacement<HTMLDivElement>(anchorRect, {
+    prefer: 'top',
+    align: 'end',
+    gap: 6,
+    minHeight: 36,
+  })
   const run = useCallback((action: BlockToolbarAction) => action.run(editor), [editor])
 
   useEffect(() => {
@@ -89,9 +106,15 @@ export function BlockToolbar({
 
   return createPortal(
     <div
+      ref={barRef}
       className="page-block-toolbar"
       role="toolbar"
       aria-label={definition.label}
+      style={{
+        left: placement?.left ?? 0,
+        top: placement?.top ?? 0,
+        visibility: placement ? 'visible' : 'hidden',
+      }}
       onMouseDown={(e) => e.preventDefault()}
     >
       {definition.groups.map((group, index) => {
@@ -142,6 +165,6 @@ export function BlockToolbar({
         )
       })}
     </div>,
-    slot,
+    document.body,
   )
 }

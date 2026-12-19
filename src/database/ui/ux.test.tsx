@@ -31,9 +31,9 @@ async function setup() {
 afterEach(() => {
   document.body.innerHTML = ''
 })
-const q = (el: HTMLElement, sel: string) => el.querySelector<HTMLElement>(sel)
+const q = (el: HTMLElement, sel: string) => document.querySelector<HTMLElement>(sel)
 const byText = (el: HTMLElement, text: string) =>
-  [...el.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent.trim() === text)
+  [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent.trim() === text)
 
 describe('database UX', () => {
   it('the add-view menu explains each view and Escape closes it', async () => {
@@ -49,12 +49,133 @@ describe('database UX', () => {
     unmount()
   })
 
+  it('shows a filter that is only yours as a chip marked yours, and its clear drops it without touching the view', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    act(() => byText(el, '+ Add filter')?.click())
+    await settle()
+    // Closing the panel leaves a filter that was never saved.
+    act(() => byText(el, 'Filter')?.click())
+    await settle()
+    const chip = q(el, '.page-db__view-chip.is-mine')
+    expect(chip).not.toBeNull()
+    expect(chip?.textContent).toContain('yours')
+    // The reader can see what it is and clear it, which puts the view back rather than editing it.
+    act(() => chip?.querySelector('button')?.click())
+    await settle()
+    expect(q(el, '.page-db__view-chip')).toBeNull()
+    const stored = await store.getDatabase('d1')
+    expect(stored?.schema.views[0]?.filter ?? null).toBeNull()
+    unmount()
+  })
+
+  it('names the first condition of a multi-condition filter instead of counting it', async () => {
+    const { el, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    act(() => byText(el, '+ Add filter')?.click())
+    act(() => byText(el, '+ Add filter')?.click())
+    await settle()
+    act(() => byText(el, 'Filter')?.click())
+    await settle()
+    const chip = q(el, '.page-db__view-chip')
+    expect(chip?.textContent).toContain('Name')
+    expect(chip?.textContent).toContain('+ 1 more')
+    expect(chip?.textContent).not.toContain('2 filters')
+    unmount()
+  })
+
+  it('shows a sort that is only yours the same way', async () => {
+    const { el, unmount } = await setup()
+    act(() => byText(el, 'Sort')?.click())
+    act(() => byText(el, '+ Add sort')?.click())
+    await settle()
+    act(() => byText(el, 'Sort')?.click())
+    await settle()
+    const chip = q(el, '.page-db__view-chip.is-mine')
+    expect(chip).not.toBeNull()
+    expect(chip?.textContent).toMatch(/ascending|descending/)
+    act(() => chip?.querySelector('button')?.click())
+    await settle()
+    expect(q(el, '.page-db__view-chip')).toBeNull()
+    unmount()
+  })
+
+  it('the filter panel builds nested And/Or groups and saves them to the view', async () => {
+    const { el, store, unmount } = await setup()
+    act(() => byText(el, 'Filter')?.click())
+    const root = q(el, '[aria-label="Match filters"]')
+    expect(root?.textContent).toContain('All')
+    expect(document.body.textContent).toContain('Rows must match every filter')
+    act(() => byText(el, '+ Add filter group')?.click())
+    expect(q(el, '[aria-label="Match group"]')).not.toBeNull()
+    // Two conditions, the nested one inside a group: the badge counts both.
+    act(() => byText(el, '+ Add filter')?.click())
+    const filterTab = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Filter'))
+    expect(filterTab?.textContent).toContain('2')
+    // Switch the top level to Any, then save the tree onto the view.
+    act(() => q(el, '[aria-label="Match filters"]')?.click())
+    const any = document.body.querySelector<HTMLElement>('[role="option"][data-value="or"]')
+    expect(any).not.toBeNull()
+    act(() => any?.click())
+    expect(document.body.textContent).toContain('Rows can match any filter')
+    act(() => byText(el, 'Save for everyone')?.click())
+    await settle()
+    const stored = await store.getDatabase('d1')
+    expect(stored?.schema.views[0]?.filter).toMatchObject({ or: expect.any(Array) })
+    // The nested group kept both conditions; the top level joins with Any.
+    const saved = stored?.schema.views[0]?.filter as { or: { and: unknown[] }[] }
+    expect(saved.or).toHaveLength(1)
+    expect(saved.or[0]?.and).toHaveLength(2)
+    expect(saved.or[0]?.and[0]).toMatchObject({ property: expect.any(String), op: 'equals' })
+    unmount()
+  })
+
+  it('dragging a row sets the manual order', async () => {
+    const { store, unmount } = await setup()
+    const order = async () => {
+      const db = await store.getDatabase('d1')
+      const rows = await store.listRows('d1')
+      const ranked = [...rows].sort((a, b) => (a.rank ?? a.seq) - (b.rank ?? b.seq))
+      return { ids: ranked.map((r) => r.id).join(','), revision: db?.revision }
+    }
+    expect((await order()).ids).toBe('a,b')
+    const grips = [...document.querySelectorAll<HTMLElement>('[aria-label="Drag to reorder row"]')]
+    expect(grips.length).toBe(2)
+    const rows = [...document.querySelectorAll<HTMLElement>('.page-db__row')]
+    const carried: Record<string, string> = {}
+    const drag = (target: HTMLElement, type: string) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: {
+          getData: (key: string) => carried[key] ?? '',
+          setData: (key: string, value: string) => {
+            carried[key] = value
+          },
+          effectAllowed: 'move',
+          dropEffect: 'move',
+        },
+      })
+      act(() => {
+        target.dispatchEvent(event)
+      })
+    }
+    const grip = grips[1]
+    const target = rows[0]
+    if (!grip || !target) throw new Error('no rows to drag')
+    drag(grip, 'dragstart')
+    drag(target, 'dragover')
+    drag(target, 'drop')
+    await settle()
+    expect((await order()).ids).toBe('b,a')
+    unmount()
+  })
+
   it('clicking outside closes a floating panel', async () => {
     const { el, unmount } = await setup()
     act(() => byText(el, 'Filter')?.click())
     expect(q(el, '[aria-label="Filter settings"]')).not.toBeNull()
     act(() => {
-      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     })
     expect(q(el, '[aria-label="Filter settings"]')).toBeNull()
     unmount()
@@ -131,7 +252,7 @@ describe('database UX', () => {
       steps: [{ op: 'addView', id: 'ch', layout: 'chart', name: 'Chart' }],
     })
     await settle()
-    const tab = [...el.querySelectorAll<HTMLElement>('[role="tab"], a, button')].find((b) =>
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"], a, button')].find((b) =>
       b.textContent.trim().startsWith('Chart'),
     )
     act(() => tab?.click())
@@ -157,7 +278,7 @@ describe('database UX', () => {
       ],
     })
     await settle()
-    const tab = [...el.querySelectorAll<HTMLElement>('button, a, [role="tab"]')].find((b) =>
+    const tab = [...document.querySelectorAll<HTMLElement>('button, a, [role="tab"]')].find((b) =>
       b.textContent.trim().startsWith('Plan'),
     )
     act(() => tab?.click())

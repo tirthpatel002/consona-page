@@ -208,6 +208,34 @@ describe('IndexedDB schema 2', () => {
     const registry = createPageRegistry({ storage: createIndexedDbRegistryStorage({ name }), pages })
     await registry.create({ title: 'New', id: 'new' })
     expect((await registry.children(null)).map((p) => p.id)).toEqual(['new'])
-    expect((await pages.get('old'))?.doc).toEqual(doc('kept'))
+    // The body survives the upgrade; the current format adds the page's title role above it.
+    expect((await pages.get('old'))?.doc.content).toEqual([
+      { type: 'pageTitle' },
+      { type: 'paragraph', content: [{ type: 'text', text: 'kept' }] },
+    ])
+  })
+})
+
+describe('updatedAt', () => {
+  it('is stamped on create and on every change, and an older record reads its createdAt', async () => {
+    const storage = createMemoryRegistryStorage()
+    const registry = createPageRegistry({ storage, pages: createMemoryStore() })
+    const made = await registry.create({ title: 'One' })
+    expect(made.updatedAt).toBe(made.createdAt)
+    await new Promise((r) => setTimeout(r, 5))
+    await registry.rename(made.id, 'One renamed')
+    const renamed = await registry.get(made.id)
+    expect(renamed?.updatedAt).toBeGreaterThan(renamed?.createdAt ?? 0)
+    const beforeMove = renamed?.updatedAt ?? 0
+    await new Promise((r) => setTimeout(r, 5))
+    const parent = await registry.create({ title: 'Parent' })
+    await registry.move(made.id, parent.id)
+    expect((await registry.get(made.id))?.updatedAt).toBeGreaterThan(beforeMove)
+
+    // A record written before the field existed loads with updatedAt equal to its createdAt.
+    const legacy = { id: 'old', parentId: null, title: 'Old', icon: null, order: 1, trashedAt: null, createdAt: 1234 }
+    await storage.putMany([legacy as never])
+    const loaded = await registry.get('old')
+    expect(loaded?.updatedAt).toBe(1234)
   })
 })

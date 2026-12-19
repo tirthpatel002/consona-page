@@ -228,9 +228,11 @@ describe('database engine: undo', () => {
     expect((await engine.undo(id)).ok).toBe(true)
     expect((await engine.row(id, 'a'))?.values.points).toBe(1)
     await engine.edit(id, { steps: [{ op: 'deleteRow', id: 'a' }] })
-    expect(await engine.row(id, 'a')).toBeNull()
+    // A delete is a move to the trash: the row keeps its values and undo brings it straight back.
+    expect((await engine.row(id, 'a'))?.trashedAt).toEqual(expect.any(Number))
     expect((await engine.undo(id)).ok).toBe(true)
-    expect((await engine.row(id, 'a'))?.values.title).toBe('keep')
+    // Undo of the trash write puts the row back among the live rows.
+    expect((await engine.row(id, 'a'))?.trashedAt ?? null).toBeNull()
     await engine.edit(id, { steps: [{ op: 'removeProperty', id: 'points' }] })
     expect((await engine.undo(id)).ok).toBe(true)
     expect((await engine.schema(id)).schema.properties.some((p) => p.id === 'points')).toBe(true)
@@ -296,5 +298,109 @@ describe('database engine: 1,000 rows against a reference', () => {
     expect((await engine.query(id, { limit: 10 })).truncated).toBe(true)
     const keys = (await engine.query(id, { limit: 5000 })).rows.map((r) => r.values.Key)
     expect(new Set(keys).size).toBe(1000)
+  })
+})
+
+describe('manual row order', () => {
+  const setup = async () => {
+    const { engine, store } = make()
+    await engine.createDatabase({ id: 'd1', title: 'Order' })
+    await engine.edit('d1', {
+      steps: [
+        { op: 'addRow', id: 'a', values: { title: 'A' } },
+        { op: 'addRow', id: 'b', values: { title: 'B' } },
+        { op: 'addRow', id: 'c', values: { title: 'C' } },
+      ],
+    })
+    const titles = async () => {
+      const result = await engine.query('d1')
+      return (result.compact ?? '')
+        .split('\n')
+        .map((line) => line.split('] ')[1]?.split(' ')[0] ?? '')
+        .join('')
+    }
+    return { engine, store, titles }
+  }
+
+  it('moves a row before another and keeps that order in the store', async () => {
+    const { engine, store, titles } = await setup()
+    expect(await titles()).toBe('ABC')
+    const result = await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+    expect(result.ok).toBe(true)
+    expect(await titles()).toBe('CAB')
+    const rows = await store.listRows('d1')
+    expect(rows.find((r) => r.id === 'c')?.rank).toBeDefined()
+  })
+
+  it('moves a row to the end, and a new row still lands last', async () => {
+    const { engine, titles } = await setup()
+    await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'a', before: null }] })
+    expect(await titles()).toBe('BCA')
+    await engine.edit('d1', { steps: [{ op: 'addRow', id: 'd', values: { title: 'D' } }] })
+    expect(await titles()).toBe('BCAD')
+  })
+
+  it('keeps the order when the gap between neighbours runs out', async () => {
+    const { engine, titles } = await setup()
+    for (let i = 0; i < 60; i++) {
+      await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+      await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'b' }] })
+    }
+    const order = await titles()
+    expect(order.length).toBe(3)
+    expect(new Set(order.split('')).size).toBe(3)
+  })
+
+  it('gives every row in the source a rank on the first move', async () => {
+    const { engine, store } = await setup()
+    const before = await store.listRows('d1')
+    expect(before.every((r) => r.rank === undefined)).toBe(true)
+    await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+    const after = await store.listRows('d1')
+    expect(after.every((r) => typeof r.rank === 'number')).toBe(true)
+  })
+
+  it('refuses a move to a row that does not exist', async () => {
+    const { engine } = await setup()
+    const result = await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'a', before: 'nope' }] })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]?.code).toBe('unknown_row')
+  })
+
+  it('undoes a move', async () => {
+    const { engine, titles } = await setup()
+    await engine.edit('d1', { steps: [{ op: 'moveRow', id: 'c', before: 'a' }] })
+    expect(await titles()).toBe('CAB')
+    await engine.undo('d1')
+    expect(await titles()).toBe('ABC')
+  })
+})
+
+describe('row trash', () => {
+  it('keeps a deleted row and its values, hides it from reads, restores it, and drops it only on delete forever', async () => {
+    const store = createMemoryDatabaseStore()
+    const engine = createDatabaseEngine({ store })
+    await engine.createDatabase({ id: 'd', title: 'D' })
+    await engine.edit('d', { steps: [{ op: 'addRow', id: 'a', values: { title: 'Keep me' } }] })
+    const del = await engine.edit('d', { steps: [{ op: 'deleteRow', id: 'a' }] })
+    expect(del.ok).toBe(true)
+    // Soft: the record is still in storage, carrying a trash time and its values.
+    const stored = await store.listRows('d')
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.trashedAt).toEqual(expect.any(Number))
+    expect(stored[0]?.values['title']).toBe('Keep me')
+    // Restore brings it back with its values.
+    await engine.edit('d', { steps: [{ op: 'restoreRow', id: 'a' }] })
+    const restored = await store.listRows('d')
+    expect(restored[0]?.trashedAt ?? null).toBeNull()
+    expect(restored[0]?.values['title']).toBe('Keep me')
+    // Delete forever is the only path that removes it, and it refuses a live row.
+    await engine.edit('d', { steps: [{ op: 'deleteRow', id: 'a' }] })
+    const forever = await engine.edit('d', { steps: [{ op: 'deleteRowForever', id: 'a' }] })
+    expect(forever.ok).toBe(true)
+    expect(await store.listRows('d')).toHaveLength(0)
+    await engine.edit('d', { steps: [{ op: 'addRow', id: 'b', values: { title: 'Live' } }] })
+    const refused = await engine.edit('d', { steps: [{ op: 'deleteRowForever', id: 'b' }] })
+    expect(refused.ok).toBe(false)
   })
 })

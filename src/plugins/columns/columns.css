@@ -45,8 +45,19 @@
   .tiptap .page-columns[data-layout='grid'][data-tracks] {
     grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   }
+  /* Stacked, the columns are one column of sections. The gutter they carried side by side, plus the padding that
+     separated their text from their neighbours, reads as an empty column of its own between every pair, so the
+     stacked layout keeps only the block spacing it already has. */
   .tiptap .page-columns[data-layout='columns'] {
     flex-direction: column;
+    row-gap: 0;
+  }
+  .tiptap .page-columns[data-layout='columns'] > .page-column {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .tiptap .page-columns[data-layout='grid'] {
+    row-gap: 1rem;
   }
 }
 .page-column-guide {

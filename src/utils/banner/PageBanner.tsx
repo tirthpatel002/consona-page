@@ -5,6 +5,7 @@ import { BannerPicker } from './BannerPicker'
 import { GradientFill } from './GradientFill'
 import { gradientById } from '../gradients'
 import {
+  onBannerChange,
   DEFAULT_BANNER_POSITION,
   DEFAULT_BANNER_ZOOM,
   MAX_BANNER_ZOOM,
@@ -16,7 +17,6 @@ import {
   loadBannerRecord,
   saveBannerRecord,
   textColorForBrightness,
-  truncateTitle,
   type BannerFill,
   type BannerPoint,
 } from './bannerModel'
@@ -66,6 +66,17 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
   const [imageInk, setImageInk] = useState<string | null>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const [emojiAnchor, setEmojiAnchor] = useState<DOMRect | null>(null)
+  // The cover and icon controls live in the page, above the title; follow what they write.
+  useEffect(
+    () =>
+      onBannerChange(documentId, () => {
+        const next = loadBannerRecord(documentId)
+        setBanner(next.banner)
+        setHidden(next.hidden)
+        setEmoji(next.emoji)
+      }),
+    [documentId],
+  )
   const dragStart = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null)
   const snapshot = useRef<{ position: BannerPoint; zoom: number } | null>(null)
   const rootRef = useRef<HTMLElement>(null)
@@ -172,6 +183,24 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
     <header
       ref={rootRef}
       className={`app-banner${showBanner ? ' is-open' : ''}${repositioning ? ' is-editing' : ''}${dragging ? ' is-dragging' : ''}`}
+      // Repositioning is a drag, so it also has to answer keys: the banner is focusable while its edit layer is
+      // open and the arrow keys move it by a percent a press, a tenth of the way with Shift.
+      tabIndex={repositioning ? 0 : undefined}
+      role={repositioning ? 'group' : undefined}
+      aria-label={repositioning ? 'Banner position: arrow keys move it' : undefined}
+      onKeyDown={(event) => {
+        if (!repositioning) return
+        const step = event.shiftKey ? 10 : 1
+        const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[
+          event.key
+        ]
+        if (!move) return
+        event.preventDefault()
+        setPosition((current) => ({
+          x: clampPercent(current.x + move[0]),
+          y: clampPercent(current.y + move[1]),
+        }))
+      }}
       onPointerDown={(event) => {
         if (!repositioning || draggingZoom) return
         if ((event.target as HTMLElement).closest('button, a, input, form')) return
@@ -231,6 +260,31 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             </button>
             <div
               className="app-banner__zoom"
+              role="slider"
+              tabIndex={0}
+              aria-label="Banner zoom"
+              aria-valuemin={Math.round(MIN_BANNER_ZOOM * 100)}
+              aria-valuemax={Math.round(MAX_BANNER_ZOOM * 100)}
+              aria-valuenow={Math.round(zoom * 100)}
+              aria-valuetext={`${Math.round(zoom * 100)}%`}
+              onKeyDown={(event) => {
+                const span = MAX_BANNER_ZOOM - MIN_BANNER_ZOOM
+                const step = span / 20
+                const delta =
+                  event.key === 'ArrowUp' || event.key === 'ArrowRight'
+                    ? step
+                    : event.key === 'ArrowDown' || event.key === 'ArrowLeft'
+                      ? -step
+                      : event.key === 'Home'
+                        ? -span
+                        : event.key === 'End'
+                          ? span
+                          : 0
+                if (!delta) return
+                event.preventDefault()
+                event.stopPropagation()
+                setZoom((current) => clampZoom(current + delta))
+              }}
               onPointerDown={(event) => {
                 const track = event.currentTarget.querySelector('.app-banner__zoom-track')
                 if (!(track instanceof HTMLElement)) return
@@ -271,10 +325,20 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
       <div className="app-banner__content">
         <div className="app-banner__identity">
           {icon && <img className="app-banner__icon" src={icon} alt="" />}
-          <h1 style={ink ? { color: ink } : undefined}>
-            {emoji && <span className="app-banner__emoji">{emoji}</span>}
-            {truncateTitle(title)}
-          </h1>
+          {
+            // The banner carries where you are, never the page's name again: the heading below is the one title.
+            // With a cover open the old copy also cut the name at twenty characters and put a second h1 on the page.
+            <nav className="app-banner__crumbs" aria-label="Breadcrumb">
+              <span className="app-banner__crumb">Pages</span>
+              <span className="app-banner__crumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="app-banner__crumb app-banner__crumb--current" aria-current="page" title={title}>
+                {emoji && <span className="app-banner__emoji">{emoji}</span>}
+                {title}
+              </span>
+            </nav>
+          }
         </div>
         <div className="app-banner__actions">
           <button
@@ -282,7 +346,7 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             style={ink ? { color: ink } : undefined}
             onClick={(event) => setPickerAnchor(event.currentTarget.getBoundingClientRect())}
           >
-            {banner ? 'Change banner' : 'Add banner'}
+            {banner ? 'Change cover' : 'Add cover'}
           </button>
           {banner && (
             <button
@@ -321,7 +385,7 @@ export function PageBanner({ documentId, title }: { readonly documentId: string;
             style={ink ? { color: ink } : undefined}
             onClick={(event) => setEmojiAnchor(event.currentTarget.getBoundingClientRect())}
           >
-            Add emoji
+            {emoji ? 'Change icon' : 'Add icon'}
           </button>
         </div>
       </div>

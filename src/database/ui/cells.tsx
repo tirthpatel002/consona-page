@@ -1,21 +1,90 @@
-import { useState, type KeyboardEvent } from 'react'
-import { propertyType } from '../properties'
+import {
+  CalendarDays,
+  File as FileGlyph,
+  FileArchive,
+  FileAudio,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileVideo,
+} from 'lucide-react'
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { isSafeImageUrl, isSafeMediaDataUrl, propertyType } from '../properties'
 import { cellValue } from '../query'
-import type { DateValue, FileValue, Property, SelectOption, StoredRow } from '../types'
+import {
+  LOCAL_AUTHOR,
+  type DateValue,
+  type FileValue,
+  type PersonValue,
+  type Property,
+  type SelectOption,
+  type StoredRow,
+} from '../types'
 import { useDatabaseHost } from './host'
 import { TagPicker } from './tagPicker'
 import { displayText, formatNumber, progressOf } from './model'
 import { Select } from './select'
 import { DateInput } from './dateInput'
+import { formatDateText } from './dateFormat'
 
 const optionsOf = (property: Property): readonly SelectOption[] =>
   property.type === 'select' || property.type === 'multi_select' || property.type === 'status'
     ? property.config.options
     : []
 
+/** How a link reads to a person: host and path, without the scheme or a leading www. */
+export function readableUrl(text: string): string {
+  const trimmed = text.trim()
+  const withoutScheme = trimmed.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+  const withoutWww = withoutScheme.replace(/^www\./i, '')
+  return withoutWww.replace(/\/+$/, '') || trimmed
+}
+
+/** The glyph a file gets from its extension, so a cell says what kind of file it holds before the name is read. */
+export function fileIcon(name: string): ReactNode {
+  const ext = name.split('.').pop()?.toLowerCase() ?? ''
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'heic', 'bmp'].includes(ext))
+    return <FileImage size={12} aria-hidden="true" />
+  if (['mp4', 'mov', 'webm', 'mkv', 'avi'].includes(ext)) return <FileVideo size={12} aria-hidden="true" />
+  if (['mp3', 'wav', 'm4a', 'ogg', 'flac'].includes(ext)) return <FileAudio size={12} aria-hidden="true" />
+  if (['csv', 'xlsx', 'xls', 'numbers'].includes(ext)) return <FileSpreadsheet size={12} aria-hidden="true" />
+  if (['zip', 'tar', 'gz', 'rar', '7z'].includes(ext)) return <FileArchive size={12} aria-hidden="true" />
+  if (['pdf', 'doc', 'docx', 'txt', 'md', 'rtf'].includes(ext)) return <FileText size={12} aria-hidden="true" />
+  return <FileGlyph size={12} aria-hidden="true" />
+}
+
 export const Chip = ({ option }: { readonly option: SelectOption }) => (
-  <span className={`page-db__chip page-db__chip--${option.color}`}>{option.name}</span>
+  <span className={`page-db__chip page-db__chip--${option.color}`}>
+    <span className="page-db__chip-text">{option.name}</span>
+  </span>
 )
+
+/**
+ * A long link breaks after its path separators and nowhere else: a URL split at a hyphen leaves "q1-" ending a
+ * line, which reads as two broken things. Each segment is unbreakable, so the break lands on a slash.
+ */
+const linkSegments = (text: string): React.ReactNode[] => {
+  const parts = text.split('/')
+  return parts.map((part, i) => (
+    <span key={`${String(i)}-${part}`} style={{ whiteSpace: 'nowrap' }}>
+      {part}
+      {/* The break sits on the separator, drawn as its own box so the address itself carries no hidden
+          characters. */}
+      {i < parts.length - 1 ? <wbr /> : null}
+      {i < parts.length - 1 ? '/' : ''}
+    </span>
+  ))
+}
 
 const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null => {
   const t = text.trim()
@@ -31,6 +100,177 @@ const safeHref = (text: string, type: 'url' | 'email' | 'phone'): string | null 
 }
 
 /** Read-only rendering of a cell, used by lists, peeks and locked views. */
+/**
+ * The face beside a name. The box is a fixed size whether a face or a letter sits in it, so a missing or broken
+ * image never changes the row's height and never leaves a broken-image icon: the letter takes over instead.
+ */
+export function PersonAvatar({ person }: { readonly person: PersonValue }) {
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
+  const raw = person.avatarUrl?.trim() ?? ''
+  const url = raw && isSafeImageUrl(raw) ? raw : ''
+  const broken = brokenUrl === url
+  return (
+    <span className="page-db__avatar" aria-hidden="true">
+      {/* The letter is always there, under the face: a slow image, a broken one and no image all read the same,
+          and none of them leaves an empty circle. */}
+      <span className="page-db__avatar-initial">{person.name.trim().slice(0, 1).toUpperCase()}</span>
+      {url && !broken ? (
+        <img className="page-db__avatar-img" src={url} alt="" onError={() => setBrokenUrl(url)} />
+      ) : null}
+    </span>
+  )
+}
+
+/**
+ * A chip label that ends in an ellipsis when it does not fit its box.
+ *
+ * The browser's own text-overflow was measured here and does not paint the dots inside a table cell: the
+ * element clips at its edge and the glyph never appears, so a long name read as a name that had been cut by
+ * hand. This label measures the room it actually has and cuts the string itself, so the rendered text ends in
+ * the ellipsis character at any width, which is what a reader sees and what the matrix checks.
+ */
+export function ChipLabel({ text }: { readonly text: string }) {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const [shown, setShown] = useState(text)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const chip = el?.parentElement
+    const cell = el?.closest('.page-db__td')
+    if (!el || !chip || !cell) return
+    const fit = () => {
+      // Measure the real remaining width inside the table cell rather than the label's own shrink-wrapped
+      // clientWidth (measuring clientWidth - 8 recursively chewed full names down to a single letter).
+      el.textContent = text
+      const cellRect = cell.getBoundingClientRect()
+      const padRight = Number.parseFloat(getComputedStyle(cell).paddingRight || '0') || 0
+      const elRect = el.getBoundingClientRect()
+      let trailing = 0
+      for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) {
+        trailing += sib.getBoundingClientRect().width + 4
+      }
+      for (let sib = chip.nextElementSibling; sib; sib = sib.nextElementSibling) {
+        if (sib.classList.contains('page-db__chip-probe')) continue
+        trailing += sib.getBoundingClientRect().width + 6
+      }
+      const avail = Math.floor(cellRect.right - padRight - elRect.left - trailing - 4)
+      if (avail < 8) return
+      if (el.scrollWidth <= avail) {
+        setShown(text)
+        return
+      }
+      const fits = (candidate: string) => {
+        el.textContent = candidate
+        return el.scrollWidth <= avail
+      }
+      let lo = 0
+      let hi = text.length
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2)
+        if (fits(`${text.slice(0, mid).trimEnd()}\u2026`)) lo = mid
+        else hi = mid - 1
+      }
+      const cut = `${text.slice(0, lo).trimEnd()}\u2026`
+      el.textContent = cut
+      setShown(cut)
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(cell)
+    return () => ro.disconnect()
+  }, [text])
+  return (
+    <span ref={ref} className="page-db__chip-text">
+      {shown}
+    </span>
+  )
+}
+
+/** A person reads as a face and a name, the same shape the reference product uses. */
+export function PersonChip({ person }: { readonly person: PersonValue }) {
+  return (
+    <span className="page-db__chip page-db__chip--default page-db__person">
+      <PersonAvatar person={person} />
+      <ChipLabel text={person.name} />
+    </span>
+  )
+}
+
+/** Set by a table row: chips share one line there, so a row never grows past its height for a cell's content. */
+export const OneLineChips = createContext(false)
+
+/**
+ * A run of chips. In a table cell it keeps one line: the chips that do not fit are replaced by a "+N" chip, so
+ * the row stays the height of a row and the reader can still see there is more. The full list stays in the cell
+ * editor and in the peek. Outside a table the chips wrap as before, so a card can show every tag.
+ */
+export function ChipLine({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+  const clamp = useContext(OneLineChips)
+  // Only chips are counted and clamped. A cell also holds controls that are not values - the "+" that adds a
+  // person or a tag, or file upload tools - and counting those turned one person into a "+2" chip with no face and no name.
+  const all = Children.toArray(children)
+  const isChip = (node: ReactNode): boolean => {
+    if (!isValidElement(node)) return false
+    if (node.type === Chip || node.type === PersonChip || node.type === FileChip) return true
+    if (node.type === 'span') {
+      const cls = (node.props as { readonly className?: unknown }).className
+      return typeof cls !== 'string' || !cls.split(/\s+/).includes('page-db__file-tools')
+    }
+    return false
+  }
+  const items = all.filter(isChip)
+  const tail = all.filter((node) => !isChip(node))
+  // One chip is a value, not a list: a "+1" in its place would hide the only person the cell has, so it stays
+  // and shrinks with an ellipsis instead.
+  const single = items.length === 1
+  const probe = useRef<HTMLSpanElement>(null)
+  const [shown, setShown] = useState(items.length)
+  useLayoutEffect(() => {
+    if (!clamp) return
+    const el = probe.current
+    if (!el) return
+    const measure = () => {
+      const kids = [...el.children] as HTMLElement[]
+      if (kids.length === 0) {
+        setShown((prev) => (prev === 0 ? prev : 0))
+        return
+      }
+      const line = kids[0]?.offsetTop ?? 0
+      const fits = kids.filter((k) => k.offsetTop === line).length
+      // One slot goes to the "+N" chip, so the last chip that fits makes room for it.
+      const next = fits >= kids.length ? kids.length : single ? 1 : Math.max(0, fits - 1)
+      setShown((prev) => (prev === next ? prev : next))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
+  }, [clamp, items.length, single])
+  const wrap = (extra: string) => ['page-db__chips', extra, className].filter(Boolean).join(' ')
+  if (!clamp) return <span className={wrap(single ? 'page-db__chips--single' : '')}>{children}</span>
+  const visibleCount = Math.min(shown, items.length)
+  const hidden = items.length - visibleCount
+  return (
+    <span className={wrap(single ? 'page-db__chips--single' : '')}>
+      {items.slice(0, visibleCount)}
+      {hidden > 0 ? (
+        <span className="page-db__chip page-db__chip--default page-db__chip-more" title={`${String(hidden)} more`}>
+          +{hidden}
+        </span>
+      ) : null}
+      {tail}
+      {/* The full run, laid out off-screen at the cell's own width: what fits is measured here, so the count
+          does not depend on how many chips are drawn. */}
+      <span ref={probe} className="page-db__chip-probe" aria-hidden="true">
+        {items}
+      </span>
+    </span>
+  )
+}
+
 export function CellDisplay({ property, row }: { readonly property: Property; readonly row: StoredRow }) {
   const value = cellValue(property, row)
   switch (property.type) {
@@ -42,12 +282,50 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     case 'multi_select': {
       const ids = (value as readonly string[] | undefined) ?? []
       return (
-        <span className="page-db__chips">
+        <ChipLine>
           {ids.map((id) => {
             const option = property.config.options.find((o) => o.id === id)
             return option ? <Chip key={id} option={option} /> : null
           })}
+        </ChipLine>
+      )
+    }
+    case 'date': {
+      const d = value as DateValue | null | undefined
+      if (!d?.start) return null
+      return (
+        <span className="page-db__chip page-db__chip--default page-db__date" title={formatDateText(d)}>
+          <CalendarDays size={12} aria-hidden="true" />
+          {formatDateText(d)}
         </span>
+      )
+    }
+    case 'files': {
+      const files = (value as readonly FileValue[] | undefined) ?? []
+      if (!files.length) return null
+      return (
+        <ChipLine>
+          {files.map((f, i) => (
+            <FileChip key={`${f.name}-${String(i)}`} file={f} />
+          ))}
+        </ChipLine>
+      )
+    }
+    case 'person':
+    case 'created_by':
+    case 'last_edited_by': {
+      // The two author properties are filled in by the app, so they always name the local author.
+      const people =
+        property.type === 'person'
+          ? ((value as readonly PersonValue[] | undefined) ?? [])
+          : [{ id: 'local-author', name: LOCAL_AUTHOR }]
+      if (people.length === 0) return null
+      return (
+        <ChipLine>
+          {people.map((person) => (
+            <PersonChip key={person.id} person={person} />
+          ))}
+        </ChipLine>
       )
     }
     case 'checkbox':
@@ -75,12 +353,14 @@ export function CellDisplay({ property, row }: { readonly property: Property; re
     case 'phone': {
       const text = typeof value === 'string' ? value : ''
       const href = safeHref(text, property.type)
+      const shown = property.type === 'url' ? readableUrl(text) : text
+      const body = property.type === 'url' ? linkSegments(shown) : shown
       return href ? (
         <a href={href} target="_blank" rel="noreferrer noopener">
-          {text}
+          {body}
         </a>
       ) : (
-        <>{text}</>
+        <>{body}</>
       )
     }
     default:
@@ -95,6 +375,8 @@ export interface CellEditorProps {
   readonly onCommit: (value: unknown) => void
   /** Creates a new select option by name and sets it on the row in one step. Without it, tags can only be picked. */
   readonly onCreateOption?: (options: readonly SelectOption[], value: unknown) => void
+  /** Adds a person to the property and sets the row in one step. Without it, people can only be picked. */
+  readonly onCreatePerson?: (people: readonly PersonValue[], value: readonly PersonValue[]) => void
 }
 
 const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -106,12 +388,58 @@ const commitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
 }
 
 /** An inline editor for one cell. Read-only types fall back to the display. */
-export function CellEditor({ property, row, disabled, onCommit, onCreateOption }: CellEditorProps) {
+export function CellEditor({ property, row, disabled, onCommit, onCreateOption, onCreatePerson }: CellEditorProps) {
   const def = propertyType(property.type)
   const value = cellValue(property, row)
   const label = property.name
   if (def.readOnly || def.computed) return <CellDisplay property={property} row={row} />
 
+  if (property.type === 'person') {
+    const people = property.config.people
+    const picked = (value as readonly PersonValue[] | undefined) ?? []
+    return (
+      <ChipLine>
+        {picked.map((person) => (
+          <span key={person.id} className="page-db__chip page-db__chip--default page-db__person">
+            <PersonAvatar person={person} />
+            <ChipLabel text={person.name} />
+            {disabled ? null : (
+              <button
+                type="button"
+                className="page-db__chip-x"
+                aria-label={`Remove ${person.name}`}
+                onClick={() => onCommit(picked.filter((p) => p.id !== person.id))}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {disabled ? null : (
+          <TagPicker
+            property={property}
+            options={people.map((person) => ({ id: person.id, name: person.name, color: 'gray' as const }))}
+            selected={picked.map((person) => person.id)}
+            multi
+            onChange={(ids) => onCommit(people.filter((person) => ids.includes(person.id)))}
+            {...(onCreatePerson
+              ? {
+                  onCreateOption: (options: readonly SelectOption[], ids: string[]) => {
+                    const added = options[options.length - 1]
+                    if (!added) return
+                    const nextPeople = [...people, { id: added.id, name: added.name }]
+                    onCreatePerson(
+                      nextPeople,
+                      nextPeople.filter((person) => ids.includes(person.id)),
+                    )
+                  },
+                }
+              : {})}
+          />
+        )}
+      </ChipLine>
+    )
+  }
   if (property.type === 'place')
     return (
       <PlaceCell
@@ -122,10 +450,19 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
       />
     )
   switch (property.type) {
-    case 'title':
-    case 'text':
     case 'url':
     case 'email':
+      return (
+        <LinkCell
+          property={property}
+          label={label}
+          value={typeof value === 'string' ? value : ''}
+          disabled={disabled}
+          onCommit={onCommit}
+        />
+      )
+    case 'title':
+    case 'text':
     case 'phone':
       return (
         <input
@@ -134,6 +471,8 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
           aria-label={label}
           defaultValue={typeof value === 'string' ? value : ''}
           disabled={disabled}
+          // A phone opens the keyboard the value calls for.
+          {...(property.type === 'phone' ? { inputMode: 'tel' as const, autoComplete: 'off', spellCheck: false } : {})}
           onKeyDown={commitOnEnter}
           onBlur={(e) => {
             if (e.currentTarget.value !== e.currentTarget.defaultValue) onCommit(e.currentTarget.value)
@@ -153,7 +492,14 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
           onBlur={(e) => {
             const raw = e.currentTarget.value.trim()
             if (raw === e.currentTarget.defaultValue) return
-            onCommit(raw === '' ? null : Number(raw))
+            if (raw === '') return onCommit(null)
+            // "1,200" is a number people type; "abc" is not a number at all and must not be stored.
+            const parsed = Number(raw.replace(/,/g, ''))
+            if (!Number.isFinite(parsed)) {
+              e.currentTarget.value = e.currentTarget.defaultValue
+              return
+            }
+            onCommit(parsed)
           }}
         />
       )
@@ -213,6 +559,141 @@ export function CellEditor({ property, row, disabled, onCommit, onCreateOption }
   }
 }
 
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i
+const VIDEO_NAME = /\.(mp4|webm|mov|m4v|ogv)$/i
+
+/** What a file is, from its media type first and its name second: a data URL has no other signal. */
+export function fileKind(file: FileValue): 'image' | 'video' | 'file' {
+  const type = (file.type ?? '').toLowerCase()
+  if (type.startsWith('image/')) return 'image'
+  if (type.startsWith('video/')) return 'video'
+  if (file.url?.startsWith('data:image/')) return 'image'
+  if (file.url?.startsWith('data:video/')) return 'video'
+  if (IMAGE_NAME.test(file.name)) return 'image'
+  if (VIDEO_NAME.test(file.name)) return 'video'
+  return 'file'
+}
+
+/**
+ * One file in a cell. Pictures and video fill the same square at the same size, so a row of them lines up whatever
+ * the media; a click opens the file full size. Anything else keeps the name chip with its type icon.
+ */
+const safeFileHref = (url: string | undefined): string | null => {
+  if (!url) return null
+  const trimmed = url.trim()
+  if (isSafeMediaDataUrl(trimmed)) return trimmed
+  return safeHref(trimmed, 'url')
+}
+
+export function FileChip({ file }: { readonly file: FileValue }) {
+  const kind = fileKind(file)
+  const href = safeFileHref(file.url)
+  if (kind !== 'file' && href) {
+    const label = `${kind === 'image' ? 'Image' : 'Video'} ${file.name}`
+    return (
+      <a
+        className="page-db__file-media"
+        href={href}
+        target="_blank"
+        rel="noreferrer noopener"
+        aria-label={label}
+        title={file.name}
+        onClick={(event) => {
+          event.stopPropagation()
+        }}
+      >
+        {kind === 'image' ? (
+          <img className="page-db__file-thumb" src={href} alt={file.name} loading="lazy" />
+        ) : (
+          <video
+            className="page-db__file-thumb"
+            src={href}
+            muted
+            playsInline
+            preload="metadata"
+            aria-label={file.name}
+          />
+        )}
+      </a>
+    )
+  }
+  return (
+    <span className="page-db__chip page-db__chip--default page-db__file">
+      {fileIcon(file.name)}
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer noopener">
+          {file.name}
+        </a>
+      ) : (
+        file.name
+      )}
+    </span>
+  )
+}
+
+/** A link you can click, with the editor behind a small control so the cell still reads as a value. */
+function LinkCell({
+  property,
+  label,
+  value,
+  disabled,
+  onCommit,
+}: {
+  readonly property: Property
+  readonly label: string
+  readonly value: string
+  readonly disabled?: boolean
+  readonly onCommit: (v: unknown) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const href = safeHref(value, property.type === 'email' ? 'email' : 'url')
+  const shown = property.type === 'email' ? value : readableUrl(value)
+  if (disabled || editing || !value || !href) {
+    return (
+      <input
+        key={value}
+        className="page-db__input"
+        aria-label={label}
+        defaultValue={value}
+        disabled={disabled}
+        autoFocus={editing}
+        inputMode={property.type === 'email' ? 'email' : 'url'}
+        autoComplete="off"
+        spellCheck={false}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.currentTarget.value = event.currentTarget.defaultValue
+            setEditing(false)
+            return
+          }
+          commitOnEnter(event)
+        }}
+        onBlur={(event) => {
+          setEditing(false)
+          if (event.currentTarget.value !== event.currentTarget.defaultValue) onCommit(event.currentTarget.value)
+        }}
+      />
+    )
+  }
+  return (
+    <span className="page-db__linkcell">
+      <a href={href} target="_blank" rel="noreferrer noopener" title={value}>
+        {shown}
+      </a>
+      <button
+        type="button"
+        className="page-db__linkcell-edit"
+        aria-label={`Edit ${label}`}
+        onClick={() => {
+          setEditing(true)
+        }}
+      >
+        Edit
+      </button>
+    </span>
+  )
+}
+
 function MultiSelectEditor({
   property,
   value,
@@ -228,13 +709,13 @@ function MultiSelectEditor({
 }) {
   const options = optionsOf(property)
   return (
-    <span className="page-db__chips">
+    <ChipLine>
       {value.map((id) => {
         const option = options.find((o) => o.id === id)
         if (!option) return null
         return (
           <span key={id} className={`page-db__chip page-db__chip--${option.color}`}>
-            {option.name}
+            <span className="page-db__chip-text">{option.name}</span>
             {disabled ? null : (
               <button
                 type="button"
@@ -262,7 +743,7 @@ function MultiSelectEditor({
             : {})}
         />
       )}
-    </span>
+    </ChipLine>
   )
 }
 
@@ -291,6 +772,8 @@ function DateEditor({
     onCommit(next)
   }
   return (
+    // One line, always: the range toggle lives in the calendar footer, so the cell
+    // holds two triggers and an arrow and nothing else.
     <span className="page-db__date" key={JSON.stringify(value)}>
       <DateInput
         className="page-db__input"
@@ -298,39 +781,58 @@ function DateEditor({
         withTime={time}
         value={fit(value?.start)}
         disabled={disabled}
+        rangeAction={
+          disabled || !value
+            ? undefined
+            : {
+                label: range ? 'Remove end date' : 'Add end date',
+                onClick: () => {
+                  if (range) {
+                    setRange(false)
+                    onCommit({ ...value, end: undefined })
+                  } else setRange(true)
+                },
+              }
+        }
         onChange={(v) => {
           emit(v, fit(value?.end))
         }}
       />
       {range ? (
-        <DateInput
-          className="page-db__input"
-          aria-label={`${property.name} end`}
-          withTime={time}
-          value={fit(value?.end)}
-          disabled={disabled}
-          onChange={(v) => {
-            emit(fit(value?.start), v)
-          }}
-        />
+        <>
+          <span className="page-db__date-arrow" aria-hidden="true">
+            →
+          </span>
+          <DateInput
+            className="page-db__input"
+            aria-label={`${property.name} end`}
+            withTime={time}
+            value={fit(value?.end)}
+            disabled={disabled}
+            onChange={(v) => {
+              emit(fit(value?.start), v)
+            }}
+          />
+        </>
       ) : null}
-      {disabled || !value ? null : (
-        <button
-          type="button"
-          className="page-db__link-btn"
-          onClick={() => {
-            if (range) {
-              setRange(false)
-              onCommit({ ...value, end: undefined })
-            } else setRange(true)
-          }}
-        >
-          {range ? 'No end' : 'End date'}
-        </button>
-      )}
     </span>
   )
 }
+
+/** Upload reads the bytes into the value, so a cell keeps its file after a reload with no server behind it. */
+const MAX_INLINE_BYTES = 2 * 1024 * 1024
+
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      resolve(String(reader.result ?? ''))
+    }
+    reader.onerror = () => {
+      reject(reader.error ?? new Error('Could not read the file'))
+    }
+    reader.readAsDataURL(file)
+  })
 
 function FilesEditor({
   value,
@@ -342,46 +844,87 @@ function FilesEditor({
   readonly disabled?: boolean
   readonly onCommit: (v: unknown) => void
 }) {
+  const input = useRef<HTMLInputElement | null>(null)
   return (
-    <span className="page-db__chips">
-      {value.map((f, i) => (
-        <span key={`${f.name}-${String(i)}`} className="page-db__chip page-db__chip--default">
-          {f.url ? (
-            <a href={safeHref(f.url, 'url') ?? undefined} target="_blank" rel="noreferrer noopener">
-              {f.name}
-            </a>
-          ) : (
-            f.name
-          )}
-          {disabled ? null : (
-            <button
-              type="button"
-              className="page-db__chip-x"
-              aria-label={`Remove ${f.name}`}
-              onClick={() => {
-                onCommit(value.filter((_, j) => j !== i))
-              }}
-            >
-              ×
-            </button>
-          )}
-        </span>
-      ))}
+    <ChipLine>
+      {value.map((f, i) => {
+        const media = fileKind(f) !== 'file'
+        return (
+          <span
+            key={`${f.name}-${String(i)}`}
+            className={media ? 'page-db__file-slot' : 'page-db__chip page-db__chip--default'}
+          >
+            <FileChip file={f} />
+            {disabled ? null : (
+              <button
+                type="button"
+                className={media ? 'page-db__file-x' : 'page-db__chip-x'}
+                aria-label={`Remove ${f.name}`}
+                onClick={() => {
+                  onCommit(value.filter((_, j) => j !== i))
+                }}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        )
+      })}
       {disabled ? null : (
-        <input
-          className="page-db__input page-db__input--add"
-          aria-label="Add a link"
-          placeholder="Add link"
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            const url = safeHref(e.currentTarget.value, 'url')
-            if (!url) return
-            onCommit([...value, { name: e.currentTarget.value.trim(), url }])
-            e.currentTarget.value = ''
-          }}
-        />
+        <span className="page-db__file-tools">
+          <input
+            ref={input}
+            type="file"
+            multiple
+            hidden
+            aria-label="Upload files"
+            onChange={(event) => {
+              const picked = [...(event.currentTarget.files ?? [])]
+              const field = event.currentTarget
+              if (picked.length === 0) return
+              void Promise.all(
+                picked.map(async (file): Promise<FileValue | null> => {
+                  if (file.size > MAX_INLINE_BYTES) return null
+                  try {
+                    const url = await readAsDataUrl(file)
+                    if (!isSafeMediaDataUrl(url)) return null
+                    return { name: file.name, ...(file.type ? { type: file.type } : {}), url }
+                  } catch {
+                    return null
+                  }
+                }),
+              ).then((results) => {
+                const added = results.filter((f): f is FileValue => f !== null)
+                if (added.length > 0) onCommit([...value, ...added])
+                field.value = ''
+              })
+            }}
+          />
+          <button
+            type="button"
+            className="page-db__chip page-db__chip--default page-db__file-add"
+            onClick={() => {
+              input.current?.click()
+            }}
+          >
+            <FileGlyph size={12} aria-hidden="true" />
+            Upload
+          </button>
+          <input
+            className="page-db__input page-db__input--add"
+            aria-label="Add a link"
+            placeholder="Add link"
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              const url = safeHref(e.currentTarget.value, 'url')
+              if (!url) return
+              onCommit([...value, { name: e.currentTarget.value.trim(), url }])
+              e.currentTarget.value = ''
+            }}
+          />
+        </span>
       )}
-    </span>
+    </ChipLine>
   )
 }
 
@@ -409,10 +952,10 @@ export function RelationCell({
   const limitOne = property.type === 'relation' && property.config.limitOne
   const free = options.filter((o) => !ids.includes(o.id))
   return (
-    <span className="page-db__chips page-db__relation">
+    <ChipLine className="page-db__relation">
       {ids.map((id) => (
         <span key={id} className="page-db__chip page-db__chip--default">
-          {titles.get(id) || 'Untitled'}
+          <span className="page-db__chip-text">{titles.get(id) || 'Untitled'}</span>
           {disabled ? null : (
             <button
               type="button"
@@ -430,13 +973,14 @@ export function RelationCell({
       {disabled || free.length === 0 ? null : (
         <Select
           aria-label={`Add to ${property.name}`}
+          className="page-db__sel--chip"
           value=""
           onChange={(e) => {
             const id = e.currentTarget.value
             if (id) onCommit(limitOne ? [id] : [...ids, id])
           }}
         >
-          <option value="">{ids.length && limitOne ? 'Change…' : '+ Add'}</option>
+          <option value="">{ids.length && limitOne ? 'Change…' : '+'}</option>
           {free.map((o) => (
             <option key={o.id} value={o.id}>
               {o.title || 'Untitled'}
@@ -444,7 +988,7 @@ export function RelationCell({
           ))}
         </Select>
       )}
-    </span>
+    </ChipLine>
   )
 }
 

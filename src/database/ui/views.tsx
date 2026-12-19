@@ -1,13 +1,14 @@
-import { Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { MoreHorizontal, Plus } from 'lucide-react'
+import { Popover } from '../../editor/core'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { calculationsFor, type CalcResult } from '../query'
-import { propertyType } from '../properties'
-import type { Calculation, DatabaseSchema, Property, SelectOption, StoredRow, View } from '../types'
-import { CellDisplay, CellEditor, RelationCell, type RelationOption } from './cells'
+import type { Calculation, DatabaseSchema, PersonValue, Property, SelectOption, StoredRow, View } from '../types'
+import { CellDisplay, CellEditor, OneLineChips, RelationCell, type RelationOption } from './cells'
+import { rowIconNode, RowIconMenuItem } from './rowIcon'
 import { ROW_HEIGHT, WINDOW_FROM, windowRows } from './windowing'
 import { AddPropertyMenu, PROPERTY_ICON, PropertyHeaderMenu } from './propertyUi'
 import type { DatabaseStep } from '../engine'
-import { colorsFor, moveColumn, setColumnWidth, type ColumnState } from './model'
+import { colorsFor, moveColumn, setColumnWidth, type ColumnState, moveTarget } from './model'
 import { Select } from './select'
 
 export interface ViewBodyProps {
@@ -25,9 +26,16 @@ export interface ViewBodyProps {
   readonly columns: readonly ColumnState[]
   readonly calculations: Readonly<Record<string, CalcResult>>
   readonly locked: boolean
+  readonly readOnly?: boolean
   readonly now: number
+  /** What a table says in place of its rows: rendered where the first row would be, above the New page row. */
+  readonly empty?: ReactNode
+  /** IANA zone the reader is in; relative dates and calendar days follow it. */
+  readonly timeZone?: string
   readonly selected: ReadonlySet<string>
   readonly onSelect: (id: string, on: boolean) => void
+  /** Select or clear many rows at once, so a header select-all is one change rather than a race of clicks. */
+  readonly onSelectMany?: (ids: readonly string[], on: boolean) => void
   readonly onOpen: (id: string) => void
   readonly onDelete: (id: string) => void
   readonly onCell: (rowId: string, property: Property, value: unknown) => void
@@ -45,7 +53,9 @@ export interface ViewBodyProps {
     readonly toggle: (id: string) => void
     readonly addChild: (id: string) => void
   }
-  readonly onAddRowValues?: (values: Record<string, unknown>) => void
+  readonly onAddRowValues?: (values: Record<string, unknown>) => unknown
+  /** Manual order: put a row before another, or last when `before` is null. */
+  readonly onMoveRow?: (id: string, before: string | null) => void
   readonly onViewOptions?: (options: Record<string, View['options'][string]>) => void
   /** Runs a button property's action for a row. */
   readonly onRunButton?: (rowId: string, property: Property) => void
@@ -109,9 +119,22 @@ function BodyCell({
     <CellEditor
       property={column.property}
       row={row}
+      disabled={props.readOnly}
       onCommit={(v) => {
         props.onCell(row.id, column.property, v)
       }}
+      {...(props.onEdit && !props.locked && column.property.type === 'person'
+        ? {
+            onCreatePerson: (people: readonly PersonValue[], next: readonly PersonValue[]) => {
+              const p = column.property
+              if (p.type !== 'person') return
+              props.onEdit?.([
+                { op: 'setPropertyConfig', id: p.id, config: { ...p.config, people } },
+                { op: 'updateRow', id: row.id, values: { [p.id]: next } },
+              ])
+            },
+          }
+        : {})}
       {...(props.onEdit && !props.locked && ['select', 'multi_select', 'status'].includes(column.property.type)
         ? {
             onCreateOption: (options: readonly SelectOption[], next: unknown) => {
@@ -228,10 +251,14 @@ function Header({
           <span className="page-db__th-icon" aria-hidden="true">
             {PROPERTY_ICON[column.property.type]}
           </span>
-          <span className="page-db__th-name">{column.property.name}</span>
+          <span className="page-db__th-name" title={column.property.name}>
+            {column.property.name}
+          </span>
         </PropertyHeaderMenu>
       ) : (
-        <span className="page-db__th-name">{column.property.name}</span>
+        <span className="page-db__th-name" title={column.property.name}>
+          {column.property.name}
+        </span>
       )}
       {locked ? null : (
         <span
@@ -267,20 +294,157 @@ function Header({
   )
 }
 
-/** Left offset of a frozen column, or undefined when the column scrolls. The checkbox gutter is 36px wide. */
+/** The row's own actions, at the end of the title cell: icon, open, duplicate, delete. */
+function RowActions({
+  label,
+  icon,
+  locked,
+  onOpen,
+  onIcon,
+  onDuplicate,
+  onDelete,
+}: {
+  readonly label: string
+  readonly icon?: string | null
+  readonly locked: boolean
+  readonly onOpen: () => void
+  readonly onIcon?: (icon: string | null) => void
+  readonly onDuplicate?: () => void
+  readonly onDelete: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement | null>(null)
+  return (
+    <span className="page-db__row-actions">
+      <button
+        ref={button}
+        type="button"
+        className="page-db__row-menu-btn"
+        aria-label={`Actions for ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((was) => !was)
+        }}
+      >
+        <MoreHorizontal size={14} aria-hidden="true" />
+      </button>
+      {open ? (
+        <Popover
+          anchor={() => button.current?.getBoundingClientRect() ?? null}
+          onClose={() => {
+            setOpen(false)
+          }}
+          label={`Actions for ${label}`}
+          className="page-db__card-menu page-db__row-menu"
+          role="menu"
+        >
+          {locked || !onIcon ? null : (
+            <RowIconMenuItem
+              icon={icon}
+              onPick={(next) => {
+                setOpen(false)
+                onIcon?.(next)
+              }}
+            />
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onOpen()
+            }}
+          >
+            Open
+          </button>
+          {locked || !onDuplicate ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onDuplicate?.()
+              }}
+            >
+              Duplicate
+            </button>
+          )}
+          {locked ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              className="page-db__card-menu-danger"
+              onClick={() => {
+                setOpen(false)
+                onDelete()
+              }}
+            >
+              Move to trash
+            </button>
+          )}
+        </Popover>
+      ) : null}
+    </span>
+  )
+}
+
+/** True while the database frame is phone-narrow, the width at which a reserved menu cell is too expensive. */
+function useNarrowFrame(): boolean {
+  // A test runner without matchMedia is a wide frame: the narrow layout is a width the browser reports.
+  const query = () =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 600px)')
+      : null
+  const [narrow, setNarrow] = useState(() => query()?.matches ?? false)
+  useEffect(() => {
+    const media = query()
+    if (!media) return
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
+
+/** The checkbox gutter's width, kept in step with --db-gutter in database.css. */
+const GUTTER_WIDTH = 32
+
+/** Left offset of a frozen column, or undefined when the column scrolls. */
 function stickyLeft(columns: readonly ColumnState[], view: View, index: number): number | undefined {
   if (index >= view.frozenColumns) return undefined
-  let left = 36
+  // The gutter's own width, not a remembered number: a 4px shortfall leaves a slot where the columns
+  // scrolling underneath show through beside the frozen title.
+  let left = GUTTER_WIDTH
   for (let i = 0; i < index; i++) left += columns[i]?.width ?? 0
   return left
 }
 
 export function TableView(props: ViewBodyProps) {
   const { view, columns, groups, rows, locked, schema, now } = props
+  // At phone width a reserved cell for the row menu costs a data column its whole width, so the menu
+  // floats over the row the pointer is on instead. Wide frames keep the cell, where there is room.
+  const narrow = useNarrowFrame()
+  const [hovered, setHovered] = useState<{ id: string; top: number; right: number } | null>(null)
+  const hoveredRow = hovered ? (rows.find((r) => r.id === hovered.id) ?? null) : null
   const shown = columns.filter((c) => c.visible)
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   const calcProps = shown.filter((c) => calculationsFor(c.property.type).length > 1)
+  // The footer is off until the reader opens it, and it opens itself once a column carries a calculation:
+  // an unconfigured Calculate control under every column of every table is noise the reference does not draw.
+  const [calcOpen, setCalcOpen] = useState(false)
+  const hasCalc = calcProps.some((c) => {
+    const fn = view.calculations[c.property.id]
+    return fn !== undefined && fn !== 'none'
+  })
+  const showCalc = calcOpen || hasCalc
   const windowed = !groups && !view.wrapCells && rows.length >= WINDOW_FROM
+  // Dragging rows sets the manual order, which only means something while the view is not sorted or grouped.
+  const manualOrder = !groups && view.sorts.length === 0 && !locked && !!props.onMoveRow
+  const allSelected = rows.length > 0 && rows.every((r) => props.selected.has(r.id))
+  const someSelected = rows.some((r) => props.selected.has(r.id))
+  const order = rows.map((r) => r.id)
   const tableRef = useRef<HTMLTableElement>(null)
   const [frame, setFrame] = useState({ offset: 0, viewport: 900 })
   useEffect(() => {
@@ -303,11 +467,101 @@ export function TableView(props: ViewBodyProps) {
       window.removeEventListener('resize', update)
     }
   }, [windowed])
+  const titleColumn = shown.find((col) => col.property.type === 'title') ?? shown[0]
+  /** The row's menu in one place: the trailing cell on a wide frame, floating over the row on a phone. */
+  const rowMenu = (row: StoredRow) => (
+    <RowActions
+      label={String(row.values[titleColumn?.property.id ?? ''] ?? '') || 'Untitled'}
+      icon={row.icon}
+      locked={locked}
+      onOpen={() => {
+        props.onOpen(row.id)
+      }}
+      onIcon={
+        props.onEdit
+          ? (icon) => {
+              props.onEdit?.([{ op: 'setRowIcon', id: row.id, icon }])
+            }
+          : undefined
+      }
+      onDuplicate={
+        props.onEdit
+          ? () => {
+              props.onEdit?.([
+                {
+                  op: 'addRow',
+                  values: {
+                    ...row.values,
+                    ...(titleColumn?.property.type === 'title'
+                      ? {
+                          [titleColumn.property.id]:
+                            `${String(row.values[titleColumn.property.id] ?? 'Untitled')} copy`,
+                        }
+                      : {}),
+                  },
+                },
+              ])
+            }
+          : undefined
+      }
+      onDelete={() => {
+        props.onDelete(row.id)
+      }}
+    />
+  )
+
   const row = (r: StoredRow) => {
     const colors = colorsFor(schema, view, r, now)
     return (
-      <tr key={r.id} className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`} data-row={r.id}>
+      <tr
+        key={r.id}
+        className={`page-db__row${colors.row ? ` page-db__tint--${colors.row}` : ''}`}
+        data-row={r.id}
+        onPointerEnter={(event) => {
+          if (!narrow) return
+          const box = event.currentTarget.getBoundingClientRect()
+          const frame = event.currentTarget.closest('.page-db__scroll')?.getBoundingClientRect()
+          // Fixed positioning measures from the window's right edge, not the frame's.
+          setHovered({
+            id: r.id,
+            top: box.top + box.height / 2,
+            right: window.innerWidth - (frame?.right ?? box.right) + 8,
+          })
+        }}
+        onPointerLeave={() => {
+          if (narrow) setHovered(null)
+        }}
+        onDragOver={(event) => {
+          if (!manualOrder) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(event) => {
+          if (!manualOrder) return
+          const dragged = event.dataTransfer.getData('text/plain')
+          if (!dragged) return
+          event.preventDefault()
+          const box = event.currentTarget.getBoundingClientRect()
+          const target = moveTarget(order, dragged, r.id, event.clientY > box.top + box.height / 2)
+          if (target) props.onMoveRow?.(target.id, target.before)
+        }}
+      >
         <td className="page-db__gutter">
+          {manualOrder ? (
+            <button
+              type="button"
+              className="page-db__grip"
+              aria-label="Drag to reorder row"
+              title="Drag to reorder"
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData('text/plain', r.id)
+                event.dataTransfer.effectAllowed = 'move'
+              }}
+            >
+              ⠿
+            </button>
+          ) : null}
           <input
             type="checkbox"
             aria-label="Select row"
@@ -323,6 +577,7 @@ export function TableView(props: ViewBodyProps) {
           return (
             <td
               key={c.property.id}
+              data-prop={c.property.name}
               className={`page-db__td${view.wrapCells ? ' is-wrap' : ''}${sticky === undefined ? '' : ' is-frozen'}${cellColor ? ` page-db__tint--${cellColor}` : ''}`}
               style={{ width: c.width, minWidth: c.width, ...(sticky === undefined ? {} : { left: sticky }) }}
             >
@@ -350,13 +605,21 @@ export function TableView(props: ViewBodyProps) {
                       <span className="page-db__expand-gap" />
                     )
                   ) : null}
-                  <CellEditor
-                    property={c.property}
-                    row={r}
-                    onCommit={(v) => {
-                      props.onCell(r.id, c.property, v)
-                    }}
-                  />
+                  {r.icon ? (
+                    <span className="page-db__row-icon" aria-hidden="true">
+                      {rowIconNode(r.icon)}
+                    </span>
+                  ) : null}
+                  <OneLineChips.Provider value>
+                    <CellEditor
+                      property={c.property}
+                      row={r}
+                      disabled={props.readOnly}
+                      onCommit={(v) => {
+                        props.onCell(r.id, c.property, v)
+                      }}
+                    />
+                  </OneLineChips.Provider>
                   {props.nest && !locked ? (
                     <button
                       type="button"
@@ -369,49 +632,51 @@ export function TableView(props: ViewBodyProps) {
                       + Sub
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="page-db__open"
-                    aria-label={`Open ${String(r.values[c.property.id] ?? '') || 'row'}`}
-                    onClick={() => {
-                      props.onOpen(r.id)
-                    }}
-                  >
-                    Open
-                  </button>
                 </span>
               ) : (
-                <BodyCell props={props} column={c} row={r} />
+                <OneLineChips.Provider value>
+                  <BodyCell props={props} column={c} row={r} />
+                </OneLineChips.Provider>
               )}
             </td>
           )
         })}
-        <td className="page-db__end">
-          <button
-            type="button"
-            className="page-db__icon-btn page-db__row-x"
-            aria-label="Delete row"
-            onClick={() => {
-              props.onDelete(r.id)
-            }}
-          >
-            ×
-          </button>
-        </td>
+        <td className={narrow ? 'page-db__end is-floating' : 'page-db__end'}>{narrow ? null : rowMenu(r)}</td>
+        <td className="page-db__fill" aria-hidden="true" />
       </tr>
     )
   }
+  const tableWidth = GUTTER_WIDTH + shown.reduce((sum, c) => sum + c.width, 0) + (narrow ? 0 : 28)
   return (
     <div className="page-db__scroll">
       <table
         ref={tableRef}
         className={`page-db__table${view.showVerticalLines ? ' has-lines' : ''}`}
+        style={{ '--db-table-w': `${String(tableWidth)}px` } as CSSProperties}
         aria-label="Database table"
         aria-rowcount={windowed ? rows.length + 1 : undefined}
       >
         <thead>
           <tr>
-            <th className="page-db__gutter" aria-label="Select" />
+            <th className="page-db__gutter" aria-label="Select">
+              {locked || rows.length === 0 ? null : (
+                <input
+                  type="checkbox"
+                  className="page-db__select-all"
+                  aria-label={allSelected ? 'Clear the row selection' : 'Select every row'}
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected && !allSelected
+                  }}
+                  onChange={(event) => {
+                    const on = event.currentTarget.checked
+                    const ids = rows.map((r) => r.id)
+                    if (props.onSelectMany) props.onSelectMany(ids, on)
+                    else for (const id of ids) props.onSelect(id, on)
+                  }}
+                />
+              )}
+            </th>
             {shown.map((c, i) => (
               <Header
                 key={c.property.id}
@@ -441,6 +706,7 @@ export function TableView(props: ViewBodyProps) {
                 />
               ) : null}
             </th>
+            <th className="page-db__fill" aria-hidden="true" />
           </tr>
         </thead>
         {groupsOrAll.map((g) => (
@@ -448,7 +714,11 @@ export function TableView(props: ViewBodyProps) {
             {groups ? (
               <tr className="page-db__group-head">
                 <th colSpan={shown.length + 2} scope="colgroup">
-                  {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                  {/* The label sticks inside the cell: the cell itself spans the whole table, so pinning
+                      the cell does nothing once the columns scroll. */}
+                  <span className="page-db__group-label">
+                    {g.label || 'No value'} <span className="page-db__muted">{g.rows.length}</span>
+                  </span>
                 </th>
               </tr>
             ) : null}
@@ -459,6 +729,15 @@ export function TableView(props: ViewBodyProps) {
             )}
           </tbody>
         ))}
+        {rows.length === 0 && props.empty ? (
+          <tbody className="page-db__emptyrow">
+            <tr>
+              <td className="page-db__td" colSpan={shown.length + 2}>
+                {props.empty}
+              </td>
+            </tr>
+          </tbody>
+        ) : null}
         {locked ? null : (
           <tbody className="page-db__newrow">
             <tr>
@@ -476,42 +755,57 @@ export function TableView(props: ViewBodyProps) {
             </tr>
           </tbody>
         )}
-        <tfoot>
-          <tr className="page-db__calc">
-            <td className="page-db__gutter" />
-            {shown.map((c) => {
-              const fn = view.calculations[c.property.id] ?? 'none'
-              const offered = calcProps.some((p) => p.property.id === c.property.id)
-              return (
-                <td key={c.property.id} className="page-db__td">
-                  {offered ? (
-                    <label className="page-db__calc-cell">
-                      <Select
-                        aria-label={`Calculate ${c.property.name}`}
-                        disabled={locked}
-                        value={fn}
-                        onChange={(e) => {
-                          props.onCalc(c.property.id, e.currentTarget.value as Calculation)
-                        }}
-                      >
-                        {calculationsFor(c.property.type).map((f) => (
-                          <option key={f} value={f}>
-                            {CALC_LABEL[f] ?? f}
-                          </option>
-                        ))}
-                      </Select>
-                      {fn === 'none' ? null : (
-                        <span className="page-db__calc-value">{calcText(fn, props.calculations[c.property.id])}</span>
-                      )}
-                    </label>
-                  ) : null}
-                </td>
-              )
-            })}
-            <td className="page-db__end" />
-          </tr>
-        </tfoot>
+        {showCalc ? (
+          <tfoot>
+            <tr className="page-db__calc">
+              <td className="page-db__gutter" />
+              {shown.map((c) => {
+                const fn = view.calculations[c.property.id] ?? 'none'
+                const offered = calcProps.some((p) => p.property.id === c.property.id)
+                return (
+                  <td key={c.property.id} className="page-db__td">
+                    {offered ? (
+                      <label className="page-db__calc-cell">
+                        <Select
+                          aria-label={`Calculate ${c.property.name}`}
+                          disabled={locked}
+                          value={fn}
+                          onChange={(e) => {
+                            props.onCalc(c.property.id, e.currentTarget.value as Calculation)
+                          }}
+                        >
+                          {calculationsFor(c.property.type).map((f) => (
+                            <option key={f} value={f}>
+                              {CALC_LABEL[f] ?? f}
+                            </option>
+                          ))}
+                        </Select>
+                        {fn === 'none' ? null : (
+                          <span className="page-db__calc-value">{calcText(fn, props.calculations[c.property.id])}</span>
+                        )}
+                      </label>
+                    ) : null}
+                  </td>
+                )
+              })}
+              <td className="page-db__end" />
+              <td className="page-db__fill" aria-hidden="true" />
+            </tr>
+          </tfoot>
+        ) : null}
       </table>
+      {!showCalc && calcProps.length > 0 ? (
+        <button type="button" className="page-db__calc-open" onClick={() => setCalcOpen(true)}>
+          Calculate
+        </button>
+      ) : null}
+      {/* The menu floats over the row instead of holding a cell: at phone width that cell was a data
+          column's whole width. */}
+      {narrow && hovered && hoveredRow ? (
+        <div className="page-db__row-float" style={{ top: hovered.top, right: hovered.right }}>
+          {rowMenu(hoveredRow)}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -519,6 +813,9 @@ export function TableView(props: ViewBodyProps) {
 export function ListView(props: ViewBodyProps) {
   const { view, columns, groups, rows, schema, now } = props
   const title = columns.find((c) => c.property.type === 'title')
+  // The view's own order is the reading order: people, then the status chips, tags, the date and the numbers,
+  // then the description, then the identifiers, as the reference's list carries them. The block wraps to fit
+  // whatever the row holds, so no value needs a column of its own.
   const extras = columns.filter((c) => c.visible && c.property.type !== 'title')
   const groupsOrAll = groups ?? [{ key: '', label: '', rows }]
   return (
@@ -554,6 +851,7 @@ export function ListView(props: ViewBodyProps) {
                     <CellEditor
                       property={title.property}
                       row={r}
+                      disabled={props.locked}
                       onCommit={(v) => {
                         props.onCell(r.id, title.property, v)
                       }}
@@ -562,9 +860,9 @@ export function ListView(props: ViewBodyProps) {
                 ) : null}
                 <span className="page-db__list-props">
                   {extras.map((c) => {
-                    const empty = propertyType(c.property.type).isEmpty(r.values[c.property.id] as never)
+                    // Every visible property keeps its cell, empty or not: a row that skipped its empty
+                    // values shifted the rest left and the columns stopped lining up down the page.
                     const tint = colors.cells[c.property.id]
-                    if (empty && !propertyType(c.property.type).computed) return null
                     return (
                       <span
                         key={c.property.id}
@@ -586,16 +884,18 @@ export function ListView(props: ViewBodyProps) {
                 >
                   Open
                 </button>
-                <button
-                  type="button"
-                  className="page-db__icon-btn page-db__row-x"
-                  aria-label="Delete row"
-                  onClick={() => {
-                    props.onDelete(r.id)
-                  }}
-                >
-                  ×
-                </button>
+                {props.locked ? null : (
+                  <button
+                    type="button"
+                    className="page-db__icon-btn page-db__row-x"
+                    aria-label="Delete row"
+                    onClick={() => {
+                      props.onDelete(r.id)
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
             )
           })}

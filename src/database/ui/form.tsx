@@ -160,7 +160,9 @@ function QuestionEditor({
           onClick={() =>
             save({
               ...def,
-              questions: def.questions.filter((q) => q.id !== question.id && q.showIf?.question !== question.id),
+              questions: def.questions
+                .filter((q) => q.id !== question.id)
+                .map((q) => (q.showIf?.question === question.id ? { ...q, showIf: undefined } : q)),
             })
           }
         >
@@ -338,32 +340,37 @@ export function FormView(props: ViewBodyProps) {
   const shown = visibleQuestions(def, answers)
   return (
     <div className="page-db__form">
-      <div className="page-db__cal-head">
-        {locked ? null : (
+      {/* Both the button and the line under it are the builder talking. A reader filling the form gets the
+          questions and the Submit button. */}
+      {locked ? null : (
+        <div className="page-db__cal-head">
           <button type="button" className="page-db__link-btn" onClick={() => setEditing(true)}>
             Edit form
           </button>
-        )}
-        <span className="page-db__muted">Submissions become rows in this database.</span>
-      </div>
+          <span className="page-db__muted">Submissions become rows in this database.</span>
+        </div>
+      )}
       <form
         aria-label="Form"
         onSubmit={(e) => {
           e.preventDefault()
+          if (locked) return
           const out = submissionValues(schema.properties, def, answers)
           if (out.missing.length > 0) {
             setMissing(out.missing)
             return
           }
-          props.onAddRowValues?.(out.values)
-          setSent(true)
+          if (!props.onAddRowValues) return
+          void Promise.resolve(props.onAddRowValues(out.values)).then((ok) => {
+            if (ok !== false) setSent(true)
+          })
         }}
       >
         {shown.map((q) => {
           const property = byId.get(q.property)
           if (!property) return null
           return (
-            <div key={q.id} className="page-db__form-q">
+            <div key={q.id} className="page-db__form-q page-db__form-q--answer">
               <label className="page-db__form-label">
                 {property.name}
                 {q.required ? <span className="page-db__form-req">*</span> : null}
@@ -381,7 +388,7 @@ export function FormView(props: ViewBodyProps) {
             </div>
           )
         })}
-        <button type="submit" className="page-db__form-submit">
+        <button type="submit" className="page-db__form-submit" disabled={locked}>
           {def.submitLabel ?? 'Submit'}
         </button>
       </form>

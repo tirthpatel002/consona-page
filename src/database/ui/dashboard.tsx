@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   parseWidgets,
   widgetHeight,
@@ -8,7 +8,6 @@ import {
   type WidgetHeight,
 } from './dashboardModel'
 import { nestedDatabaseView, useDatabaseHost } from './host'
-import type { DatabaseSummary } from '../types'
 import type { ViewBodyProps } from './views'
 import { Select } from './select'
 
@@ -16,6 +15,41 @@ import { Select } from './select'
 const DashboardDepth = createContext(0)
 
 const newWidgetId = (): string => `w${Math.random().toString(36).slice(2, 10)}`
+
+/**
+ * A widget body with a fixed height. When its content is taller than the widget it says so:
+ * a fade at the bottom and a thin scrollbar, so a cut card reads as scrollable, not broken.
+ */
+function ScrollBody({ children }: { readonly children: ReactNode }) {
+  const outerRef = useRef<HTMLDivElement | null>(null)
+  const innerRef = useRef<HTMLDivElement | null>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useEffect(() => {
+    const outer = outerRef.current
+    const inner = innerRef.current
+    if (!outer || !inner) return
+    const check = () => setScrolls(outer.scrollHeight > outer.clientHeight + 1)
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(check)
+    observer.observe(outer)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={outerRef} className="page-db__dash-body" data-scrolls={scrolls || undefined}>
+      {/* The fade lives on an inner wrapper so it never masks the scrollbar itself. */}
+      <div ref={innerRef} className="page-db__dash-mask">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+interface DatabaseOption {
+  readonly id: string
+  readonly title: string
+}
 
 /**
  * Dashboard view: widgets, each a database view (chart, board, table, ...) from any database, at a chosen row
@@ -28,12 +62,19 @@ export function DashboardView(props: ViewBodyProps) {
   const host = useDatabaseHost()
   const widgets = parseWidgets(view.options['widgets'])
   const [editing, setEditing] = useState(false)
-  const [databases, setDatabases] = useState<readonly DatabaseSummary[]>([])
+  const [databases, setDatabases] = useState<readonly DatabaseOption[]>([])
   useEffect(() => {
     if (!host) return
     let live = true
-    void host.store.listDatabases().then((list) => {
-      if (live) setDatabases(list)
+    void host.store.listDatabases().then(async (list) => {
+      const named = await Promise.all(
+        list.map(async (d): Promise<DatabaseOption> => {
+          const full = await host.store.getDatabase(d.id)
+          const title = full?.schema.title?.trim()
+          return { id: d.id, title: title || d.id }
+        }),
+      )
+      if (live) setDatabases(named)
     })
     return () => {
       live = false
@@ -46,12 +87,14 @@ export function DashboardView(props: ViewBodyProps) {
   if (!Nested) return <p className="page-db__muted">Database view is not ready.</p>
 
   const save = (next: readonly Widget[]) => {
+    if (locked) return
     props.onViewOptions?.({ ...view.options, widgets: widgetsToJson(next) })
   }
   const patch = (id: string, changes: Partial<Widget>) => {
+    if (locked) return
     save(widgets.map((w) => (w.id === id ? { ...w, ...changes } : w)))
   }
-  const titleOf = (id: string) => databases.find((d) => d.id === id)?.id ?? id
+  const titleOf = (id: string) => databases.find((d) => d.id === id)?.title ?? id
 
   return (
     <div className="page-db__dash">
@@ -61,12 +104,14 @@ export function DashboardView(props: ViewBodyProps) {
             {editing ? 'Done editing' : 'Edit dashboard'}
           </button>
         )}
-        {editing ? <span className="page-db__muted">Pick a database per widget; switch its view inside.</span> : null}
+        {editing && !locked ? (
+          <span className="page-db__muted">Pick a database per widget; switch its view inside.</span>
+        ) : null}
       </div>
       <div className="page-db__dash-grid">
         {widgets.map((w) => (
           <section key={w.id} className="page-db__dash-widget" style={{ height: widgetHeight(w) }}>
-            {editing ? (
+            {editing && !locked ? (
               <div className="page-db__dash-tools">
                 <Select
                   aria-label={`Widget database for ${titleOf(w.databaseId)}`}
@@ -75,7 +120,7 @@ export function DashboardView(props: ViewBodyProps) {
                 >
                   {databases.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.id}
+                      {d.title}
                     </option>
                   ))}
                 </Select>
@@ -100,20 +145,22 @@ export function DashboardView(props: ViewBodyProps) {
                 </button>
               </div>
             ) : null}
-            <div className="page-db__dash-body">
+            <ScrollBody>
               <DashboardDepth.Provider value={depth + 1}>
                 <Nested
                   databaseId={w.databaseId}
                   host={host}
+                  chrome="widget"
+                  readOnly={locked}
                   {...(w.viewId !== undefined ? { initialViewId: w.viewId ?? undefined } : {})}
-                  onViewChange={(viewId) => patch(w.id, { viewId })}
+                  {...(locked ? {} : { onViewChange: (viewId) => patch(w.id, { viewId }) })}
                 />
               </DashboardDepth.Provider>
-            </div>
+            </ScrollBody>
           </section>
         ))}
       </div>
-      {editing && databases.length > 0 ? (
+      {editing && !locked && databases.length > 0 ? (
         <Select
           aria-label="Add a widget"
           value=""
@@ -126,12 +173,13 @@ export function DashboardView(props: ViewBodyProps) {
           <option value="">Add a widget…</option>
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.id}
+              {d.title}
             </option>
           ))}
         </Select>
       ) : null}
-      {widgets.length === 0 && !editing ? (
+      {/* An empty dashboard is the builder's problem, not the reader's: it says nothing to a reader. */}
+      {widgets.length === 0 && !editing && !locked ? (
         <p className="page-db__muted">No widgets yet. Edit the dashboard to add one.</p>
       ) : null}
     </div>

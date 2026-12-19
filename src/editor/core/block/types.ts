@@ -12,6 +12,11 @@ export interface BlockMeta {
   readonly description?: string
   readonly icon?: string
   readonly keywords?: readonly string[]
+  /**
+   * Kept only so documents saved before this block changed shape still open. Legacy blocks render and
+   * validate as before but are never offered in a menu (slash, insert, turn into).
+   */
+  readonly legacy?: boolean
 }
 
 /** A pure props transformation offered in the block's menu (e.g. "Stacked bars"). */
@@ -89,6 +94,8 @@ export interface BlockHost {
 export interface DocHeading {
   readonly level: number
   readonly text: string
+  /** The heading block's id, so an outline entry can link to it. */
+  readonly id?: string
 }
 
 export type BlockValidation =

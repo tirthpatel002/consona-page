@@ -11,6 +11,7 @@ import {
   type FileValue,
   type NumberFormat,
   type NumberShowAs,
+  type PersonValue,
   type PropertyConfigs,
   type PropertyType,
   type PropertyValues,
@@ -58,7 +59,18 @@ function stringValue(max: number, label: string) {
 
 function simple<
   T extends
-    'title' | 'text' | 'checkbox' | 'url' | 'email' | 'phone' | 'files' | 'place' | 'created_time' | 'last_edited_time',
+    | 'title'
+    | 'text'
+    | 'checkbox'
+    | 'url'
+    | 'email'
+    | 'phone'
+    | 'files'
+    | 'place'
+    | 'created_time'
+    | 'last_edited_time'
+    | 'created_by'
+    | 'last_edited_by',
 >(
   type: T,
   label: string,
@@ -79,8 +91,35 @@ function simple<
 const textEmpty = (v: string | undefined) => v === undefined || v === ''
 
 const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'tel'])
+export const SAFE_MEDIA_DATA_URL =
+  /^data:(image\/(png|jpeg|gif|webp|avif)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|application\/pdf);base64,/i
+export const SAFE_RASTER_DATA_URL = /^data:image\/(png|jpeg|gif|webp|avif);/i
+const MAX_INLINE_FILE_URL = 3_000_000
+const MAX_AVATAR_URL = 512 * 1024
+
 export const schemeOf = (text: string): string | null =>
   /^([a-z][a-z0-9+.-]*):/i.exec(text.trim())?.[1]?.toLowerCase() ?? null
+
+/** Strictly allows http: and https: URLs only (rejects javascript:, data:, file:, etc.). */
+export function isHttpUrl(text: string): boolean {
+  try {
+    const u = new URL(text.trim())
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/** Safe raster image URL: http(s) or non-SVG raster data:image/* URL. */
+export function isSafeImageUrl(text: string): boolean {
+  const trimmed = text.trim()
+  return isHttpUrl(trimmed) || SAFE_RASTER_DATA_URL.test(trimmed)
+}
+
+/** Safe inline media data URL for file uploads (no HTML, no SVG). */
+export function isSafeMediaDataUrl(text: string): boolean {
+  return SAFE_MEDIA_DATA_URL.test(text.trim())
+}
 
 /** Parses stored action steps (button configs, automations), dropping anything malformed. */
 export function parseActionSteps(raw: unknown): readonly ActionStep[] {
@@ -108,9 +147,15 @@ export function parseActionSteps(raw: unknown): readonly ActionStep[] {
       case 'openThisPage':
         out.push({ do: 'openThisPage' })
         break
-      case 'openUrl':
-        if (typeof item.url === 'string') out.push({ do: 'openUrl', url: item.url })
+      case 'openUrl': {
+        if (typeof item.url !== 'string') break
+        const trimmed = item.url.trim()
+        const scheme = schemeOf(trimmed)
+        if (isHttpUrl(trimmed) || (scheme === null && /^\{\{/.test(trimmed))) {
+          out.push({ do: 'openUrl', url: trimmed })
+        }
         break
+      }
       case 'external':
         if (typeof item.name === 'string')
           out.push({
@@ -246,16 +291,28 @@ function parseFiles(raw: unknown): Parsed<readonly FileValue[]> {
   for (const item of raw as unknown[]) {
     if (!isRecord(item) || typeof item.name !== 'string' || item.name === '' || item.name.length > 300)
       return bad('Each file needs a name.')
+    let type: string | undefined
+    if (item.type !== undefined) {
+      if (typeof item.type !== 'string' || item.type.length > 120) return bad('Invalid file type.')
+      if (item.type !== '') type = item.type
+    }
     const { blobId, url } = item
     if ((blobId === undefined) === (url === undefined)) return bad('Each file has either a blobId or a url.')
     if (blobId !== undefined) {
       if (typeof blobId !== 'string' || !ID.test(blobId)) return bad('Invalid blobId.')
-      out.push({ name: item.name, blobId })
+      out.push({ name: item.name, blobId, ...(type ? { type } : {}) })
     } else {
-      if (typeof url !== 'string' || url.length > 2_000) return bad('Invalid url.')
-      const scheme = schemeOf(url)
-      if (scheme !== 'http' && scheme !== 'https') return bad('A file link must start with http or https.')
-      out.push({ name: item.name, url })
+      if (typeof url !== 'string') return bad('Invalid url.')
+      if (isSafeMediaDataUrl(url)) {
+        if (url.length > MAX_INLINE_FILE_URL) return bad('Inline file exceeds the size limit.')
+        out.push({ name: item.name, url, ...(type ? { type } : {}) })
+      } else {
+        if (url.length > 2_000) return bad('Invalid url.')
+        const scheme = schemeOf(url)
+        if (scheme !== 'http' && scheme !== 'https')
+          return bad('A file link must be http(s) or a safe raster/audio/video/PDF data URL.')
+        out.push({ name: item.name, url, ...(type ? { type } : {}) })
+      }
     }
   }
   return good(out)
@@ -433,6 +490,66 @@ const defs: { [K in PropertyType]: PropertyTypeDef<K> } = {
     computed: true,
     readOnly: true,
     parseValue: () => bad('Last edited time is filled in automatically.'),
+    isEmpty: () => false,
+  }),
+  person: {
+    type: 'person',
+    label: 'Person',
+    computed: false,
+    readOnly: false,
+    defaultConfig: () => ({ people: [] }),
+    parseConfig(raw) {
+      if (raw === undefined) return good({ people: [] })
+      if (!isRecord(raw)) return bad('Settings must be an object.')
+      const list = raw.people
+      if (list === undefined) return good({ people: [] })
+      if (!Array.isArray(list)) return bad('People must be a list.')
+      const people: PersonValue[] = []
+      for (const entry of list) {
+        if (!isRecord(entry)) return bad('A person needs an id and a name.')
+        const id = typeof entry.id === 'string' ? entry.id.trim() : ''
+        const name = typeof entry.name === 'string' ? entry.name.trim() : ''
+        if (!id || !name) return bad('A person needs an id and a name.')
+        if (people.some((p) => p.id === id)) return bad('That person is already on this property.')
+        let avatarUrl: string | undefined
+        if (entry.avatarUrl !== undefined) {
+          if (typeof entry.avatarUrl !== 'string') return bad('An avatar URL must be text.')
+          const trimmed = entry.avatarUrl.trim()
+          if (trimmed !== '') {
+            if (trimmed.length > MAX_AVATAR_URL || !isSafeImageUrl(trimmed))
+              return bad('An avatar URL must be http(s) or a safe raster image data URL.')
+            avatarUrl = trimmed
+          }
+        }
+        people.push({ id, name, ...(avatarUrl ? { avatarUrl } : {}) })
+      }
+      return people.length > 50 ? bad('That is more than 50 people.') : good({ people })
+    },
+    parseValue(raw, config) {
+      if (!Array.isArray(raw)) return bad('Expected a list of people.')
+      const picked: PersonValue[] = []
+      for (const entry of raw) {
+        if (!isRecord(entry)) return bad('A person needs an id and a name.')
+        const id = typeof entry.id === 'string' ? entry.id : ''
+        const known = config.people.find((p) => p.id === id)
+        if (!known) return bad('That person is not on this property.')
+        if (picked.some((p) => p.id === id)) return bad('A person can be picked once.')
+        picked.push({ id: known.id, name: known.name, ...(known.avatarUrl ? { avatarUrl: known.avatarUrl } : {}) })
+      }
+      return good(picked)
+    },
+    isEmpty: (v) => v === undefined || v.length === 0,
+  },
+  created_by: simple('created_by', 'Created by', {
+    computed: true,
+    readOnly: true,
+    parseValue: () => bad('Created by is filled in automatically.'),
+    isEmpty: () => false,
+  }),
+  last_edited_by: simple('last_edited_by', 'Last edited by', {
+    computed: true,
+    readOnly: true,
+    parseValue: () => bad('Last edited by is filled in automatically.'),
     isEmpty: () => false,
   }),
   unique_id: {

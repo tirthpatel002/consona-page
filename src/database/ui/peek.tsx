@@ -16,7 +16,7 @@ export interface PeekProps {
 }
 
 /** A row opened as a page: side peek, center peek, or full page inside the block. Escape closes it. */
-export function RowPeek({ mode, row, properties, body, onCell, onMode, onClose }: PeekProps) {
+export function RowPeek({ mode, row, properties, locked = false, body, onCell, onMode, onClose }: PeekProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && mode !== 'full') onClose()
@@ -59,7 +59,7 @@ export function RowPeek({ mode, row, properties, body, onCell, onMode, onClose }
       <div className="page-db__peek-body" key={row.id}>
         {title ? (
           <h2 className="page-db__peek-title">
-            <CellEditor property={title} row={row} onCommit={(v) => onCell(title, v)} />
+            <CellEditor property={title} row={row} disabled={locked} onCommit={(v) => onCell(title, v)} />
           </h2>
         ) : null}
         <dl className="page-db__peek-props">
@@ -70,7 +70,7 @@ export function RowPeek({ mode, row, properties, body, onCell, onMode, onClose }
                 <CellEditor
                   property={p}
                   row={row}
-                  disabled={propertyType(p.type).readOnly}
+                  disabled={locked || propertyType(p.type).readOnly}
                   onCommit={(v) => onCell(p, v)}
                 />
               </dd>

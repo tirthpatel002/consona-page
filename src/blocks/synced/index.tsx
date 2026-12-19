@@ -16,6 +16,8 @@ type SyncedProps = z.infer<typeof syncedSchema>
 const newSyncId = () =>
   `sync${typeof crypto === 'undefined' ? String(Date.now()) : crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
 
+const SAVE_DEBOUNCE_MS = 300
+
 /**
  * One shared body shown in many places. Each copy is a small editor over the same stored doc; writes go
  * through the page store, so every other copy refreshes from its subscription. Last writer wins per doc.
@@ -31,31 +33,57 @@ function SyncedBody({
 }) {
   const [editor, setEditor] = useState<Editor | null>(null)
   const [failed, setFailed] = useState(false)
+  const [empty, setEmpty] = useState(true)
   const lastWrite = useRef(0)
   const selfWrites = useRef(0)
+  const editableRef = useRef(editable)
+
+  useEffect(() => {
+    editableRef.current = editable
+    if (editor && !editor.isDestroyed) editor.setEditable(editable)
+  }, [editor, editable])
+
   useEffect(() => {
     let cancelled = false
     let instance: Editor | null = null
+    let saveTimer: ReturnType<typeof setTimeout> | null = null
+    let pendingDoc: JsonObject | null = null
+
+    const flush = () => {
+      if (saveTimer !== null) {
+        clearTimeout(saveTimer)
+        saveTimer = null
+      }
+      if (!pendingDoc) return
+      const doc = pendingDoc
+      pendingDoc = null
+      selfWrites.current += 1
+      void pages
+        .put(syncedKey(syncId), doc)
+        .then((written) => {
+          lastWrite.current = written.revision
+          selfWrites.current -= 1
+        })
+        .catch(() => {
+          selfWrites.current -= 1
+        })
+    }
+
     void pages.get(syncedKey(syncId)).then(
       (stored) => {
         if (cancelled) return
         instance = new Editor({
           extensions: [StarterKit],
           content: stored?.doc ?? { type: 'doc', content: [{ type: 'paragraph' }] },
-          editable,
+          editable: editableRef.current,
           onUpdate: ({ editor: e }) => {
-            selfWrites.current += 1
-            void pages
-              .put(syncedKey(syncId), e.getJSON() as JsonObject)
-              .then((written) => {
-                lastWrite.current = written.revision
-                selfWrites.current -= 1
-              })
-              .catch(() => {
-                selfWrites.current -= 1
-              })
+            setEmpty(e.isEmpty)
+            pendingDoc = e.getJSON() as JsonObject
+            if (saveTimer !== null) clearTimeout(saveTimer)
+            saveTimer = setTimeout(flush, SAVE_DEBOUNCE_MS)
           },
         })
+        setEmpty(instance.isEmpty)
         setEditor(instance)
       },
       () => {
@@ -64,10 +92,12 @@ function SyncedBody({
     )
     return () => {
       cancelled = true
+      flush()
       instance?.destroy()
       setEditor(null)
     }
-  }, [pages, syncId, editable])
+  }, [pages, syncId])
+
   // Another copy (or another tab) wrote: pull the shared doc in, unless it is just our own echo.
   useEffect(() => {
     if (!pages.subscribe || !editor) return
@@ -82,13 +112,19 @@ function SyncedBody({
         }
         lastWrite.current = stored.revision
         editor.commands.setContent(stored.doc, { emitUpdate: false })
+        setEmpty(editor.isEmpty)
       })
     })
   }, [pages, syncId, editor])
   if (failed) return <p className="page-synced__problem">This synced block could not be loaded.</p>
   return (
-    <div className="page-synced" data-sync={syncId}>
+    <div className="page-synced" data-sync={syncId} data-empty={editor && empty ? 'true' : undefined}>
       {editor ? <EditorContent editor={editor} /> : <p className="page-synced__loading">Loading…</p>}
+      {editor && empty && editable ? (
+        <span className="page-synced__hint" aria-hidden="true">
+          Shared block: type here and every copy updates
+        </span>
+      ) : null}
     </div>
   )
 }

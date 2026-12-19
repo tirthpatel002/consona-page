@@ -1,11 +1,49 @@
+/* A trail is one line: a separator must never start a line, so nothing wraps. */
 .page-breadcrumb ol {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.5em 0.65em;
   margin: 0;
   padding: 0.15em 0;
   list-style: none;
+  overflow: hidden;
+}
+
+/* Leading crumbs keep their width so the trail's own scroll width reports the width it needs: a crumb that
+   shrinks hides the overflow and the trail would never learn it does not fit. */
+.page-breadcrumb li:not(:last-child) {
+  flex: 0 0 auto;
+}
+
+/* The current page is the one crumb that stays: it gives way only when it is alone and still too long. */
+.page-breadcrumb li:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.page-breadcrumb li:last-child :is(.page-breadcrumb__label, .page-breadcrumb__link) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What replaces the crumbs that did not fit. */
+.page-breadcrumb__more {
+  flex: none;
+  color: var(--page-muted-fg);
+  letter-spacing: 0.08em;
+}
+
+.page-breadcrumb li:not(:last-child) :is(.page-breadcrumb__label, .page-breadcrumb__link) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-breadcrumb li:last-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .page-breadcrumb li {

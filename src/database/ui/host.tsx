@@ -49,6 +49,11 @@ export interface DatabaseHost {
   ) => void | Promise<void>
   /** Copies a page body (a template's content) onto another page (a row just made from that template). */
   readonly copyPageContent?: (fromPageId: string, toPageId: string) => void | Promise<void>
+  /**
+   * Drops a row's page body. Called only by delete-forever, because it is the only path that removes a row for
+   * good: trashing a row leaves the body alone, which is what makes a restore lossless.
+   */
+  readonly deleteRowPage?: (databaseId: string, rowId: string) => void | Promise<void>
 }
 
 const HostContext = createContext<DatabaseHost | null>(null)
@@ -75,6 +80,10 @@ export interface NestedDatabaseProps {
   readonly host?: DatabaseHost
   readonly initialViewId?: string
   readonly onViewChange?: (viewId: string | null) => void
+  /** A dashboard tile draws the view's contents only; 'full' is the block as a page shows it. */
+  readonly chrome?: 'full' | 'widget'
+  /** The page is being read, not edited, so no editing affordance is drawn. */
+  readonly readOnly?: boolean
 }
 
 /**
@@ -93,7 +102,10 @@ export type DatabaseState =
   | {
       readonly status: 'ready'
       readonly db: StoredDatabase
+      /** Live rows only: a row in the trash is not part of any view, count or group. */
       readonly rows: readonly StoredRow[]
+      /** Rows in the database's trash, newest first. Restore or delete them for good. */
+      readonly trashedRows: readonly StoredRow[]
       readonly computed: ComputedResult
     }
 
@@ -121,9 +133,15 @@ export function useDatabase(host: DatabaseHost, databaseId: string): DatabaseHan
       if (alive.current && mine === seq.current) setState({ status: 'missing' })
       return
     }
-    const rows = await host.store.listRows(databaseId)
+    const all = await host.store.listRows(databaseId)
+    // One place decides what a view sees: a trashed row keeps its values and its page body but leaves every
+    // view, count and group, and it is listed separately for the trash.
+    const rows = all.filter((row) => row.trashedAt === undefined || row.trashedAt === null)
+    const trashedRows = all
+      .filter((row) => row.trashedAt !== undefined && row.trashedAt !== null)
+      .sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0))
     const computed = await resolveComputed(host.store, databaseId, db.schema, rows, Date.now())
-    if (alive.current && mine === seq.current) setState({ status: 'ready', db, rows, computed })
+    if (alive.current && mine === seq.current) setState({ status: 'ready', db, rows, trashedRows, computed })
   }, [host.store, databaseId])
 
   useEffect(() => {

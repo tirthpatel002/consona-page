@@ -1,4 +1,18 @@
 /* App-level base styles. Tokens (--page-*) are defined by the editor core (editor/core/styles/tokens.css). */
+
+/* Noto Emoji, shipped with the app. Icons and emoji must look the same for every reader, so they cannot come
+   from the viewer's system fonts: a machine without an emoji font drew an empty box where a row icon goes.
+   One file, one weight, and a unicode-range so a page with no emoji never downloads it. */
+@font-face {
+  font-family: 'Page Emoji';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/noto-emoji.woff2') format('woff2');
+  unicode-range:
+    U+203C, U+2049, U+2122, U+2139, U+2190-21FF, U+2300-23FF, U+25A0-25FF, U+2600-27BF, U+2934-2935, U+2B00-2BFF,
+    U+3030, U+303D, U+3297, U+3299, U+FE0F, U+1F000-1FAFF;
+}
 *,
 ::before,
 ::after {
@@ -38,7 +52,7 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 40;
+  z-index: var(--page-z-modal);
   max-height: 40vh;
   overflow-y: auto;
 }
@@ -159,10 +173,23 @@ body {
 }
 .pages-row {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.25rem;
-  justify-content: space-between;
+}
+/* One row height for every page, and a title that ends in an ellipsis rather than wrapping to a second line. */
+.pages-tree .pages-row {
+  height: 1.875rem;
+  min-height: 1.875rem;
+}
+.pages-tree .pages-open {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5rem;
+  padding: 0.1875rem 0.25rem;
 }
 .pages-open {
   font: inherit;
@@ -172,7 +199,6 @@ body {
   background: none;
   border: 0;
   padding: 0.3rem 0.25rem;
-  padding-right: 3.25rem;
   color: inherit;
   cursor: pointer;
   overflow: hidden;
@@ -185,25 +211,34 @@ body {
   background: var(--page-selection-surface);
   border-radius: var(--page-r-2);
 }
+/* The row's controls keep a column of their own instead of floating over the title, so a long title ends in an
+   ellipsis at the title's own edge rather than under the buttons. The column is reserved at every width and the
+   controls only fade in, so revealing them never shifts the title by a pixel. */
 .pages-actions {
-  position: absolute;
-  right: 0.15rem;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 2;
-  display: none;
+  position: static;
+  transform: none;
+  z-index: auto;
+  display: inline-flex;
   align-items: center;
   gap: 0.05rem;
   flex-wrap: nowrap;
+  /* Flat on the row's own surface: no border, no shadow, no pill. The controls belong to the row, not on top
+     of it. */
   padding: 0.1rem;
-  background: var(--page-bg);
-  border: 1px solid var(--page-border, currentColor);
+  background: none;
+  border: 0;
   border-radius: var(--page-r-1);
-  box-shadow: 0 2px 10px oklch(0.25 0.01 260 / 0.12);
+  box-shadow: none;
+  opacity: 0;
+  pointer-events: none;
 }
 .pages-row:hover .pages-actions,
-.pages-row.is-menu-open .pages-actions {
-  display: inline-flex;
+.pages-row.is-menu-open .pages-actions,
+/* Keyboard route: the controls are always laid out and always in the tab order, so Tab reaches "Add a page
+   inside" and "More actions" without a pointer; a row holding focus shows them. */
+.pages-row:focus-within .pages-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
 .pages-sidebar button {
   font: inherit;
@@ -308,4 +343,27 @@ body {
   .app-backlinks {
     padding: 0 1rem;
   }
+}
+
+/*
+ * While a row is open in the side peek, the page gives it the room: the toolbar, the banner and the page body all
+ * end where the peek begins, so nothing is left underneath a fixed panel. The toolbar and the banner are the
+ * frame's own children, which is why they need the rule as well as the page body.
+ */
+.app-frame:has(.page-db__peek--side) {
+  --peek-room: min(var(--page-peek-width), 45vw);
+}
+/* At phone width a peek is a sheet, not a side panel: there is no room to give it, so it covers the page. */
+@media (max-width: 899px) {
+  .app-frame:has(.page-db__peek--side) {
+    --peek-room: 0px;
+  }
+}
+.app-frame:has(.page-db__peek--side) :is(.page-toolbar, .app-banner) {
+  /* The strip itself has to end where the peek begins: padding would only move its contents, leaving its
+     background under the panel. */
+  margin-right: var(--peek-room);
+}
+.app-frame:has(.page-db__peek--side) .page-shell {
+  padding-right: var(--peek-room);
 }

@@ -24,6 +24,9 @@ export const demoDatabaseHost: DatabaseHost = {
   lookupPlace: (query) =>
     Promise.resolve(DEMO_PLACES.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))),
   renderRowPage: (_databaseId, rowId) => createElement(RowPage, { rowId }),
+  deleteRowPage: async (_databaseId, rowId) => {
+    await demoPages.remove(rowId).catch(() => undefined)
+  },
   copyPageContent: async (fromPageId, toPageId) => {
     const source = await demoPages.get(fromPageId)
     if (source) await demoPages.put(toPageId, source.doc)

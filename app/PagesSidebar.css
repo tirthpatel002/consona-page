@@ -90,3 +90,9 @@
 .pages-sidebar .pages-open[aria-current='page'] {
   background: var(--page-hover-fill);
 }
+
+/* The arrow keys move this highlight while the caret stays in the search field. */
+.pages-results .pages-open.is-active {
+  background: var(--page-hover-fill);
+  border-radius: var(--page-r-1);
+}

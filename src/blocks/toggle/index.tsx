@@ -1,4 +1,4 @@
-import { blockPlugin, defineBlock, turnIntoEmbed } from '../../editor/core'
+import { blockPlugin, defineBlock } from '../../editor/core'
 import { Toggle } from './Toggle'
 import { toggleSchema, toggleTemplate, type ToggleProps } from './model'
 import './toggle.css'
@@ -7,6 +7,7 @@ export const toggleBlock = defineBlock<ToggleProps>({
   type: 'toggle',
   title: 'Toggle',
   description: 'Collapsible section',
+  legacy: true,
   presentation: { feedback: 'inset' },
   keywords: ['collapse', 'accordion', 'details'],
   schema: toggleSchema,
@@ -35,8 +36,7 @@ export const toggleBlock = defineBlock<ToggleProps>({
   ),
 })
 
-export const togglePlugin = blockPlugin(toggleBlock, {
-  turnInto: [turnIntoEmbed(toggleBlock, 'title')],
-})
+/** Legacy shape: a toggle whose body was one text prop. Only opens documents saved before containers. */
+export const togglePlugin = blockPlugin(toggleBlock)
 
 export { insertToggleFromSelection, setToggleHeadingOnEmbed } from './operations'

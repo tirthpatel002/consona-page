@@ -330,6 +330,9 @@ function ThreadCard({
     <article
       className={`page-comments__thread${selected ? ' is-active' : ''}${thread.status === 'resolved' ? ' is-resolved' : ''}`}
       onClick={() => onSelect()}
+      // Selecting a thread is a press on the thread; a keyboard reaches the same state by focusing anything
+      // inside it, which is how the thread's own controls are reached too.
+      onFocus={() => onSelect()}
     >
       <button
         type="button"

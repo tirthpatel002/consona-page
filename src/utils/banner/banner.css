@@ -6,16 +6,12 @@
   min-height: 0;
 }
 
-/* Banner + toolbar read as one chrome stack: shared inset, one bottom rule on the toolbar. */
+/* Banner + toolbar read as one chrome stack: shared inset, one bottom rule on the toolbar. The toolbar's own
+   height, padding and gap come from the density tokens in editor.css; only the banner-specific bits live here. */
 .app-frame .page-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   margin: 0;
-  padding: 6px 16px;
   border-top: 0;
   border-bottom: 1px solid var(--page-border);
-  background: color-mix(in oklab, var(--page-bg) 92%, transparent);
 }
 
 .app-banner {
@@ -84,10 +80,102 @@
   background-size: 160px 160px;
 }
 
+/* Collapsed chrome: cover and icon controls sit as ghosts above the breadcrumbs and appear on hover over the bar,
+   so they never take the corner of the page and never move anything when they show. */
+.app-banner:not(.is-open) .app-banner__content {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1px;
+}
+/* Without a cover the bar is breadcrumbs only: the cover and icon controls belong to the page, above the title. */
+.app-banner:not(.is-open) .app-banner__actions {
+  display: none;
+}
+/* In the page: ghosts above the title, revealed when the pointer is on the title itself. */
+.page-title-ghosts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.page-document:has(h1:hover) .page-title-ghosts,
+.page-title-ghosts:hover,
+.page-title-ghosts:focus-within {
+  opacity: 1;
+}
+.page-title-ghosts__btn {
+  border: 0;
+  background: none;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  padding: 1px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.page-title-ghosts__btn:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+.app-banner__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--page-muted-fg);
+}
+/* A crumb over a cover is text on an arbitrary image, so it carries its own scrim: white on rgba(0,0,0,0.72)
+   caps the background at RGB 71 whatever the picture is, which is 7.9:1 against a white cover and 21:1 against a
+   black one. A fixed text colour picked to suit one cover is not an answer. */
+.app-banner.is-open .app-banner__crumbs {
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  border-radius: 6px;
+  padding: 3px 10px;
+  gap: 8px;
+}
+.app-banner.is-open .app-banner__crumb {
+  color: #fff;
+  opacity: 0.92;
+}
+.app-banner.is-open .app-banner__crumb--current {
+  color: #fff;
+  opacity: 1;
+}
+.app-banner.is-open .app-banner__crumb-sep {
+  color: #fff;
+  opacity: 0.72;
+}
+.app-banner__crumb-sep {
+  opacity: 0.6;
+}
+.app-banner__crumb--current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--page-fg);
+  font-weight: 600;
+}
+.app-banner:not(.is-open) .app-banner__identity {
+  padding: 0;
+  gap: 8px;
+}
+
 .app-banner.is-open .app-banner__content {
   flex-direction: column;
   justify-content: center;
   margin-top: 40px;
+  /* The crumb and the control row are two things, not one crowded block. */
+  row-gap: 14px;
 }
 
 .app-banner.is-editing .app-banner__content {
@@ -454,4 +542,13 @@
   color: var(--page-selection);
   font: inherit;
   cursor: pointer;
+}
+
+/* The banner is focusable while its edit layer is open, so it needs a designed ring: the UA outline on a 1280-wide
+   element drew a black border down both edges and along the bottom of the cover. A light ring inside a dark one
+   reads on a dark cover and on a pale one, where a single-colour ring disappears. */
+.app-banner:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.95);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
 }

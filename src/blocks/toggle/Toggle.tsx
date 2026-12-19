@@ -64,9 +64,9 @@ export function Toggle({ open, level, title, body, onEdit }: ToggleViewProps) {
             }}
             onCommit={(next) => onEdit.setTitle(next)}
           />
-        ) : (
-          <span className="page-toggle-embed__title">{title || 'Toggle'}</span>
-        )}
+        ) : title ? (
+          <span className="page-toggle-embed__title">{title}</span>
+        ) : null}
       </div>
       {isOpen &&
         (onEdit ? (

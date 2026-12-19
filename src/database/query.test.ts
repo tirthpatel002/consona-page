@@ -147,11 +147,16 @@ describe('filters', () => {
     expect(f(c('due', 'on_or_before', '2026-12-04'))).toBe('r1,r2,r6,r7')
     expect(f(c('due', 'on_or_after', '2026-12-09'))).toBe('r3,r4')
     expect(f(c('due', 'is_empty'))).toBe('r5,r8')
-    expect(f(c('due', 'past_week'))).toBe('r1,r2')
-    expect(f(c('due', 'next_week'))).toBe('r3,r6')
-    expect(f(c('due', 'past_year'))).toBe('r1,r2,r7')
-    expect(f(c('due', 'next_month'))).toBe('r3,r6')
+    // Relative windows are calendar windows, not rolling ones: NOW is Friday 4 Dec 2026.
+    expect(f(c('due', 'past_week'))).toBe('')
     expect(f(c('due', 'this_week'))).toBe('r1,r2,r6')
+    expect(f(c('due', 'next_week'))).toBe('r3')
+    expect(f(c('due', 'past_month'))).toBe('r1')
+    expect(f(c('due', 'this_month'))).toBe('r2,r3,r6')
+    expect(f(c('due', 'next_month'))).toBe('r4')
+    expect(f(c('due', 'past_year'))).toBe('r7')
+    expect(f(c('due', 'this_year'))).toBe('r1,r2,r3,r6')
+    expect(f(c('due', 'next_year'))).toBe('r4')
   })
   it('created time uses the row, not stored values', () => {
     expect(f(c('created_never', 'equals', '2026-12-01'))).toBe('')
@@ -168,6 +173,59 @@ describe('filters', () => {
       }),
     ).toBe('r2')
     expect(f({ and: [] })).toBe('r1,r2,r3,r4,r5,r6,r7,r8')
+  })
+})
+
+describe('relative date filters', () => {
+  // Wednesday 6 January 2027, 02:00 UTC: still 6 January in UTC, already 07:30 on 6 January in Kolkata
+  // (both agree), while 21:00 UTC on 5 January is already 6 January in Kolkata.
+  const at = (iso: string) => ({ now: Date.parse(iso) })
+  const withDays = (days: readonly (string | undefined)[]) =>
+    days.map((day, i) =>
+      row(i + 20, day ? { title: `d${String(i)}`, due: { start: day } } : { title: `d${String(i)}` }),
+    )
+  const dueRows = withDays([
+    '2027-01-04', // one week ago from 11 Jan
+    '2027-01-05',
+    '2027-01-06',
+    '2027-01-07',
+    '2027-01-11',
+    '2027-02-06',
+    '2026-12-30',
+    '2026-12-31',
+  ])
+  const hits = (node: FilterNode, context: { now: number; timeZone?: string }) =>
+    ids(dueRows.filter((r) => matchesFilter(schema, node, r, context)))
+
+  it('day steps land on single calendar days', () => {
+    const ctx6 = at('2027-01-06T09:00:00Z')
+    expect(hits(c('due', 'today'), ctx6)).toBe('r22')
+    expect(hits(c('due', 'tomorrow'), ctx6)).toBe('r23')
+    expect(hits(c('due', 'yesterday'), ctx6)).toBe('r21')
+    expect(hits(c('due', 'one_week_ago'), ctx6)).toBe('r26')
+    expect(hits(c('due', 'one_week_from_now'), at('2027-01-04T09:00:00Z'))).toBe('r24')
+    expect(hits(c('due', 'one_month_ago'), at('2027-02-06T09:00:00Z'))).toBe('r22')
+    expect(hits(c('due', 'one_month_from_now'), at('2027-01-06T09:00:00Z'))).toBe('r25')
+  })
+
+  it('months and years are calendar spans, and clamp short months', () => {
+    const ctx6 = at('2027-01-06T09:00:00Z')
+    expect(hits(c('due', 'this_month'), ctx6)).toBe('r20,r21,r22,r23,r24')
+    expect(hits(c('due', 'next_month'), ctx6)).toBe('r25')
+    expect(hits(c('due', 'past_month'), ctx6)).toBe('r26,r27')
+    expect(hits(c('due', 'this_year'), ctx6)).toBe('r20,r21,r22,r23,r24,r25')
+    // 31 January plus one month is 28 February, not 3 March.
+    const jan31 = at('2027-01-31T09:00:00Z')
+    expect(hits(c('due', 'one_month_from_now'), jan31)).toBe('')
+    expect(hits(c('due', 'tomorrow'), jan31)).toBe('')
+  })
+
+  it('"today" follows the reader zone, not UTC', () => {
+    // 21:00 UTC on 5 January is already 02:30 on 6 January in Kolkata.
+    const lateUtc = { now: Date.parse('2027-01-05T21:00:00Z') }
+    expect(hits(c('due', 'today'), lateUtc)).toBe('r21')
+    expect(hits(c('due', 'today'), { ...lateUtc, timeZone: 'Asia/Kolkata' })).toBe('r22')
+    expect(hits(c('due', 'tomorrow'), { ...lateUtc, timeZone: 'Asia/Kolkata' })).toBe('r23')
   })
 })
 

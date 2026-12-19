@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { BlockGutter } from './gutter/BlockGutter'
 import { PanelStore } from './plugin/panelStore'
 import type { PageRegistry } from './registry/composePlugins'
@@ -131,7 +131,14 @@ export function usePageController({
 }
 
 /** The editor surface: document, gutter, panels, bubble toolbar, slash menu and plugin overlays. */
-export function PageEditor({ page }: { readonly page: PageController }) {
+export function PageEditor({
+  page,
+  pageTitleBar,
+}: {
+  readonly page: PageController
+  /** Controls the host puts above the document's first block, in the same column as the title. */
+  readonly pageTitleBar?: ReactNode
+}) {
   const { editor, registry } = page
   const [documentEl, setDocumentEl] = useState<HTMLElement | null>(null)
   if (!editor) return null
@@ -142,6 +149,7 @@ export function PageEditor({ page }: { readonly page: PageController }) {
     <div className={`page-shell${page.locked ? ' page-shell--locked' : ''}`}>
       <div className={`page-layout${visiblePanels.length > 0 ? ' has-panel' : ''}`}>
         <main className="page-document" ref={setDocumentEl}>
+          {pageTitleBar}
           <EditorContent editor={editor} />
           {documentEl && (
             <BlockGutter

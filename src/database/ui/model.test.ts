@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { newDatabaseSchema, makeProperty } from '../schema'
-import type { DatabaseSchema, StoredRow, View } from '../types'
+import type { DatabaseSchema, Property, StoredRow, View } from '../types'
 import {
+  cardPropertyChoices,
   colorsFor,
   columnsFor,
   conditionsToFilter,
+  defaultColumnWidth,
   flatConditions,
   formatNumber,
   moveColumn,
+  moveTarget,
+  progressOf,
   searchRows,
   setColumnVisible,
   setColumnWidth,
-  progressOf,
+  toggleCardProperty,
 } from './model'
 
 function fixture() {
@@ -105,5 +109,55 @@ describe('database ui model', () => {
     expect(progressOf(50, p)).toBe(0.25)
     expect(progressOf(999, p)).toBe(1)
     expect(formatNumber(7, schema.properties[1] as typeof p)).toBe('7')
+  })
+})
+
+describe('manual order', () => {
+  const ids = ['a', 'b', 'c', 'd']
+  it('drops above or below a row', () => {
+    expect(moveTarget(ids, 'd', 'b', false)).toEqual({ id: 'd', before: 'b' })
+    expect(moveTarget(ids, 'd', 'b', true)).toEqual({ id: 'd', before: 'c' })
+    expect(moveTarget(ids, 'a', 'd', true)).toEqual({ id: 'a', before: null })
+  })
+  it('says nothing when the row would not move', () => {
+    expect(moveTarget(ids, 'b', 'b', false)).toBeNull()
+    expect(moveTarget(ids, 'b', 'a', true)).toBeNull()
+    expect(moveTarget(ids, 'b', 'missing', false)).toBeNull()
+  })
+})
+
+describe('column widths', () => {
+  it('gives the title column room for a real name and the rest a readable default', () => {
+    const title = { id: 't', name: 'Project', type: 'title', config: {} } as const
+    const owner = { id: 'o', name: 'Owner', type: 'text', config: {} } as const
+    expect(defaultColumnWidth(title)).toBeGreaterThan(defaultColumnWidth(owner))
+    expect(defaultColumnWidth(owner)).toBeGreaterThanOrEqual(200)
+  })
+})
+
+describe('card property choices', () => {
+  it('leaves the title and the group-by property out of the card', () => {
+    const schema = {
+      title: 'T',
+      dataSourceId: 'd',
+      properties: [
+        makeProperty('Name', 'title', undefined, 'title'),
+        makeProperty('Owner', 'text', undefined, 'owner'),
+        makeProperty('Stage', 'select', { options: [] }, 'stage'),
+      ],
+      views: [],
+      automations: [],
+      templates: [],
+      locked: false,
+    } as unknown as DatabaseSchema
+    const view = { group: { property: 'stage', hideEmpty: false, order: [], hidden: [] } } as unknown as View
+    expect(cardPropertyChoices(schema, view).map((p) => p.id)).toEqual(['owner'])
+  })
+
+  it('writes the full list out before it removes anything, and never repeats a property', () => {
+    const choices = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as unknown as readonly Property[]
+    expect(toggleCardProperty(null, choices, 'b', false)).toEqual(['a', 'c'])
+    expect(toggleCardProperty(['a'], choices, 'b', true)).toEqual(['a', 'b'])
+    expect(toggleCardProperty(['a', 'b'], choices, 'b', true)).toEqual(['a', 'b'])
   })
 })

@@ -137,6 +137,7 @@ export function submissionValues(
       continue
     }
     if (property.type === 'place' && typeof raw === 'string') values[property.id] = { name: raw }
+    else if (property.type === 'date' && typeof raw === 'string') values[property.id] = { start: raw }
     else values[property.id] = raw
   }
   return { values, missing }

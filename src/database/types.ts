@@ -36,6 +36,9 @@ export const PROPERTY_TYPES = [
   'files',
   'created_time',
   'last_edited_time',
+  'person',
+  'created_by',
+  'last_edited_by',
   'unique_id',
   'formula',
   'relation',
@@ -44,6 +47,17 @@ export const PROPERTY_TYPES = [
   'button',
 ] as const
 export type PropertyType = (typeof PROPERTY_TYPES)[number]
+
+/** A person as a value: the id is stable, the name is what the row shows. */
+export interface PersonValue {
+  readonly id: string
+  readonly name: string
+  /** A face for the avatar. Absent or failing to load, the avatar falls back to the name's first letter. */
+  readonly avatarUrl?: string
+}
+
+/** The one local author this app writes as, the same identity comments use. */
+export const LOCAL_AUTHOR = 'You'
 
 export interface SelectOption {
   readonly id: string
@@ -78,6 +92,10 @@ export interface PropertyConfigs {
   files: Record<string, never>
   created_time: Record<string, never>
   last_edited_time: Record<string, never>
+  /** The people this property can name. The app has one local author, so the list is kept on the property. */
+  person: { readonly people: readonly PersonValue[] }
+  created_by: Record<string, never>
+  last_edited_by: Record<string, never>
   unique_id: { readonly prefix: string }
   formula: { readonly expression: string; readonly resultType: FormulaResultType }
   relation: {
@@ -124,6 +142,8 @@ export interface FileValue {
   readonly name: string
   readonly blobId?: string
   readonly url?: string
+  /** Media type, when known: it decides whether the cell shows a thumbnail or a chip. */
+  readonly type?: string
 }
 
 /** A place: a name, and optionally an address and coordinates (filled by the host's lookup function). */
@@ -150,6 +170,9 @@ export interface PropertyValues {
   files: readonly FileValue[]
   created_time: never
   last_edited_time: never
+  person: readonly PersonValue[]
+  created_by: never
+  last_edited_by: never
   unique_id: number
   formula: never
   relation: readonly string[]
@@ -170,7 +193,7 @@ export type Property = PropertyOf
 
 export type PropertyValue = PropertyValues[Exclude<
   PropertyType,
-  'created_time' | 'last_edited_time' | 'formula' | 'rollup'
+  'created_time' | 'last_edited_time' | 'created_by' | 'last_edited_by' | 'formula' | 'rollup'
 >]
 
 // ---- Views ----------------------------------------------------------------------------------------
@@ -349,20 +372,38 @@ export type DatabaseSummary = Pick<StoredDatabase, 'id' | 'revision' | 'updatedA
 export interface StoredRow {
   readonly id: string
   readonly databaseId: string
+  /** A short glyph or emoji the row shows before its title, in the table and on its card. */
+  readonly icon?: string | null
   /** Stored values by property id. Missing means empty. */
   readonly values: Readonly<Record<string, PropertyValue>>
   readonly revision: number
   /** Position in creation order within the database. Assigned on first write and never changed. */
   readonly seq: number
+  /**
+   * Manual position in the data source, set by dragging a row. Smaller comes first; rows without a rank
+   * follow creation order. Fractional so a move rewrites one row instead of the whole table.
+   */
+  readonly rank?: number
   readonly createdAt: number
   readonly updatedAt: number
+  /**
+   * When the row was moved to the database's trash (ms since epoch), or absent/null while it is live. A trashed
+   * row keeps its values and its page body, so restoring it loses nothing; only delete-forever drops it.
+   */
+  readonly trashedAt?: number | null
 }
 
 export interface RowWrite {
   readonly id: string
   readonly values: Readonly<Record<string, PropertyValue>>
+  /** The row's icon; omit to keep the stored one, null to clear it. */
+  readonly icon?: string | null
+  /** Manual position; omit to keep the row's stored rank, null to clear it. */
+  readonly rank?: number | null
   /** Optimistic concurrency, as for pages: a number, `null` (must not exist), or omitted (unconditional). */
   readonly expectedRevision?: number | null
+  /** Omit to keep the stored trash state, a timestamp to trash it, null to restore it. */
+  readonly trashedAt?: number | null
 }
 
 export interface DatabaseChange {

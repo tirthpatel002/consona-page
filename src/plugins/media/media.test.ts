@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import StarterKit from '@tiptap/starter-kit'
 import { describe, expect, it } from 'vitest'
-import { createTestEditor } from '../../editor/core'
+import * as z from 'zod/mini'
+import { containerPlugin, createTestEditor, defineContainerBlock } from '../../editor/core'
 import { mediaPlugin } from '.'
 import { insertFiles } from './behavior'
 import { kindOfFile, kindOfUrl, MAX_EMBED_BYTES } from './files'
@@ -9,6 +10,30 @@ import { insertMedia, setMediaLayout, setMediaSource } from './operations'
 
 const make = (content = '<p></p>') =>
   createTestEditor({ plugins: [{ id: 'text', extensions: [StarterKit] }, mediaPlugin], content })
+
+const section = defineContainerBlock({
+  type: 'section',
+  title: 'Section',
+  schema: z.object({ open: z._default(z.boolean(), true) }),
+  template: () => ({ open: true }),
+  render: (_props, { children }) => children,
+})
+
+/** An editor whose page holds one container with a paragraph inside it. */
+const withContainer = (text: string) =>
+  createTestEditor({
+    plugins: [{ id: 'text', extensions: [StarterKit] }, mediaPlugin, containerPlugin(section)],
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'sectionBlock',
+          attrs: { props: { open: true } },
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+        },
+      ],
+    },
+  })
 const names = (e: ReturnType<typeof make>['editor']) => e.state.doc.content.content.map((n) => n.type.name)
 const json = (e: ReturnType<typeof make>['editor']) => {
   const doc = e.getJSON()
@@ -161,6 +186,51 @@ describe('media toolbar on a locked page', () => {
       action.run(editor)
     }
     expect(JSON.stringify(editor.getJSON())).toBe(before)
+    destroy()
+  })
+})
+
+describe('media inserted inside a container', () => {
+  it('stays inside the container instead of escaping to the top level', () => {
+    const { editor, destroy } = withContainer('alpha beta')
+    // Caret mid-sentence, inside the container's paragraph.
+    editor.commands.setTextSelection(4)
+    expect(insertMedia.run(editor, 'image', 'https://x.test/a.png')).toBe(true)
+    const doc = editor.state.doc
+    // Nothing at the top level but the container itself (and the editor's trailing empty paragraph).
+    expect(names(editor).filter((name) => name === 'media')).toEqual([])
+    const container = doc.child(0)
+    expect(container.type.name).toBe('sectionBlock')
+    expect([...container.content.content].map((n) => n.type.name)).toEqual(['paragraph', 'media'])
+    destroy()
+  })
+
+  it('leaves the paragraph it was inserted beside intact', () => {
+    const { editor, destroy } = withContainer('alpha beta gamma')
+    editor.commands.setTextSelection(7)
+    insertMedia.run(editor, 'image', 'https://x.test/a.png')
+    const container = editor.state.doc.child(0)
+    const paragraph = container.child(0)
+    expect(paragraph.type.name).toBe('paragraph')
+    expect(paragraph.textContent).toBe('alpha beta gamma')
+    expect(container.child(1).type.name).toBe('media')
+    destroy()
+  })
+
+  it('replaces an empty paragraph inside the container in place', () => {
+    const { editor, destroy } = createTestEditor({
+      plugins: [{ id: 'text', extensions: [StarterKit] }, mediaPlugin, containerPlugin(section)],
+      content: {
+        type: 'doc',
+        content: [{ type: 'sectionBlock', attrs: { props: { open: true } }, content: [{ type: 'paragraph' }] }],
+      },
+    })
+    editor.commands.setTextSelection(2)
+    insertMedia.run(editor, 'image', 'https://x.test/a.png')
+    const container = editor.state.doc.child(0)
+    expect(container.type.name).toBe('sectionBlock')
+    expect(container.childCount).toBe(1)
+    expect(container.child(0).type.name).toBe('media')
     destroy()
   })
 })

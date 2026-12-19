@@ -1,0 +1,80 @@
+/* A page block reads as a page title, not as a form field: quiet at rest, editable in place. */
+.page-subpage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: 4px;
+}
+.page-subpage:hover {
+  background: var(--page-hover-fill);
+}
+.page-subpage__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--page-muted-fg);
+}
+.page-subpage__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  padding: 0 2px;
+  border-radius: 3px;
+  text-overflow: ellipsis;
+}
+.page-subpage__title::placeholder {
+  color: var(--page-muted-fg);
+  opacity: 0.7;
+}
+.page-subpage__title:focus-visible {
+  outline: 2px solid var(--page-accent, #2383e2);
+  outline-offset: 1px;
+}
+/* Open is a hover or focus control: the row reads as a page, not as a button. */
+.page-subpage__open {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--page-muted-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  /* Opacity, not visibility, so the keyboard can reach it. */
+  opacity: 0;
+  pointer-events: none;
+}
+.page-subpage:hover .page-subpage__open,
+.page-subpage:focus-within .page-subpage__open,
+.page-subpage__open:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.page-subpage__open:focus-visible {
+  outline: 2px solid var(--page-accent, #2383e2);
+  outline-offset: 1px;
+}
+.page-subpage__open:hover {
+  background: var(--page-hover-fill);
+  color: var(--page-fg);
+}
+.page-subpage--notice {
+  color: var(--page-muted-fg);
+  font-size: 14px;
+  padding: 6px 4px;
+}

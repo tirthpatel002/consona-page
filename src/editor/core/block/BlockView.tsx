@@ -1,6 +1,7 @@
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 import { isJsonObject, type JsonObject } from '../json'
+import { isBlockId } from '../blockId'
 import { BlockErrorBoundary } from './BlockErrorBoundary'
 import { BlockProblem } from './BlockProblem'
 import type { BlockNodeOptions } from './blockNodeOptions'
@@ -49,11 +50,12 @@ export function BlockView({ node, editor, getPos, updateAttributes, options }: B
             if (typeof current === 'number') editor.chain().setNodeSelection(current).focus().run()
           },
           docHeadings: () => {
-            const headings: { level: number; text: string }[] = []
+            const headings: { level: number; text: string; id?: string }[] = []
             editor.state.doc.descendants((node) => {
               if (node.type.name === 'heading') {
                 const level = typeof node.attrs.level === 'number' ? node.attrs.level : 1
-                headings.push({ level, text: node.textContent })
+                const id = node.attrs.blockId
+                headings.push({ level, text: node.textContent, ...(isBlockId(id) ? { id } : {}) })
               }
               return true
             })

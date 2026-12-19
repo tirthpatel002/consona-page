@@ -17,7 +17,7 @@
 }
 .page-marquee {
   position: fixed;
-  z-index: 30;
+  z-index: var(--page-z-toolbar);
   border-radius: var(--page-r-1);
   background: color-mix(in oklab, var(--page-selection) 6%, transparent);
   pointer-events: none;

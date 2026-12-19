@@ -58,14 +58,18 @@ What the table and list views do today:
 
 - View tabs: add table or list, rename (double click), reorder (Alt+Left/Right), duplicate, delete.
 - Table: cell editors for every property type, add/rename/retype/delete/hide/reorder properties (Properties panel), column resize (drag or arrow keys) and drag-reorder, freeze columns, wrap cells, vertical lines, select-option editing, per-column calculations, row select with bulk set and bulk delete.
-- Filter and sort panels edit a personal overlay. "Save for everyone" writes them to the view. Nested filters made through the engine are kept and shown as such; the panel edits flat AND lists.
+- Filter and sort panels edit a personal overlay. "Save for everyone" writes them to the view. The filter panel edits the whole tree: a top level that matches All or Any, plus nested And/Or groups up to three levels (see docs/BEHAVIOUR.md).
 - Group by any property (hide empty, date grouping), conditional color (row or cell rules), search (shown from 3 rows), lock.
 - Rows open as a side peek, center peek or full page (per view). The peek shows editable properties and the row's page body when the host supplies `renderRowPage`.
 
 Limits in this version:
 
-- Manual row drag order is not stored; rows follow sort or creation order.
-- Long tables render every row. Virtualization is part of the hardening phase.
+- Manual row order is stored per row as `rank`: drag a row in an unsorted, ungrouped table view and the
+  engine's `moveRow` step writes one rank, or renumbers the source when the gap between neighbours runs
+  out. The first move in a source gives every row the rank it already had by creation order, so no source
+  is half ranked and older records need no migration. Rows without a rank follow creation order.
+- Long tables render through a window (`WINDOW_FROM` in `views.tsx`): above that many rows the table draws
+  a spacer for the rows above and below the viewport instead of every row.
 - Layouts other than table and list are in the data model and arrive in later phases.
 - Without `renderRowPage` a peek shows properties only. The demo app supplies one (app/RowPage.tsx): the row body is a page saved under the row id.
 
@@ -126,4 +130,6 @@ No native-looking form controls. Every dropdown uses the shared `Select` (`ui/se
 ## Known limits
 
 - Custom page layout for a database is not built.
-- Daily dates are UTC, so near midnight in other zones a day can differ.
+- A daily date is stored as a calendar day with no zone. Relative filters and the calendar's today follow
+  `QueryContext.timeZone` (the browser's zone in the app), so "today" is right; a date-time typed without a
+  zone is read as UTC.

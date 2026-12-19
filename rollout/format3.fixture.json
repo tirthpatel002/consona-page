@@ -1,0 +1,85 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "pageTitle",
+      "content": [
+        {
+          "type": "text",
+          "text": "Q1 plan"
+        }
+      ]
+    },
+    {
+      "type": "toggleBlock",
+      "attrs": {
+        "props": {
+          "open": true,
+          "level": null,
+          "title": "Details"
+        }
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "inside the container"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "a child block"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "content": [
+        {
+          "type": "tableRow",
+          "content": [
+            {
+              "type": "tableCell",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "cell"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "media",
+      "attrs": {
+        "kind": "image",
+        "src": "https://example.test/a.png"
+      }
+    }
+  ]
+}

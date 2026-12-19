@@ -20,3 +20,17 @@
 .tiptap .page-card > :last-child {
   margin-bottom: 0;
 }
+
+/*
+ * An empty card reads as an empty slot, not a stray box: the paragraph a new card holds
+ * carries only the editor's trailing break, so the card can say what it is.
+ */
+.tiptap .page-card:has(> p:only-child > br.ProseMirror-trailingBreak:only-child) {
+  border-style: dashed;
+}
+.ProseMirror[contenteditable='true'] .page-card:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before {
+  content: 'Empty card: type to fill it';
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--page-muted-fg);
+}

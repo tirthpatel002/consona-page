@@ -44,8 +44,6 @@ export const brightnessOfHex = (value: string): number | null => {
   return (r * 299 + g * 587 + b * 114) / 1000
 }
 
-export const truncateTitle = (title: string): string => (title.length > 20 ? `${title.slice(0, 20)}...` : title)
-
 const isPoint = (value: unknown): value is BannerPoint => {
   if (typeof value !== 'object' || value === null) return false
   const point = value as { x?: unknown; y?: unknown }
@@ -98,5 +96,26 @@ export const saveBannerRecord = (documentId: string, record: BannerRecord): void
     localStorage.setItem(bannerStorageKey(documentId), JSON.stringify(record))
   } catch {
     // Private mode and quota failures leave the in-memory banner in place.
+  }
+  notifyBannerChange(documentId)
+}
+
+/**
+ * The cover and icon controls sit in the page, above the title, while the cover itself is drawn by the chrome above
+ * it. One signal keeps the two in step without threading state through the editor.
+ */
+export const bannerChangeEvent = (documentId: string): string => `page-banner:changed:${documentId}`
+
+export const notifyBannerChange = (documentId: string): void => {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(bannerChangeEvent(documentId)))
+}
+
+export const onBannerChange = (documentId: string, listener: () => void): (() => void) => {
+  if (typeof window === 'undefined') return () => {}
+  const event = bannerChangeEvent(documentId)
+  window.addEventListener(event, listener)
+  return () => {
+    window.removeEventListener(event, listener)
   }
 }

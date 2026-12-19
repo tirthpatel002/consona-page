@@ -1,6 +1,7 @@
 import type { AnyExtension } from '@tiptap/core'
 import { insertBlock } from '../operations/operations'
 import type { BlockAction, BlockModule } from '../block/types'
+import { insertContainer, type ContainerBlock } from '../block/containerBlock'
 import { turnIntoAction } from '../block/turnInto'
 import type { OverlayDefinition, PagePlugin, PanelDefinition } from '../plugin/types'
 import type { BlockToolbarDefinition } from '../toolbar/blockToolbarDefinition'
@@ -13,6 +14,7 @@ export interface PageRegistry {
   readonly plugins: readonly PagePlugin[]
   readonly extensions: readonly AnyExtension[]
   readonly blocks: ReadonlyMap<string, BlockModule>
+  readonly containers: ReadonlyMap<string, ContainerBlock>
   readonly slashItems: readonly SlashItem[]
   readonly toolbarItems: readonly ToolbarItem[]
   readonly blockActions: readonly BlockAction[]
@@ -36,6 +38,19 @@ function assertUnique(kind: string, entries: readonly { key: string; owner: stri
   }
 }
 
+export function containerSlashItem(block: ContainerBlock): SlashItem {
+  return {
+    id: `insert-block:${block.type}`,
+    title: block.title,
+    group: BLOCK_SLASH_GROUP,
+    description: block.description,
+    keywords: block.keywords,
+    run: (editor) => {
+      insertContainer(editor, block)
+    },
+  }
+}
+
 export function blockSlashItem(block: BlockModule): SlashItem {
   return {
     id: `insert-block:${block.type}`,
@@ -56,6 +71,7 @@ export function composePlugins(plugins: readonly PagePlugin[]): PageRegistry {
 
   const extensions = collect((p) => p.extensions)
   const blocks = collect((p) => p.blocks)
+  const containers = collect((p) => p.containers)
   const toolbarItems = collect((p) => p.toolbarItems)
   const blockActions = collect((p) => p.blockActions)
   const turnInto = collect((p) => p.turnInto)
@@ -64,7 +80,11 @@ export function composePlugins(plugins: readonly PagePlugin[]): PageRegistry {
   const blockToolbars = collect((p) => p.blockToolbars)
   const slashItems = [
     ...collect((p) => p.slashItems),
-    ...blocks.map(({ value, owner }) => ({ value: blockSlashItem(value), owner })),
+    // Legacy shapes keep rendering old documents but are never offered for insertion.
+    ...blocks
+      .filter(({ value }) => value.legacy !== true)
+      .map(({ value, owner }) => ({ value: blockSlashItem(value), owner })),
+    ...containers.map(({ value, owner }) => ({ value: containerSlashItem(value), owner })),
   ]
 
   assertUnique(
@@ -74,6 +94,10 @@ export function composePlugins(plugins: readonly PagePlugin[]): PageRegistry {
   assertUnique(
     'extension name',
     extensions.map(({ value, owner }) => ({ key: value.name, owner })),
+  )
+  assertUnique(
+    'container type',
+    containers.map(({ value, owner }) => ({ key: value.type, owner })),
   )
   assertUnique(
     'block type',
@@ -114,6 +138,7 @@ export function composePlugins(plugins: readonly PagePlugin[]): PageRegistry {
     plugins,
     extensions: values(extensions),
     blocks: new Map(blocks.map(({ value }) => [value.type, value])),
+    containers: new Map(containers.map(({ value }) => [value.type, value])),
     slashItems: values(slashItems),
     toolbarItems: values(toolbarItems),
     // Registered conversions open the menu: the shared "Turn into" section stays first.
